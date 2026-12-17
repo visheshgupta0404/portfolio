@@ -14,6 +14,11 @@ import { setupPalette, type Command } from './ui/palette';
 import { setupEggs } from './ui/eggs';
 import { setupEditorEntry } from './editor/entry';
 import { bridge } from './editor/bridge';
+import { setupTracking } from './ui/track';
+import { loadGithub } from './ui/github';
+import { setupContact } from './ui/contact';
+import { setupDeepDive } from './ui/deepdive';
+import { setupSound } from './ui/sound';
 
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
 
@@ -29,6 +34,8 @@ async function boot() {
   if (!webglAvailable()) {
     document.body.classList.add('no-webgl');
     setupUi(content, null, () => {});
+    setupExtras(content);
+    void loadGithub();
     setupEditorEntry();
     await loader.done();
     return;
@@ -54,9 +61,26 @@ async function boot() {
   setupEggs(director, () => engine.triggerGlitch(), content.profile.github);
   bridge.preview = (spec, color) => { director.morphTo(spec, color); };
   bridge.release = () => director.release();
+  setupExtras(content, director);
+  setupSound((v) => { engine.audioLevel = v; });
+  const ghIndex = scenes.findIndex((s) => s.el.id === 'github');
+  void loadGithub().then(async (weeks) => {
+    if (!weeks || ghIndex < 0) return;
+    director.replaceShape(ghIndex, await buildShape('github:commits', count, scenes[ghIndex].color, ghIndex + 11, { commits: weeks }));
+  });
   setupEditorEntry();
   await loader.done();
   director.start_();
+}
+
+/** Analytics, contact form and project pages (work with or without WebGL). */
+function setupExtras(c: Content, director?: Director) {
+  setupTracking();
+  setupContact(c.contact?.turnstileSiteKey ?? '');
+  setupDeepDive(c.projects, (p) => {
+    if (!director) return;
+    if (p) director.morphTo(p.shape, p.color); else director.release();
+  });
 }
 
 function setupUi(c: Content, director: Director | null, onTheme: (light: boolean) => void) {

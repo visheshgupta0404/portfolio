@@ -158,3 +158,50 @@ button.chip:hover, button.chip.on { border-color: var(--c, var(--accent)); color
 @media (prefers-reduced-motion: reduce) {
   html, body, #nav, .card, .roles li, .chip, .btn { transition: none; }
 }
+
+/* ---------- Phase 5 ---------- */
+.sound-ico { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; }
+.sound-btn .sound-ico::before, .sound-btn .sound-ico::after { content: ''; width: 2px; background: currentColor; border-radius: 1px; height: 4px; transition: height .3s; }
+.sound-btn .sound-ico { width: 12px; justify-content: center; background: linear-gradient(currentColor, currentColor) center bottom / 2px 7px no-repeat; }
+.sound-btn.on .sound-ico::before { height: 10px; animation: eq .9s ease-in-out infinite alternate; }
+.sound-btn.on .sound-ico::after { height: 8px; animation: eq .7s ease-in-out infinite alternate-reverse; }
+.sound-btn.on { color: var(--accent); }
+@keyframes eq { from { height: 3px; } to { height: 12px; } }
+
+.gh-stats { display: flex; gap: 28px; margin: 18px 0 14px; flex-wrap: wrap; }
+.gh-stat strong { display: block; font-size: clamp(26px, 3.2vw, 40px); line-height: 1; color: var(--fg); }
+.gh-stat span { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+.gh-repos { list-style: none; padding: 0; margin: 16px 0 6px; display: grid; gap: 8px; }
+.gh-repos li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.gh-repos a { color: var(--fg); text-decoration: none; }
+.gh-repos a:hover { color: var(--accent); }
+
+.contact-form { display: grid; gap: 6px; margin-top: 16px; max-width: 460px; }
+.contact-form label { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.contact-form input, .contact-form textarea {
+  background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--fg); border-radius: 10px;
+  padding: 10px 12px; font: inherit; font-size: 14px; resize: vertical;
+}
+.contact-form input:focus-visible, .contact-form textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.contact-form button { justify-self: start; margin-top: 10px; }
+.contact-form .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+[data-theme="light"] .contact-form input, [data-theme="light"] .contact-form textarea { background: rgba(0,0,0,.03); }
+
+dialog.deep {
+  width: min(760px, 100% - 32px); max-height: min(86vh, 900px); margin: auto; padding: 0; border: 1px solid var(--line);
+  border-radius: 18px; background: color-mix(in srgb, var(--bg) 88%, transparent); color: var(--fg);
+  backdrop-filter: blur(18px); box-shadow: 0 30px 80px rgba(0,0,0,.5); overflow: auto;
+}
+dialog.deep::backdrop { background: rgba(3, 5, 10, .55); backdrop-filter: blur(3px); }
+dialog.deep[open] { animation: deep-in .45s cubic-bezier(.2,.8,.2,1); }
+@keyframes deep-in { from { opacity: 0; transform: translateY(18px) scale(.98); } }
+.deep-inner { padding: clamp(22px, 4vw, 44px); position: relative; }
+.deep-inner h2 { margin: 6px 0 4px; font-size: clamp(30px, 4vw, 48px); }
+.deep-inner .eyebrow { color: var(--c, var(--accent)); }
+.deep-inner img { width: 100%; border-radius: 12px; margin: 18px 0; border: 1px solid var(--line); }
+.deep-body h3 { margin: 26px 0 6px; font-size: 18px; color: var(--c, var(--accent)); }
+.deep-body p, .deep-body li { color: var(--soft); line-height: 1.7; }
+.deep-close { position: absolute; top: 14px; right: 16px; background: none; border: 0; color: var(--muted); font-size: 28px; cursor: pointer; line-height: 1; }
+.deep-close:hover { color: var(--fg); }
+@media (prefers-reduced-motion: reduce) { dialog.deep[open] { animation: none; } .sound-btn.on .sound-ico::before, .sound-btn.on .sound-ico::after { animation: none; } }
+.deep-body ul { padding-left: 20px; }

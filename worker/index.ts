@@ -4,6 +4,11 @@ import { error, json, SECURITY_HEADERS } from './http';
 import { authRoute } from './auth';
 import { adminRoute } from './admin';
 import { hasSession, sameOrigin } from './session';
+import { githubStats } from './github';
+import { contact } from './contact';
+import { record } from './stats';
+import { readJson } from './auth';
+import { allow, clientKey } from './session';
 
 const FILE_KEY = /^[a-z0-9][a-z0-9._-]{0,80}$/;
 const FILE_TYPES = new Set(['image/webp', 'image/png', 'image/jpeg', 'image/avif', 'application/pdf']);
@@ -14,7 +19,7 @@ async function content(req: Request, env: Env, ctx: ExecutionContext): Promise<R
   const hit = await cache?.match(key);
   if (hit) return hit;
   try {
-    const res = json(await readContent(env.DB), 200, { 'Cache-Control': 'public, max-age=60, s-maxage=300' });
+    const res = json({ ...(await readContent(env.DB)), contact: { turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? '' } }, 200, { 'Cache-Control': 'public, max-age=60, s-maxage=300' });
     if (cache) ctx.waitUntil(cache.put(key, res.clone()));
     return res;
   } catch (err) {
@@ -47,7 +52,7 @@ export default {
     const read = req.method === 'GET' || req.method === 'HEAD';
 
     // Every state-changing request must come from this site's own pages.
-    if (!read && (path.startsWith('/api/auth/') || path.startsWith('/api/admin/'))) {
+    if (!read && path.startsWith('/api/')) {
       const blocked = sameOrigin(req);
       if (blocked) return blocked;
     }
@@ -61,6 +66,20 @@ export default {
       return new Response(null, { status: 303, headers: { Location: '/#editor', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...SECURITY_HEADERS } });
     }
     if (path === '/api/content') return read ? content(req, env, ctx) : error(405, 'method not allowed', { Allow: 'GET, HEAD' });
+    if (path === '/api/github') {
+      if (!read) return error(405, 'method not allowed', { Allow: 'GET, HEAD' });
+      const p = await env.DB.prepare('SELECT github FROM profile WHERE id = 1').first<{ github: string }>();
+      const stats = await githubStats(env, p?.github ?? '');
+      return stats ? json(stats, 200, { 'Cache-Control': 'public, max-age=600' }) : error(503, 'github unavailable');
+    }
+    if (path === '/api/contact') return req.method === 'POST' ? contact(req, env, ctx) : error(405, 'method not allowed', { Allow: 'POST' });
+    if (path === '/api/event') {
+      if (req.method !== 'POST') return error(405, 'method not allowed', { Allow: 'POST' });
+      // Fire-and-forget counter: always 204, capped per visitor so it cannot be used to flood the database.
+      const who = await clientKey(req);
+      if (await allow(env, `event:${who}`, 120, 3600)) await record(req, env, await readJson(req, 512)).catch((e) => console.warn('event', e));
+      return new Response(null, { status: 204 });
+    }
     if (path === '/api/health') return read ? json({ ok: true }, 200, { 'Cache-Control': 'no-store' }) : error(405, 'method not allowed', { Allow: 'GET, HEAD' });
     if (path.startsWith('/files/')) return read ? file(path.slice(7), env) : error(405, 'method not allowed', { Allow: 'GET, HEAD' });
     if (path.startsWith('/api/')) return error(404, 'not found');

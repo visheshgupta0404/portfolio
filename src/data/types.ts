@@ -37,6 +37,10 @@ export interface Project {
   shape: string;
   color: string;
   visible: boolean;
+  /** Deep-dive page text: "## Heading" lines and blank-line-separated paragraphs. */
+  details?: string;
+  /** Same-site image path for the deep-dive page. */
+  image?: string;
 }
 
 export interface Block {
@@ -65,4 +69,16 @@ export interface Content {
   github: Block;
   beyond: Beyond;
   settings: Settings;
+  /** Public contact-form config (Turnstile site key), added by the Worker. */
+  contact?: { turnstileSiteKey?: string };
+}
+
+export interface GithubStats {
+  user: string;
+  repos: number;
+  stars: number;
+  languages: { name: string; count: number }[];
+  recent: { name: string; description: string; language: string; stars: number; url: string; pushed: string }[];
+  weeks: number[];
+  updated: string;
 }

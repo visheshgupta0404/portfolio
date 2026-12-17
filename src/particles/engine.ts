@@ -50,7 +50,7 @@ export class ParticleEngine {
       transparent: true,
       depthWrite: false,
       uniforms: {
-        uProgress: { value: 0 }, uTime: { value: 0 }, uSize: { value: opts.size }, uPR: { value: 1 },
+        uProgress: { value: 0 }, uTime: { value: 0 }, uAudio: { value: 0 }, uSize: { value: opts.size }, uPR: { value: 1 },
         uMouse: { value: new Vector3(99, 99, 0) }, uMouseOn: { value: 0 }, uOpacity: { value: 1 },
         uDrift: { value: opts.reducedMotion ? 0 : 1 }, uMotion: { value: opts.reducedMotion ? 0 : 1 },
         uModeA: { value: 0 }, uModeB: { value: 0 }, uVel: { value: 0 },
@@ -116,6 +116,9 @@ export class ParticleEngine {
   /** Day/night: particles recolour in a wave across the screen. */
   setTheme(light: boolean) { this.themeTarget = light ? 1 : 0; }
   triggerGlitch() { this.glitch = 1; }
+  /** 0..1 loudness from the ambient sound; smoothed here. */
+  audioLevel = 0;
+  private audio = 0;
 
   update(s: {
     progress: number; placeA: Placement; placeB: Placement; time: number; velocity: number;
@@ -132,6 +135,8 @@ export class ParticleEngine {
     u.uGlitch.value = this.glitch < 0.02 ? 0 : this.glitch;
     u.uPushR.value += ((s.mouse.down ? 1.7 : 0.75) - u.uPushR.value) * 0.12;
     u.uPushS.value += ((s.mouse.down ? 1.4 : 0.28) - u.uPushS.value) * 0.12;
+    this.audio += ((this.opts.reducedMotion ? 0 : this.audioLevel) - this.audio) * 0.2;
+    u.uAudio.value = this.audio < 0.005 ? 0 : this.audio;
     u.uProgress.value = s.progress;
     u.uTime.value = s.time;
     u.uVel.value = this.opts.reducedMotion ? 0 : s.velocity;
