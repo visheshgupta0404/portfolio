@@ -52,7 +52,7 @@ export function openTerminal(c: Content, hooks: TerminalHooks) {
     },
     skills: { help: 'what I work with', run: () => print(c.skills.join(' · ')) },
     contact: { help: 'how to reach me', run: () => { link('email', `mailto:${c.profile.email}`); link('linkedin', c.profile.linkedin); } },
-    resume: { help: 'open my resume', run: () => { const u = safeUrl(c.profile.resume); if (u) window.open(u, '_blank', 'noopener,noreferrer'); print('opening resume…'); } },
+    resume: { help: 'open my resume', run: () => { const u = safeUrl(c.profile.resume); if (!u) return print('resume: coming soon — try contact'); window.open(u, '_blank', 'noopener,noreferrer'); print('opening resume…'); } },
     github: { help: 'my GitHub', run: () => link('github', c.profile.github) },
     game: { help: 'play Guess the Stack', run: () => { close(); hooks.game(); } },
     theme: { help: 'toggle light / dark', run: () => { hooks.theme(); print('theme switched'); } },
