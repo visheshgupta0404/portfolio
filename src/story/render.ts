@@ -54,8 +54,11 @@ export function renderStory(c: Content, root: HTMLElement, nav: HTMLElement): Sc
     h('a', { class: 'brand', href: '#top', 'aria-label': 'Back to top' }, initials(P.name)),
     h('div', { class: 'nav-links' },
       h('a', { href: '#projects' }, 'Projects'),
+      c.beyond.visible ? h('a', { href: '#beyond', class: 'hide-sm' }, 'Beyond code') : null,
       link('', P.resume, 'Resume'),
-      h('a', { href: '#contact' }, 'Contact')),
+      h('a', { href: '#contact' }, 'Contact'),
+      h('button', { class: 'nav-icon pal-btn', type: 'button', 'aria-label': 'Open command palette (Ctrl+K)' }, h('kbd', {}, 'Ctrl K')),
+      h('button', { class: 'nav-icon theme-btn', type: 'button', 'aria-label': 'Switch theme' }, h('span', { class: 'theme-ico', 'aria-hidden': 'true' }))),
   );
 
   // Intro
@@ -77,7 +80,8 @@ export function renderStory(c: Content, root: HTMLElement, nav: HTMLElement): Sc
         h('h2', {}, ch.title),
         ch.meta ? h('p', { class: 'meta' }, ch.meta) : null,
         ch.body.map((p) => h('p', { class: 'body' }, p)),
-        ch.showSkills ? h('div', { class: 'chips' }, c.skills.map((s) => h('span', { class: 'chip' }, s))) : null)),
+        ch.showSkills ? h('div', { class: 'chips skills' }, c.skills.map((s) => h('button', { class: 'chip', type: 'button', 'data-skill': s }, s))) : null,
+        ch.showSkills ? h('p', { class: 'meta hint' }, 'Hover a skill to see it in particles.') : null)),
       ch.shape, ch.color);
   }
 
