@@ -93,6 +93,13 @@ export default {
     if (path.startsWith('/files/')) return read ? file(path.slice(7), env) : error(405, 'method not allowed', { Allow: 'GET, HEAD' });
     if (path.startsWith('/api/')) return error(404, 'not found');
     const page = await env.ASSETS.fetch(req);
+    if (path.startsWith('/assets/')) {
+      // Hashed build files never change, so cache them for a year, but only when they exist:
+      // right after a deploy an edge can briefly miss a new file, and that 404 must never be kept.
+      const out = new Response(page.body, page);
+      out.headers.set('Cache-Control', page.ok ? 'public, max-age=31536000, immutable' : 'no-store');
+      return out;
+    }
     return read && (path === '/' || path === '/index.html') ? seoPage(req, env, page) : page;
   },
 
