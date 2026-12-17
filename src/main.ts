@@ -98,7 +98,7 @@ function setupUi(c: Content, director: Director | null, onTheme: (light: boolean
     ...c.projects.map((p, i) => ({ group: 'Project', label: `${p.title}: ${p.subtitle}`, run: () => go(i === 0 ? 'projects' : `p-${p.slug}`) })),
     ...(c.beyond.visible ? [{ group: 'Go to', label: 'Beyond code', run: () => go('beyond') }] : []),
     { group: 'Go to', label: 'Contact', run: () => go('contact') },
-    { group: 'Action', label: 'Open resume', run: () => open(c.profile.resume) },
+    ...(c.profile.resume ? [{ group: 'Action', label: 'Open resume', run: () => open(c.profile.resume) }] : []),
     {
       group: 'Action', label: 'Copy email', hint: c.profile.email, run: () => {
         navigator.clipboard?.writeText(c.profile.email).then(() => toast('Email copied'), () => toast(c.profile.email));
