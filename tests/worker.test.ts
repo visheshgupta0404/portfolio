@@ -1,36 +1,14 @@
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { getPlatformProxy } from 'wrangler';
-import worker from '../worker/index';
 import type { Env } from '../worker/env';
+import { startWorker } from './worker-setup';
 
-/** Runs the real Worker against a throwaway local D1 + KV (no network, no Cloudflare account). */
-let proxy: Awaited<ReturnType<typeof getPlatformProxy<Env>>>;
 let env: Env;
-const dir = mkdtempSync(join(tmpdir(), 'pf-d1-'));
+let call: Awaited<ReturnType<typeof startWorker>>['call'];
+let stop: () => Promise<void>;
 
-const statements = (file: string) =>
-  readFileSync(file, 'utf8')
-    .split('\n').filter((l) => !l.trim().startsWith('--')).join('\n')
-    .split(/;\s*\n/).map((s) => s.trim().replace(/;$/, '')).filter(Boolean);
-
-const call = (path: string, init?: RequestInit) =>
-  worker.fetch(new Request(`https://example.test${path}`, init) as never, env, proxy.ctx as never);
-
-beforeAll(async () => {
-  proxy = await getPlatformProxy<Env>({ configPath: 'wrangler.jsonc', persist: { path: dir }, remoteBindings: false });
-  env = { ...proxy.env, ASSETS: { fetch: async () => new Response('static') } as unknown as Fetcher };
-  const db = env.DB;
-  await db.batch(statements('migrations/0001_schema.sql').map((s) => db.prepare(s)));
-  await db.batch(statements('scripts/seed.sql').map((s) => db.prepare(s)));
-}, 60_000);
-
-afterAll(async () => {
-  await proxy?.dispose();
-  rmSync(dir, { recursive: true, force: true });
-});
+beforeAll(async () => { ({ env, call, stop } = await startWorker()); }, 60_000);
+afterAll(async () => { await stop?.(); });
 
 describe('public content API', () => {
   it('returns visible content with security headers', async () => {
@@ -66,9 +44,10 @@ describe('public content API', () => {
     }
   });
 
-  it('locks every editor route until Phase 4 auth exists', async () => {
-    for (const [method, path] of [['GET', '/api/admin/content'], ['POST', '/api/admin/projects'], ['DELETE', '/api/admin/projects/1'], ['PUT', '/api/admin/files/x']]) {
-      expect((await call(path, { method })).status, `${method} ${path}`).toBe(401);
+  it('locks every editor route without a session', async () => {
+    const h = { Origin: 'https://example.test', 'X-PF': '1' };
+    for (const [method, path] of [['GET', '/api/admin/data'], ['POST', '/api/admin/projects'], ['DELETE', '/api/admin/projects/1'], ['POST', '/api/admin/files']]) {
+      expect((await call(path, { method, headers: h })).status, `${method} ${path}`).toBe(401);
     }
   });
 

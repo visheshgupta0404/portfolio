@@ -14,5 +14,5 @@
     "noEmit": true
   },
   "include": ["src", "tests"],
-  "exclude": ["tests/worker.test.ts"]
+  "exclude": ["tests/worker*.ts"]
 }

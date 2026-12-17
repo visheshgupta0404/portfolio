@@ -1,0 +1,176 @@
+import {
+  generateAuthenticationOptions, generateRegistrationOptions,
+  verifyAuthenticationResponse, verifyRegistrationResponse,
+  type AuthenticatorTransport,
+} from '@simplewebauthn/server';
+import type { Env } from './env';
+import { b64url, checkTotp, fromB64url, randomToken, safeEqual } from './crypto';
+import { error, json } from './http';
+import { allow, audit, CHALLENGE_COOKIE, clientKey, cookie, createSession, endSession, hasSession, setCookie } from './session';
+
+interface CredRow { id: string; public_key: string; counter: number; transports: string; label: string; created_at: string; last_used_at: string | null }
+
+export async function readJson<T>(req: Request, max = 65536): Promise<T | null> {
+  const len = Number(req.headers.get('Content-Length') ?? 0);
+  if (len > max) return null;
+  const text = await req.text();
+  if (text.length > max) return null;
+  try { return JSON.parse(text) as T; } catch { return null; }
+}
+
+const rp = (req: Request) => { const u = new URL(req.url); return { origin: u.origin, id: u.hostname }; };
+const transports = (s: string) => { try { return JSON.parse(s) as AuthenticatorTransport[]; } catch { return []; } };
+
+async function saveChallenge(env: Env, challenge: string, purpose: 'register' | 'login'): Promise<string> {
+  const id = randomToken(18);
+  await env.DB.prepare("DELETE FROM challenges WHERE expires_at < datetime('now')").run();
+  await env.DB.prepare("INSERT INTO challenges (id, challenge, purpose, expires_at) VALUES (?, ?, ?, datetime('now', '+5 minutes'))")
+    .bind(id, challenge, purpose).run();
+  return setCookie(CHALLENGE_COOKIE, id, 300);
+}
+
+/** Single use: the challenge is deleted as it is read. */
+async function takeChallenge(req: Request, env: Env, purpose: 'register' | 'login'): Promise<string | null> {
+  const id = cookie(req, CHALLENGE_COOKIE);
+  if (!id) return null;
+  const row = await env.DB.prepare("DELETE FROM challenges WHERE id = ? AND purpose = ? AND expires_at > datetime('now') RETURNING challenge")
+    .bind(id, purpose).first<{ challenge: string }>();
+  return row?.challenge ?? null;
+}
+
+const clearChallenge = setCookie(CHALLENGE_COOKIE, '', 0);
+
+/** Public auth routes: /api/auth/* (POSTs are already CSRF-checked by the router). */
+export async function authRoute(req: Request, env: Env, path: string): Promise<Response> {
+  const ip = await clientKey(req);
+
+  if (path === '/api/auth/session' && req.method === 'GET') {
+    return json({ admin: await hasSession(req, env) }, 200, { 'Cache-Control': 'no-store' });
+  }
+  if (req.method !== 'POST') return error(405, 'method not allowed');
+
+  if (path === '/api/auth/logout') {
+    return json({ ok: true }, 200, { 'Set-Cookie': await endSession(req, env), 'Cache-Control': 'no-store' });
+  }
+
+  // Every sign-in attempt counts: 10 per 15 minutes per visitor, 60 per hour overall.
+  if (!(await allow(env, `login:${ip}`, 10, 900)) || !(await allow(env, 'login:all', 60, 3600))) {
+    return error(429, 'too many attempts, try again later', { 'Retry-After': '900' });
+  }
+
+  // Backup sign-in: setup code (something you know) + authenticator code (something you have).
+  if (path === '/api/auth/backup') {
+    const body = await readJson<{ setupCode?: string; code?: string }>(req, 1024);
+    if (!env.SETUP_CODE || !env.TOTP_SECRET || env.SETUP_CODE.length < 16) return error(503, 'backup sign-in is not configured');
+    const codeOk = await safeEqual(String(body?.setupCode ?? ''), env.SETUP_CODE);
+    const step = await checkTotp(env.TOTP_SECRET, String(body?.code ?? ''));
+    if (!codeOk || step === null) {
+      await audit(env, 'auth', 'login_failed', 'backup');
+      return error(401, 'sign-in failed');
+    }
+    // Each authenticator code works once (stops replay of a code someone saw).
+    const last = await env.DB.prepare("SELECT count FROM rate_limits WHERE key = 'totp:last'").first<{ count: number }>();
+    if (last && step <= last.count) return error(401, 'sign-in failed');
+    await env.DB.prepare("INSERT INTO rate_limits (key, count, window_start) VALUES ('totp:last', ?1, 0) ON CONFLICT (key) DO UPDATE SET count = ?1").bind(step).run();
+    await audit(env, 'auth', 'login', 'backup');
+    return json({ ok: true }, 200, { 'Set-Cookie': await createSession(env), 'Cache-Control': 'no-store' });
+  }
+
+  if (path === '/api/auth/passkey/options') {
+    const creds = (await env.DB.prepare("SELECT id, transports FROM admin_credentials WHERE kind = 'passkey'").all<CredRow>()).results;
+    if (!creds.length) return error(404, 'no passkeys yet; sign in with the backup code first');
+    const options = await generateAuthenticationOptions({
+      rpID: rp(req).id,
+      allowCredentials: creds.map((c) => ({ id: c.id, transports: transports(c.transports) })),
+      userVerification: 'required',
+    });
+    return json(options, 200, { 'Set-Cookie': await saveChallenge(env, options.challenge, 'login'), 'Cache-Control': 'no-store' });
+  }
+
+  if (path === '/api/auth/passkey/verify') {
+    const body = await readJson<{ response?: { id?: string } }>(req, 16384);
+    const challenge = await takeChallenge(req, env, 'login');
+    const id = body?.response?.id;
+    const cred = id ? await env.DB.prepare("SELECT * FROM admin_credentials WHERE kind = 'passkey' AND id = ?").bind(id).first<CredRow>() : null;
+    let verified = false, newCounter = 0;
+    if (challenge && cred && body?.response) {
+      try {
+        const r = await verifyAuthenticationResponse({
+          response: body.response as never,
+          expectedChallenge: challenge,
+          expectedOrigin: rp(req).origin,
+          expectedRPID: rp(req).id,
+          credential: { id: cred.id, publicKey: fromB64url(cred.public_key), counter: cred.counter, transports: transports(cred.transports) },
+          requireUserVerification: true,
+        });
+        verified = r.verified;
+        newCounter = r.authenticationInfo.newCounter;
+      } catch { verified = false; }
+    }
+    if (!verified || !cred) {
+      await audit(env, 'auth', 'login_failed', 'passkey');
+      return error(401, 'sign-in failed', { 'Set-Cookie': clearChallenge });
+    }
+    await env.DB.prepare("UPDATE admin_credentials SET counter = ?, last_used_at = datetime('now') WHERE id = ?").bind(newCounter, cred.id).run();
+    await audit(env, 'auth', 'login', 'passkey');
+    const res = json({ ok: true }, 200, { 'Cache-Control': 'no-store' });
+    res.headers.append('Set-Cookie', await createSession(env));
+    res.headers.append('Set-Cookie', clearChallenge);
+    return res;
+  }
+  return error(404, 'not found');
+}
+
+/** Passkey management (signed-in only): /api/admin/passkeys* */
+export async function passkeyRoute(req: Request, env: Env, path: string): Promise<Response> {
+  if (path === '/api/admin/passkeys' && req.method === 'GET') {
+    const rows = (await env.DB.prepare("SELECT id, label, created_at, last_used_at FROM admin_credentials WHERE kind = 'passkey' ORDER BY created_at").all()).results;
+    return json(rows, 200, { 'Cache-Control': 'no-store' });
+  }
+  if (path === '/api/admin/passkeys/options' && req.method === 'POST') {
+    const existing = (await env.DB.prepare("SELECT id, transports FROM admin_credentials WHERE kind = 'passkey'").all<CredRow>()).results;
+    if (existing.length >= 10) return error(400, 'passkey limit reached');
+    const options = await generateRegistrationOptions({
+      rpName: 'Portfolio editor',
+      rpID: rp(req).id,
+      userName: 'owner',
+      userDisplayName: 'Portfolio owner',
+      userID: new TextEncoder().encode('portfolio-owner'),
+      attestationType: 'none',
+      excludeCredentials: existing.map((c) => ({ id: c.id, transports: transports(c.transports) })),
+      authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
+    });
+    return json(options, 200, { 'Set-Cookie': await saveChallenge(env, options.challenge, 'register'), 'Cache-Control': 'no-store' });
+  }
+  if (path === '/api/admin/passkeys/verify' && req.method === 'POST') {
+    const body = await readJson<{ response?: unknown; label?: string }>(req, 16384);
+    const challenge = await takeChallenge(req, env, 'register');
+    if (!challenge || !body?.response) return error(400, 'registration expired, try again');
+    try {
+      const r = await verifyRegistrationResponse({
+        response: body.response as never,
+        expectedChallenge: challenge,
+        expectedOrigin: rp(req).origin,
+        expectedRPID: rp(req).id,
+        requireUserVerification: true,
+      });
+      if (!r.verified || !r.registrationInfo) return error(400, 'passkey not verified');
+      const c = r.registrationInfo.credential;
+      const label = String(body.label ?? 'Passkey').slice(0, 60);
+      await env.DB.prepare("INSERT INTO admin_credentials (id, kind, public_key, counter, label, transports) VALUES (?, 'passkey', ?, ?, ?, ?)")
+        .bind(c.id, b64url(c.publicKey), c.counter, label, JSON.stringify(c.transports ?? [])).run();
+      await audit(env, 'admin_credentials', 'insert', c.id, undefined, { label });
+      return json({ ok: true }, 201, { 'Set-Cookie': clearChallenge });
+    } catch {
+      return error(400, 'passkey not verified');
+    }
+  }
+  const del = path.match(/^\/api\/admin\/passkeys\/([A-Za-z0-9_-]{1,512})$/);
+  if (del && req.method === 'DELETE') {
+    const r = await env.DB.prepare("DELETE FROM admin_credentials WHERE kind = 'passkey' AND id = ?").bind(del[1]).run();
+    if (!r.meta.changes) return error(404, 'not found');
+    await audit(env, 'admin_credentials', 'delete', del[1]);
+    return json({ ok: true });
+  }
+  return error(404, 'not found');
+}

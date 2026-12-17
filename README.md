@@ -37,3 +37,15 @@ npm run db:local     # create + seed the local D1
 npm run preview      # full stack on http://127.0.0.1:8787
 npm test             # unit + Worker security tests (local D1, no account needed)
 ```
+
+## Private editor (Phase 4)
+Open it on the site with **5 quick taps on the "VG" logo**, **Ctrl + Shift + E**, or your private `EDITOR_PATH`.
+There is no `/admin` and no visible link; the editor code loads only when opened.
+
+- Sign in with a **passkey** (fingerprint / face / device PIN), or the **backup**: setup code + authenticator-app code.
+- First-time setup: `npm run secrets`, store the three values in your password manager, add the key to your
+  authenticator app, then `npx wrangler secret put SETUP_CODE` / `TOTP_SECRET` / `EDITOR_PATH`.
+  Sign in with the backup once and add a passkey under **Security**.
+- Sessions: 8 h, `__Host-` cookie (HttpOnly, Secure, SameSite=Strict), only a SHA-256 hash stored.
+- Every write: same-origin + custom header check, allow-list validation, database CHECK constraints, audit log.
+- Uploads: PNG/JPEG/WebP/AVIF/PDF up to 5 MB, type detected from the file bytes, served sandboxed.

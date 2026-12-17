@@ -1,0 +1,62 @@
+/* Editor (lazy-loaded with the sign-in dialog; visitors never download it). */
+.ed-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(3, 5, 10, .6); backdrop-filter: blur(6px); }
+.ed-login { position: relative; width: min(400px, 92vw); padding: 28px; border-radius: 18px; background: var(--bg); border: 1px solid var(--line);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .5); display: grid; gap: 12px; }
+.ed-login h2 { font-size: 22px; }
+.ed-sub, .ed-hint, .ed-field small { color: var(--muted); font-size: 13px; }
+.ed-msg { color: #ff8a8a; font-size: 14px; min-height: 1em; }
+.ed-link { background: none; border: 0; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; justify-self: start; padding: 0; }
+.ed-backup { display: grid; gap: 10px; }
+.ed-backup[hidden] { display: none; }
+.ed-x { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: var(--muted); font-size: 24px; cursor: pointer; line-height: 1; }
+.ed-login input, .ed-panel input:not([type=checkbox]):not([type=color]):not([type=file]), .ed-panel textarea, .ed-panel select {
+  width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 4%, transparent);
+  color: var(--fg); font: 14px var(--font); }
+.ed-login label, .ed-field { display: grid; gap: 6px; font-size: 13px; color: var(--soft); }
+.ed-panel textarea { resize: vertical; min-height: 64px; }
+.ed-panel input:focus-visible, .ed-panel textarea:focus-visible, .ed-panel select:focus-visible, .ed-login input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.ed-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 75; width: min(560px, 100vw); display: grid;
+  grid-template-rows: auto auto 1fr auto auto; background: color-mix(in srgb, var(--bg) 96%, transparent); border-left: 1px solid var(--line);
+  box-shadow: -30px 0 80px rgba(0, 0, 0, .4); backdrop-filter: blur(14px); }
+.editing .rail { display: none; }
+.ed-top { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px 8px; position: relative; }
+.ed-top .ed-x { position: static; }
+.ed-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 0 14px 10px; border-bottom: 1px solid var(--line); }
+.ed-tabs [role=tab] { background: none; border: 0; padding: 7px 11px; border-radius: 8px; color: var(--muted); font: 13px var(--font); cursor: pointer; white-space: nowrap; }
+.ed-tabs [aria-selected=true] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--fg); }
+.ed-body { overflow-y: auto; padding: 18px 20px; display: grid; gap: 18px; align-content: start; }
+.ed-body h3 { font-size: 16px; margin-bottom: 10px; }
+.ed-form { display: grid; gap: 14px; }
+.ed-row { display: flex; gap: 8px; align-items: center; }
+.ed-row select { flex: 1; }
+.ed-hex { max-width: 110px; }
+.ed-panel input[type=color] { width: 44px; height: 36px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: none; }
+.ed-bool { display: flex; align-items: center; gap: 8px; }
+.ed-actions { display: flex; justify-content: flex-end; }
+.ed-card { padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
+.ed-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.ed-list, .ed-files, .ed-log { list-style: none; display: grid; gap: 6px; }
+.ed-item { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--card); }
+.ed-item.dragging { opacity: .4; }
+.ed-item-row { display: flex; align-items: center; gap: 6px; }
+.ed-item-label { flex: 1; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-grip { cursor: grab; color: var(--muted); letter-spacing: -2px; }
+.ed-detail { padding-top: 12px; }
+.ed-detail[hidden] { display: none; }
+.ed-files li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ed-files li > span { flex: 1 1 100%; }
+.ed-log li { font-size: 12.5px; color: var(--soft); }
+.ed-log time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ed-status { padding: 6px 20px; font-size: 13px; color: var(--accent); min-height: 1.6em; }
+.ed-status.bad { color: #ff8a8a; }
+.ed-foot { display: flex; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.btn.small { padding: 5px 10px; font-size: 12px; }
+.btn.danger { border-color: color-mix(in srgb, #ff6b6b 50%, transparent); color: #ff9a9a; }
+@media (max-width: 600px) { .ed-panel { width: 100vw; } }
+.ed-panel .btn, .ed-login .btn { color: var(--soft); font: inherit; font-size: 13px; cursor: pointer; }
+.ed-panel .btn:hover, .ed-login .btn:hover { color: var(--fg); transform: none; }
+.ed-panel .btn.primary, .ed-login .btn.primary { color: #04121f; }
+.ed-panel .btn.danger { color: #ff9a9a; }
+.ed-panel .btn:disabled, .ed-login .btn:disabled { opacity: .5; cursor: wait; }
+[data-theme="light"] .ed-panel .btn.primary { color: #fff; }
