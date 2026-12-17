@@ -16,7 +16,7 @@ my portrait, an exploded "how does it work" view, a skills network, and one shap
   when frames are slow, and reduced-motion support.
 
 ## Security
-Strict CSP and security headers (`vercel.json`), link and colour sanitising, text always rendered as text (never HTML),
+Strict CSP and security headers (`public/_headers` + Worker), link and colour sanitising, text always rendered as text (never HTML),
 no secrets in the client, Dependabot, and `npm audit` in CI. See [SECURITY.md](SECURITY.md).
 
 ## Run locally
@@ -25,4 +25,15 @@ npm install
 npm run dev      # http://127.0.0.1:5173
 npm test         # shape generator + content safety tests
 npm run build
+```
+
+## Stack (Phase 3+)
+Cloudflare Worker serves the built site (`dist/`) and the API. Content lives in **D1** (`migrations/`), uploads in **KV**.
+`public/content.json` is the fallback if the API is unreachable.
+
+```
+npm run dev          # site only (falls back to content.json)
+npm run db:local     # create + seed the local D1
+npm run preview      # full stack on http://127.0.0.1:8787
+npm test             # unit + Worker security tests (local D1, no account needed)
 ```
