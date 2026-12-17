@@ -1,8 +1,8 @@
 import type { Content } from '../src/data/types';
 
 interface ProfileRow { name: string; headline: string; tagline: string; location: string; email: string; github: string; linkedin: string; leetcode: string; photo: string; resume: string; open_to: string }
-interface ChapterRow { slug: string; place: 'before' | 'end'; eyebrow: string; title: string; meta: string | null; body: string; shape: string; color: string; show_skills: number }
-interface ProjectRow { slug: string; title: string; subtitle: string; hook: string; body: string; tech: string; github: string; live: string; shape: string; color: string }
+interface ChapterRow { slug: string; place: 'before' | 'end'; eyebrow: string; title: string; meta: string | null; body: string; shape: string; color: string; show_skills: number; visible: number }
+interface ProjectRow { slug: string; title: string; subtitle: string; hook: string; body: string; tech: string; github: string; live: string; shape: string; color: string; visible: number }
 interface BlockRow { key: 'github' | 'beyond'; title: string; body: string; shape: string; color: string; visible: number }
 interface SettingsRow { accent: string; particles: number; particle_size: number }
 
@@ -14,14 +14,15 @@ const list = (s: string): string[] => {
  * Builds the public site content. Selects named columns of visible rows only,
  * so private columns/tables can never leak through this endpoint.
  */
-export async function readContent(db: D1Database): Promise<Content> {
+export async function readContent(db: D1Database, includeHidden = false): Promise<Content> {
+  const vis = includeHidden ? '1 = 1' : 'visible = 1';
   const [profile, chapters, projects, skills, blocks, activities, settings] = await db.batch([
     db.prepare('SELECT name, headline, tagline, location, email, github, linkedin, leetcode, photo, resume, open_to FROM profile WHERE id = 1'),
-    db.prepare('SELECT slug, place, eyebrow, title, meta, body, shape, color, show_skills FROM chapters WHERE visible = 1 ORDER BY sort, id'),
-    db.prepare('SELECT slug, title, subtitle, hook, body, tech, github, live, shape, color FROM projects WHERE visible = 1 ORDER BY sort, id'),
-    db.prepare('SELECT name FROM skills WHERE visible = 1 ORDER BY sort, id'),
+    db.prepare(`SELECT slug, place, eyebrow, title, meta, body, shape, color, show_skills, visible FROM chapters WHERE ${vis} ORDER BY sort, id`),
+    db.prepare(`SELECT slug, title, subtitle, hook, body, tech, github, live, shape, color, visible FROM projects WHERE ${vis} ORDER BY sort, id`),
+    db.prepare(`SELECT name FROM skills WHERE ${vis} ORDER BY sort, id`),
     db.prepare("SELECT key, title, body, shape, color, visible FROM blocks WHERE key IN ('github', 'beyond')"),
-    db.prepare('SELECT role, org FROM activities WHERE visible = 1 ORDER BY sort, id'),
+    db.prepare(`SELECT role, org FROM activities WHERE ${vis} ORDER BY sort, id`),
     db.prepare('SELECT accent, particles, particle_size FROM settings WHERE id = 1'),
   ]);
   const P = (profile.results as unknown as ProfileRow[])[0];
@@ -40,11 +41,11 @@ export async function readContent(db: D1Database): Promise<Content> {
     },
     chapters: (chapters.results as unknown as ChapterRow[]).map((c) => ({
       slug: c.slug, place: c.place, eyebrow: c.eyebrow, title: c.title, meta: c.meta ?? undefined, body: list(c.body),
-      shape: c.shape, color: c.color, showSkills: c.show_skills === 1, visible: true,
+      shape: c.shape, color: c.color, showSkills: c.show_skills === 1, visible: c.visible === 1,
     })),
     projects: (projects.results as unknown as ProjectRow[]).map((p) => ({
       slug: p.slug, title: p.title, subtitle: p.subtitle, hook: p.hook, body: p.body, tech: list(p.tech),
-      github: p.github, live: p.live, shape: p.shape, color: p.color, visible: true,
+      github: p.github, live: p.live, shape: p.shape, color: p.color, visible: p.visible === 1,
     })),
     skills: (skills.results as unknown as { name: string }[]).map((s) => s.name),
     github: block('github'),

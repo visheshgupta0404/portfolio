@@ -12,6 +12,8 @@ import { setupRail, setupTheme, smoothAnchors, toast } from './ui/chrome';
 import { setupCursor, setupMagnetic, setupScramble } from './ui/motion';
 import { setupPalette, type Command } from './ui/palette';
 import { setupEggs } from './ui/eggs';
+import { setupEditorEntry } from './editor/entry';
+import { bridge } from './editor/bridge';
 
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
 
@@ -27,6 +29,7 @@ async function boot() {
   if (!webglAvailable()) {
     document.body.classList.add('no-webgl');
     setupUi(content, null, () => {});
+    setupEditorEntry();
     await loader.done();
     return;
   }
@@ -49,6 +52,9 @@ async function boot() {
   setupUi(content, director, (light) => engine.setTheme(light));
   setupSkillHover(director, content);
   setupEggs(director, () => engine.triggerGlitch(), content.profile.github);
+  bridge.preview = (spec, color) => { director.morphTo(spec, color); };
+  bridge.release = () => director.release();
+  setupEditorEntry();
   await loader.done();
   director.start_();
 }

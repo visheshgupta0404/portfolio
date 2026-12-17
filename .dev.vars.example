@@ -1,0 +1,5 @@
+# Local-only test values for `npm run preview`. Copy to .dev.vars (git-ignored).
+# Production values are generated with `npm run secrets` and stored as Worker secrets, never in files.
+SETUP_CODE=
+TOTP_SECRET=
+EDITOR_PATH=

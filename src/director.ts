@@ -67,6 +67,8 @@ export class Director {
     if (i < 0) return { x: 0, y: 0, scale: 1 };
     const { w, h } = this.engine.view;
     if (isPhone()) return { x: 0, y: h * 0.23, scale: Math.min(0.72, w / 5.6) };
+    // Editor open: keep the shape in the part of the screen the panel doesn't cover.
+    if (document.documentElement.classList.contains('editing')) return { x: -w * 0.22, y: 0, scale: Math.min(0.95, h / 5.6, (w * 0.4) / 4) };
     const dir = this.scenes[i].side === 'left' ? 1 : -1;
     return { x: dir * w * 0.24, y: 0, scale: Math.min(1.05, h / 5.4, (w * 0.4) / 4) };
   }

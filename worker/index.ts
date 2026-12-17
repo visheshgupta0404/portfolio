@@ -1,6 +1,9 @@
 import type { Env } from './env';
 import { readContent } from './content';
 import { error, json, SECURITY_HEADERS } from './http';
+import { authRoute } from './auth';
+import { adminRoute } from './admin';
+import { hasSession, sameOrigin } from './session';
 
 const FILE_KEY = /^[a-z0-9][a-z0-9._-]{0,80}$/;
 const FILE_TYPES = new Set(['image/webp', 'image/png', 'image/jpeg', 'image/avif', 'application/pdf']);
@@ -43,9 +46,19 @@ export default {
     const path = url.pathname;
     const read = req.method === 'GET' || req.method === 'HEAD';
 
+    // Every state-changing request must come from this site's own pages.
+    if (!read && (path.startsWith('/api/auth/') || path.startsWith('/api/admin/'))) {
+      const blocked = sameOrigin(req);
+      if (blocked) return blocked;
+    }
+    if (path.startsWith('/api/auth/')) return authRoute(req, env, path);
     if (path.startsWith('/api/admin/')) {
-      // Editor API arrives in Phase 4 behind passkey sessions. Until then, nothing here is writable.
-      return error(401, 'unauthorized');
+      if (!(await hasSession(req, env))) return error(401, 'unauthorized');
+      return adminRoute(req, env, path);
+    }
+    // The private editor path (a Worker secret) just opens the sign-in box. It is not the security; the passkey is.
+    if (env.EDITOR_PATH && env.EDITOR_PATH.length >= 8 && path === `/${env.EDITOR_PATH}`) {
+      return new Response(null, { status: 303, headers: { Location: '/#editor', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...SECURITY_HEADERS } });
     }
     if (path === '/api/content') return read ? content(req, env, ctx) : error(405, 'method not allowed', { Allow: 'GET, HEAD' });
     if (path === '/api/health') return read ? json({ ok: true }, 200, { 'Cache-Control': 'no-store' }) : error(405, 'method not allowed', { Allow: 'GET, HEAD' });
