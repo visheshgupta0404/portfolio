@@ -20,10 +20,8 @@ export async function buildShape(spec: string, n: number, color: string, seed = 
   return sphere(ctx);
 }
 
-/** Images may only come from this site or Supabase storage. */
+/** Images may only come from this site (static files or /files/ uploads served by the Worker). */
 function safeImage(url: string): string {
-  if (url.startsWith('/') && !url.startsWith('//')) return url;
-  const u = new URL(url);
-  if (u.protocol === 'https:' && u.hostname.endsWith('.supabase.co')) return u.href;
+  if (url.startsWith('/') && !url.startsWith('//') && !url.includes('\\')) return url;
   throw new Error('image host not allowed');
 }

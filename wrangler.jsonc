@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "portfolio",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Only these paths run the Worker; everything else is a static file with headers from public/_headers.
+    "run_worker_first": ["/api/*", "/files/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "portfolio", "database_id": "9ec8a921-0ba2-4712-8c40-7f17c875d8cf", "migrations_dir": "migrations" }
+  ],
+  "kv_namespaces": [
+    { "binding": "FILES", "id": "201b8c9bb6f24e0696aaf82e17420529" }
+  ],
+  "observability": { "enabled": true }
+}

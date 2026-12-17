@@ -1,0 +1,54 @@
+import type { Content } from '../src/data/types';
+
+interface ProfileRow { name: string; headline: string; tagline: string; location: string; email: string; github: string; linkedin: string; leetcode: string; photo: string; resume: string; open_to: string }
+interface ChapterRow { slug: string; place: 'before' | 'end'; eyebrow: string; title: string; meta: string | null; body: string; shape: string; color: string; show_skills: number }
+interface ProjectRow { slug: string; title: string; subtitle: string; hook: string; body: string; tech: string; github: string; live: string; shape: string; color: string }
+interface BlockRow { key: 'github' | 'beyond'; title: string; body: string; shape: string; color: string; visible: number }
+interface SettingsRow { accent: string; particles: number; particle_size: number }
+
+const list = (s: string): string[] => {
+  try { const v = JSON.parse(s); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; }
+};
+
+/**
+ * Builds the public site content. Selects named columns of visible rows only,
+ * so private columns/tables can never leak through this endpoint.
+ */
+export async function readContent(db: D1Database): Promise<Content> {
+  const [profile, chapters, projects, skills, blocks, activities, settings] = await db.batch([
+    db.prepare('SELECT name, headline, tagline, location, email, github, linkedin, leetcode, photo, resume, open_to FROM profile WHERE id = 1'),
+    db.prepare('SELECT slug, place, eyebrow, title, meta, body, shape, color, show_skills FROM chapters WHERE visible = 1 ORDER BY sort, id'),
+    db.prepare('SELECT slug, title, subtitle, hook, body, tech, github, live, shape, color FROM projects WHERE visible = 1 ORDER BY sort, id'),
+    db.prepare('SELECT name FROM skills WHERE visible = 1 ORDER BY sort, id'),
+    db.prepare("SELECT key, title, body, shape, color, visible FROM blocks WHERE key IN ('github', 'beyond')"),
+    db.prepare('SELECT role, org FROM activities WHERE visible = 1 ORDER BY sort, id'),
+    db.prepare('SELECT accent, particles, particle_size FROM settings WHERE id = 1'),
+  ]);
+  const P = (profile.results as unknown as ProfileRow[])[0];
+  const S = (settings.results as unknown as SettingsRow[])[0];
+  if (!P || !S) throw new Error('content not seeded');
+  const B = blocks.results as unknown as BlockRow[];
+  const block = (k: BlockRow['key']) => {
+    const b = B.find((x) => x.key === k);
+    return b ? { title: b.title, body: b.body, shape: b.shape, color: b.color, visible: b.visible === 1 }
+      : { title: '', body: '', shape: 'sphere', color: S.accent, visible: false };
+  };
+  return {
+    profile: {
+      name: P.name, headline: P.headline, tagline: P.tagline, location: P.location, email: P.email,
+      github: P.github, linkedin: P.linkedin, leetcode: P.leetcode || undefined, photo: P.photo, resume: P.resume, openTo: P.open_to,
+    },
+    chapters: (chapters.results as unknown as ChapterRow[]).map((c) => ({
+      slug: c.slug, place: c.place, eyebrow: c.eyebrow, title: c.title, meta: c.meta ?? undefined, body: list(c.body),
+      shape: c.shape, color: c.color, showSkills: c.show_skills === 1, visible: true,
+    })),
+    projects: (projects.results as unknown as ProjectRow[]).map((p) => ({
+      slug: p.slug, title: p.title, subtitle: p.subtitle, hook: p.hook, body: p.body, tech: list(p.tech),
+      github: p.github, live: p.live, shape: p.shape, color: p.color, visible: true,
+    })),
+    skills: (skills.results as unknown as { name: string }[]).map((s) => s.name),
+    github: block('github'),
+    beyond: { ...block('beyond'), items: activities.results as unknown as { role: string; org: string }[] },
+    settings: { accent: S.accent, particles: S.particles, particleSize: S.particle_size },
+  };
+}

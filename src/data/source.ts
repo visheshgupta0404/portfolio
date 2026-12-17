@@ -16,14 +16,8 @@ export function safeUrl(url: string | undefined | null): string | null {
 const HEX = /^#[0-9a-f]{6}$/i;
 export const safeColor = (c: string | undefined, fallback: string) => (c && HEX.test(c) ? c : fallback);
 
-/**
- * Loads site content. Phase 1: bundled content.json.
- * Phase 3 adds Supabase as the primary source with this file as the fallback.
- */
-export async function loadContent(): Promise<Content> {
-  const res = await fetch('/content.json', { cache: 'no-cache' });
-  if (!res.ok) throw new Error(`content.json ${res.status}`);
-  const data = (await res.json()) as Content;
+/** Cleans and clamps whatever source the content came from, so bad data can never break the page. */
+export function sanitize(data: Content): Content {
   const accent = safeColor(data.settings?.accent, '#7cc4ff');
   data.settings = {
     accent,
@@ -32,7 +26,36 @@ export async function loadContent(): Promise<Content> {
   };
   data.chapters = (data.chapters ?? []).filter((c) => c.visible);
   data.projects = (data.projects ?? []).filter((p) => p.visible);
+  data.skills = (data.skills ?? []).filter((s) => typeof s === 'string' && s.length <= 30);
   for (const c of data.chapters) c.color = safeColor(c.color, accent);
   for (const p of data.projects) p.color = safeColor(p.color, accent);
+  for (const b of [data.github, data.beyond]) if (b) b.color = safeColor(b.color, accent);
   return data;
+}
+
+async function getJson(url: string, timeoutMs: number): Promise<Content> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, credentials: 'same-origin' });
+    if (!res.ok) throw new Error(`${url} ${res.status}`);
+    return (await res.json()) as Content;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export type ContentSource = 'live' | 'fallback';
+
+/**
+ * Live content comes from the Worker's /api/content (Cloudflare D1), with a 2 s timeout.
+ * public/content.json is the fallback, so the site still works if the API is down.
+ */
+export async function loadContent(): Promise<Content & { source: ContentSource }> {
+  try {
+    return { ...sanitize(await getJson('/api/content', 2000)), source: 'live' };
+  } catch (err) {
+    console.info('Using fallback content.', err instanceof Error ? err.message : err);
+    return { ...sanitize(await getJson('/content.json', 8000)), source: 'fallback' };
+  }
 }
