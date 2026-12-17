@@ -61,3 +61,13 @@ There is no `/admin` and no visible link; the editor code loads only when opened
 - **GitHub import**: editor **GitHub** tab adds a repo as a hidden draft; tick it to publish.
 - **Undo**: every content change in **Log** can be undone.
 - **Ambient sound**: generated in the browser, off by default; the particles shimmer with it.
+
+## Phase 6
+- **Guess the Stack**: footer button or Ctrl+K → "Play". 5 rounds from your projects; best score saved in the visitor's browser only.
+- **Terminal**: press ` (backtick) or the footer link. `help`, `ls`, `cat <project>`, `skills`, `contact`, `game`, Tab to complete.
+- **SEO**: the Worker writes title, description, Open Graph / Twitter cards, canonical link and Person structured data
+  from the database into the page. `/robots.txt` and `/sitemap.xml` are generated.
+- **Backups**: every Monday 03:00 UTC (cron) all content is copied to KV and kept 12 weeks. Editor → **Health** → download or "Back up now".
+- **Monitoring**: browser errors are reported to this site's own Worker (no third party) and shown in **Health**.
+  `/api/health` checks the database: point a free uptime checker (e.g. UptimeRobot) at it after launch.
+- **Accessibility**: skip link, focus follows in-page navigation, current chapter announced, high-contrast mode, reduced motion respected.

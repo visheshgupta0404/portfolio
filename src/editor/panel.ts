@@ -384,6 +384,33 @@ async function statsTab() {
     h('p', { class: 'ed-hint' }, 'Counted without cookies or stored IP addresses. Visitors with Do-Not-Track are not counted.')));
 }
 
+async function healthTab() {
+  const d = await api<{ ok: boolean; db: boolean; ms: number; lastBackup: string | null; errors: { id: number; at: string; message: string; source: string; stack: string; browser: string; count: number }[] }>('/api/admin/health');
+  const backups = await api<{ date: string; reason?: string }[]>('/api/admin/backups');
+  const now = h('button', { type: 'button', class: 'btn primary' }, 'Back up now');
+  now.addEventListener('click', async () => {
+    try { const r = await api<{ date: string }>('/api/admin/backups', { method: 'POST', body: {} }); say(`Backup saved (${r.date}).`); healthTab(); } catch (e) { say(errText(e), true); }
+  });
+  const clear = h('button', { type: 'button', class: 'btn small' }, 'Clear errors');
+  clear.addEventListener('click', async () => { try { await api('/api/admin/health/errors', { method: 'DELETE' }); healthTab(); } catch (e) { say(errText(e), true); } });
+  body.replaceChildren(h('section', {},
+    h('h3', {}, 'Site health'),
+    h('div', { class: 'ed-kpis' },
+      h('div', {}, h('strong', {}, d.db ? 'OK' : 'Down'), h('span', {}, `database · ${d.ms} ms`)),
+      h('div', {}, h('strong', {}, String(d.errors.reduce((a, e) => a + e.count, 0))), h('span', {}, 'browser errors')),
+      h('div', {}, h('strong', {}, d.lastBackup ?? 'none'), h('span', {}, 'last backup'))),
+    h('h3', {}, 'Backups'),
+    h('p', { class: 'ed-hint' }, 'A copy of all content is saved every Monday and kept for 12 weeks. Messages are not included.'),
+    now,
+    h('ul', { class: 'ed-files' }, backups.length ? backups.map((b) => h('li', {}, h('span', {}, `${b.date}${b.reason ? ` · ${b.reason}` : ''}`),
+      h('a', { class: 'btn small', href: `/api/admin/backups/${b.date}`, download: `portfolio-backup-${b.date}.json` }, 'Download'))) : [h('li', { class: 'ed-hint' }, 'No backups yet.')]),
+    h('h3', {}, 'Browser errors'),
+    d.errors.length ? clear : null,
+    h('ol', { class: 'ed-log' }, d.errors.length ? d.errors.map((e) => h('li', {},
+      h('strong', {}, e.message), ` ×${e.count} · ${e.source || '?'} · ${e.browser} · ${e.at.slice(0, 16)}`,
+      e.stack ? h('details', {}, h('summary', {}, 'stack'), h('pre', { class: 'ed-stack' }, e.stack)) : null)) : [h('li', { class: 'ed-hint' }, 'No errors reported. 🎉')])));
+}
+
 async function importTab() {
   body.replaceChildren(h('section', {}, h('h3', {}, 'Import from GitHub'), h('p', { class: 'ed-hint' }, 'Loading your repositories…')));
   const repos = await api<{ name: string; description: string; language: string; topics: string[]; homepage: string; url: string; stars: number; added: boolean }[]>('/api/admin/github/repos');
@@ -421,6 +448,7 @@ const TABS: [string, string, () => void | Promise<void>][] = [
   ['files', 'Files', filesTab],
   ['inbox', 'Inbox', inboxTab],
   ['stats', 'Stats', statsTab],
+  ['health', 'Health', healthTab],
   ['security', 'Security', securityTab],
   ['log', 'Log', logTab],
 ];

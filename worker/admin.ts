@@ -1,5 +1,6 @@
 import { githubUser, listRepos } from './github';
 import { summary } from './stats';
+import { backup, health, listBackups } from './ops';
 import type { Env } from './env';
 import { readContent } from './content';
 import { error, json } from './http';
@@ -137,6 +138,27 @@ export async function adminRoute(req: Request, env: Env, path: string): Promise<
     await env.DB.prepare('DELETE FROM messages WHERE id = ?').bind(Number(msg[1])).run();
     return json({ ok: true });
   }
+  if (path === '/api/admin/backups' && m === 'GET') return json(await listBackups(env), 200, { 'Cache-Control': 'no-store' });
+  if (path === '/api/admin/backups' && m === 'POST') {
+    const key = await backup(env, 'manual');
+    await audit(env, 'backups', 'insert', key);
+    return json({ ok: true, date: key.slice(7) }, 201);
+  }
+  const bk = path.match(/^\/api\/admin\/backups\/(\d{4}-\d{2}-\d{2})$/);
+  if (bk && m === 'GET') {
+    const body = await env.FILES.get(`backup:${bk[1]}`);
+    if (!body) return error(404, 'not found');
+    return new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="portfolio-backup-${bk[1]}.json"`, 'X-Content-Type-Options': 'nosniff' } });
+  }
+  if (path === '/api/admin/health' && m === 'GET') {
+    const errors = (await env.DB.prepare('SELECT id, at, message, source, stack, browser, count FROM client_errors ORDER BY at DESC LIMIT 50').all()).results;
+    const backups = await listBackups(env);
+    return json({ ...(await health(env)), lastBackup: backups[0]?.date ?? null, errors }, 200, { 'Cache-Control': 'no-store' });
+  }
+  if (path === '/api/admin/health/errors' && m === 'DELETE') {
+    await env.DB.prepare('DELETE FROM client_errors').run();
+    return json({ ok: true });
+  }
   if (path === '/api/admin/stats' && m === 'GET') return json(await summary(env, 30), 200, { 'Cache-Control': 'no-store' });
 
   // GitHub import: lists your public repos that are not on the site yet. Adding one goes through the normal (validated) POST.
@@ -170,8 +192,8 @@ export async function adminRoute(req: Request, env: Env, path: string): Promise<
   // Files
   if (path === '/api/admin/files' && m === 'POST') return upload(req, env);
   if (path === '/api/admin/files' && m === 'GET') {
-    const list = await env.FILES.list({ limit: 200 });
-    return json(list.keys.map((k) => ({ key: k.name, url: `/files/${k.name}`, ...(k.metadata as object) })), 200, { 'Cache-Control': 'no-store' });
+    const list = await env.FILES.list({ limit: 1000 });
+    return json(list.keys.filter((k) => !k.name.includes(':')).slice(0, 200).map((k) => ({ key: k.name, url: `/files/${k.name}`, ...(k.metadata as object) })), 200, { 'Cache-Control': 'no-store' });
   }
   const fileDel = path.match(/^\/api\/admin\/files\/([a-z0-9][a-z0-9._-]{0,80})$/);
   if (fileDel && m === 'DELETE') {
