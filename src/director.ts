@@ -9,6 +9,10 @@ export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matc
 export const isPhone = () => innerWidth < 800;
 export const finePointer = matchMedia('(pointer: fine)').matches;
 
+/** Transition style used when morphing INTO scene i (see shaders.ts): every chapter changes differently. */
+const STYLE_INTO = [4, 1, 2, 3, 5, 4, 2, 3, 5, 1, 2, 4, 3, 5];
+const styleInto = (i: number) => STYLE_INTO[i % STYLE_INTO.length];
+
 /**
  * Owns the animation loop. Scroll decides which two scenes the particles morph between;
  * a temporary "override" (hover on a skill, easter eggs) can take over and then hand back.
@@ -51,6 +55,12 @@ export class Director {
       if (e.pointerType === 'mouse' && !(e.target as Element).closest('a,button,input,.card,.chip,[role=dialog]')) this.mouse.down = true;
     });
     addEventListener('pointerup', () => { this.mouse.down = false; });
+    // Click (or tap) on empty space: the particles burst away from that point and re-form.
+    addEventListener('click', (e) => {
+      if ((e.target as Element).closest('a,button,input,textarea,select,label,.card,.chip,[role=dialog],nav,footer')) return;
+      if (getSelection()?.toString()) return;
+      engine.burst((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
+    });
   }
 
   private measure() { this.centers = sceneCenters(this.scenes.map((s) => s.el)); }
@@ -99,6 +109,13 @@ export class Director {
 
   get overriding() { return !!this.ov; }
 
+  /** A glowing ring wave across the shape on screen (used when hovering project cards). */
+  pulse() {
+    const k = this.current.p < 0.5 ? this.current.a : this.current.b;
+    const pl = this.place(k);
+    this.engine.ripple(pl.x, pl.y);
+  }
+
   /** Swap a scene's shape after load (e.g. real GitHub data arrives). */
   replaceShape(i: number, shape: Shape) {
     if (i < 0 || i >= this.shapes.length) return;
@@ -122,9 +139,9 @@ export class Director {
       vel += (Math.max(-1, Math.min(1, (this.lenis?.velocity ?? 0) / 60)) - vel) * 0.1;
 
       const intro = Math.min(1, (now - t0) / INTRO_MS);
-      let key: string, A: Shape, B: Shape, pa: Placement, pb: Placement, p: number;
+      let key: string, A: Shape, B: Shape, pa: Placement, pb: Placement, p: number, style: number;
       if (intro < 1) {
-        key = `intro|${this.ver}`; A = this.start; B = this.shapes[0]; pa = this.place(-1); pb = this.place(0); p = intro;
+        key = `intro|${this.ver}`; A = this.start; B = this.shapes[0]; pa = this.place(-1); pb = this.place(0); p = intro; style = 4;
       } else {
         this.current = locate(scroll, this.centers);
         const near = this.current.p < 0.5 ? this.current.a : this.current.b;
@@ -136,14 +153,15 @@ export class Director {
           o.t += Math.max(-speed, Math.min(speed, o.target - o.t));
           if (o.t >= 1 && o.from !== this.shapes[o.k]) { o.from = this.shapes[o.k]; }  // seamless: t=1 shows "to" either way
           key = `ov|${o.k}|${o.spec}|${o.from === this.shapes[o.k] ? 's' : 'x'}`;
-          A = o.from; B = o.to; pa = pb = this.place(o.k); p = o.t;
+          A = o.from; B = o.to; pa = pb = this.place(o.k); p = o.t; style = 4;
           if (o.target === 0 && o.t <= 0) this.ov = null;
         } else {
           const { a, b } = this.current;
           key = `${a}|${b}|${this.ver}`; A = this.shapes[a]; B = this.shapes[b]; pa = this.place(a); pb = this.place(b); p = this.current.p;
+          style = styleInto(Math.max(a, b));
         }
       }
-      this.engine.setPair(key, A, B);
+      this.engine.setPair(key, A, B, reducedMotion ? 0 : style);
       this.mouse.on += ((now - this.mouse.last < 1500 ? 1 : 0) - this.mouse.on) * 0.05;
       this.engine.update({
         progress: p, placeA: pa, placeB: pb, time: now / 1000, velocity: vel,

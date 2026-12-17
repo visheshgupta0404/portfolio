@@ -1,4 +1,4 @@
-import { type Ctx, type RGB, type Shape, make, tint } from './core';
+import { type Ctx, type RGB, type Shape, make } from './core';
 
 /** Browser-only generators that sample pixels from a 2D canvas. */
 
@@ -37,47 +37,89 @@ export function textShape(ctx: Ctx, text: string): Shape {
   });
 }
 
-/** Portrait from an image: background (estimated from top corners + row edges) removed, true colours kept. */
+/**
+ * Portrait from an image, tuned for clarity:
+ * - sampled at high resolution, background (estimated from top corners + row edges) removed;
+ * - colours sharpened (unsharp mask) and given a gentle contrast curve;
+ * - importance sampling: more particles on edges (eyes, mouth, hairline) and fewer on flat areas,
+ *   so the face reads clearly with the same particle budget.
+ */
 export async function imageShape(ctx: Ctx, url: string): Promise<Shape> {
   const img = new Image();
   img.decoding = 'async';
   img.src = url;
   await img.decode();
-  const W = 300, H = Math.round((W * img.naturalHeight) / img.naturalWidth);
-  const d = pixels(W, H, (g) => g.drawImage(img, 0, 0, W, H));
+  const W = 420, H = Math.round((W * img.naturalHeight) / img.naturalWidth);
+  const d = pixels(W, H, (g) => { g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, W, H); });
   const px = (x: number, y: number): RGB => { const k = (y * W + x) * 4; return [d[k], d[k + 1], d[k + 2]]; };
   const dist = (a: RGB, b: RGB) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const avg = (l: RGB[]): RGB => l.reduce<RGB>((s, c) => [s[0] + c[0], s[1] + c[1], s[2] + c[2]], [0, 0, 0]).map((v) => v / l.length) as RGB;
   const corner: RGB[] = [];
-  for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) corner.push(px(x, y), px(W - 1 - x, y));
+  for (let y = 0; y < 14; y++) for (let x = 0; x < 14; x++) corner.push(px(x, y), px(W - 1 - x, y));
   const bg = avg(corner);
 
-  const s = 4.4 / H;
-  const pts: number[] = [];
-  const cols: number[] = [];
-  const r = ctx.rng;
+  // luminance + foreground mask
+  const lum = new Float32Array(W * H);
+  const fg = new Uint8Array(W * H);
   for (let y = 0; y < H; y++) {
     const refs = [bg];
     for (const e of [avg([0, 1, 2, 3].map((x) => px(x, y))), avg([0, 1, 2, 3].map((x) => px(W - 1 - x, y)))]) if (dist(e, bg) < 28) refs.push(e);
-    const fade = y > H * 0.82 ? 1 - (y - H * 0.82) / (H * 0.18) : 1;
     for (let x = 0; x < W; x++) {
       const c = px(x, y);
-      if (refs.some((ref) => dist(c, ref) < 34) || r() > fade) continue;
-      const lum = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255;
-      pts.push((x - W / 2) * s, -(y - H / 2) * s, (lum - 0.5) * 0.4);
-      cols.push(...c.map((v) => Math.min(1, Math.pow(v / 255, 0.85) * 1.12)));
+      lum[y * W + x] = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255;
+      fg[y * W + x] = refs.some((ref) => dist(c, ref) < 34) ? 0 : 1;
     }
   }
-  const count = pts.length / 3 || 1;
+
+  // importance weights from edge strength (Sobel), plus a floor so flat skin still fills in
+  const r = ctx.rng;
+  const idx: number[] = [];
+  const cum: number[] = [];
+  let total = 0;
+  for (let y = 1; y < H - 1; y++) {
+    const fade = y > H * 0.84 ? Math.max(0, 1 - (y - H * 0.84) / (H * 0.16)) : 1;
+    for (let x = 1; x < W - 1; x++) {
+      const k = y * W + x;
+      if (!fg[k] || fade <= 0) continue;
+      const L = (dx: number, dy: number) => lum[k + dy * W + dx];
+      const gx = L(1, -1) + 2 * L(1, 0) + L(1, 1) - L(-1, -1) - 2 * L(-1, 0) - L(-1, 1);
+      const gy = L(-1, 1) + 2 * L(0, 1) + L(1, 1) - L(-1, -1) - 2 * L(0, -1) - L(1, -1);
+      const w = (0.7 + Math.min(1.1, Math.hypot(gx, gy) * 2.2)) * fade;
+      total += w;
+      idx.push(k);
+      cum.push(total);
+    }
+  }
+  const pick = () => {
+    const t = r() * total;
+    let lo = 0, hi = cum.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < t) lo = m + 1; else hi = m; }
+    return idx[lo] ?? 0;
+  };
+
+  // sharpened, contrast-curved colour for a pixel
+  const sharp = (k: number): RGB => {
+    const x = k % W, y = (k / W) | 0;
+    const c = px(x, y);
+    const n = [px(x - 1, y), px(x + 1, y), px(x, y - 1), px(x, y + 1)];
+    return c.map((v, ch) => {
+      const blur = (n[0][ch] + n[1][ch] + n[2][ch] + n[3][ch]) / 4;
+      let o = (v + (v - blur) * 0.6) / 255;           // unsharp mask
+      o = Math.min(1, Math.max(0, o));
+      o = o * o * (3 - 2 * o) * 0.25 + o * 0.75;      // mild S-curve for contrast
+      return Math.min(1, Math.pow(o, 0.78) * 1.22);   // lift: particles on black read darker than pixels
+    }) as RGB;
+  };
+
+  const s = 4.4 / H;
   return make(ctx, 'static', () => {
-    const j = Math.floor(r() * count) * 3;
+    const k = pick();
+    const x = k % W, y = (k / W) | 0;
     return {
-      x: (pts[j] ?? 0) + (r() - 0.5) * s * 1.2,
-      y: (pts[j + 1] ?? 0) + (r() - 0.5) * s * 1.2,
-      z: pts[j + 2] ?? 0,
-      c: [cols[j] ?? 1, cols[j + 1] ?? 1, cols[j + 2] ?? 1],
+      x: (x - W / 2 + (r() - 0.5) * 0.7) * s,
+      y: -(y - H / 2 + (r() - 0.5) * 0.7) * s,
+      z: (lum[k] - 0.5) * 0.18,
+      c: sharp(k),
     };
   });
 }
-
-export { tint };

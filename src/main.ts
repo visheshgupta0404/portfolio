@@ -61,6 +61,7 @@ async function boot() {
   const director = new Director(engine, scenes, shapes, start, count);
   setupUi(content, director, (light) => engine.setTheme(light));
   setupSkillHover(director, content);
+  setupShapeHovers(director, content);
   setupEggs(director, () => engine.triggerGlitch(), content.profile.github);
   bridge.preview = (spec, color) => { director.morphTo(spec, color); };
   bridge.release = () => director.release();
@@ -135,6 +136,17 @@ function setupUi(c: Content, director: Director | null, onTheme: (light: boolean
   }
   if (finePointer && !reducedMotion) { setupCursor(); setupMagnetic(); }
   setupScramble(reducedMotion);
+}
+
+/** Project cards send a glowing ripple across their shape; "Email me" spells LET'S BUILD over the globe. */
+function setupShapeHovers(director: Director, c: Content) {
+  if (!finePointer) return;
+  document.querySelectorAll<HTMLElement>('.card').forEach((card) => card.addEventListener('pointerenter', () => director.pulse()));
+  const outro = c.chapters.find((x) => x.place === 'end');
+  document.querySelectorAll<HTMLElement>('a.btn.primary[href^="mailto:"]').forEach((btn) => {
+    btn.addEventListener('pointerenter', () => director.morphTo("text:LET'S BUILD", outro?.color ?? c.settings.accent));
+    btn.addEventListener('pointerleave', () => director.release());
+  });
 }
 
 /** Hover (or tap) a skill chip and the particles spell it; leave and they return. */

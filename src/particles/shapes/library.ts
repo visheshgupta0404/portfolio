@@ -235,7 +235,92 @@ export const fireworks = (ctx: Ctx): Shape => {
 };
 
 /** Sample GitHub-like activity until the live API exists (Phase 5). */
+/* ---------- upgrade shapes ---------- */
+
+/** `</>` brackets in front of faint lines of "code". */
+export const code = (ctx: Ctx): Shape => {
+  const segs: number[][][] = [
+    [[-0.85, 1.05, 0], [-1.95, 0, 0]], [[-1.95, 0, 0], [-0.85, -1.05, 0]],
+    [[0.85, 1.05, 0], [1.95, 0, 0]], [[1.95, 0, 0], [0.85, -1.05, 0]],
+    [[0.5, 1.3, 0], [-0.5, -1.3, 0]],
+  ];
+  const lines: number[][] = [];
+  const lr = mulberry32(7);
+  for (let row = 0; row < 11; row++) {
+    let x = -2.2 + Math.floor(lr() * 3) * 0.3;
+    while (x < 2) { const w = 0.15 + lr() * 0.7; lines.push([x, 1.5 - row * 0.3, Math.min(2.2, x + w)]); x += w + 0.12 + lr() * 0.2; }
+  }
+  return make(ctx, 'sweep', (i, base) => {
+    const { rng } = ctx;
+    if (i % 10 < 7) {
+      const sg = segs[Math.floor(rng() * segs.length)];
+      const q = onSegment(rng, sg[0], sg[1], 0.055);
+      return { ...q, z: q.z + gauss(rng, 0.12), m: (q.x + 2.2) / 4.4, c: tint(base, rng, 0.6) };
+    }
+    const l = lines[Math.floor(rng() * lines.length)];
+    const c = tint(base, rng, 0.3);
+    return { x: l[0] + (l[2] - l[0]) * rng(), y: l[1] + gauss(rng, 0.018), z: -0.7 + gauss(rng, 0.02), m: (l[0] + 2.2) / 4.4, c: [c[0] * 0.45, c[1] * 0.45, c[2] * 0.45] };
+  });
+};
+
+/** DNA-style double helix with rungs. */
+export const helix = (ctx: Ctx): Shape =>
+  make(ctx, 'spin', (i, base) => {
+    const { rng } = ctx;
+    const y = (rng() - 0.5) * 4.2;
+    const a = y * 2.3;
+    if (i % 10 < 7) {
+      const off = i % 2 ? Math.PI : 0;
+      const r = 0.95;
+      const c = i % 2 ? tint(base, rng, 0.2) : tint(WHITE, rng, 0.2);
+      return { x: r * Math.cos(a + off) + gauss(rng, 0.04), y: y + gauss(rng, 0.03), z: r * Math.sin(a + off) + gauss(rng, 0.04), m: (y + 2.1) / 4.2, c };
+    }
+    const yr = Math.round(y / 0.21) * 0.21, ar = yr * 2.3, t = rng() * 2 - 1;
+    const c = tint(base, rng, 0.7);
+    return { x: 0.95 * Math.cos(ar) * t, y: yr + gauss(rng, 0.012), z: 0.95 * Math.sin(ar) * t, m: (yr + 2.1) / 4.2, c: [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6] };
+  });
+
+/** Globe: latitude/longitude lines, a glowing pin on Delhi, and arcs to cities around the world. */
+export const globe = (ctx: Ctx): Shape => {
+  const R = 1.65;
+  const ll = (lat: number, lon: number, r = R) => {
+    const la = (lat * Math.PI) / 180, lo = (lon * Math.PI) / 180;
+    return [r * Math.cos(la) * Math.sin(lo), r * Math.sin(la), r * Math.cos(la) * Math.cos(lo)];
+  };
+  const delhi = ll(28.6, 77.2);
+  const cities = [[37.8, -122.4], [51.5, -0.1], [12.97, 77.6], [1.35, 103.8], [40.7, -74], [52.5, 13.4]];
+  const PIN: RGB = [1, 0.78, 0.45];
+  return make(ctx, 'spin', (i, base) => {
+    const { rng } = ctx;
+    const k = i % 20;
+    if (k < 9) {                                   // grid lines
+      const along = rng() * 360 - 180;
+      const fixed = (Math.floor(rng() * 12) - 6) * 15;
+      const p = rng() < 0.5 ? ll(fixed, along) : ll(along / 2, fixed * 2);
+      const c = tint(base, rng, 0.4);
+      return { x: p[0], y: p[1], z: p[2], c: [c[0] * 0.75, c[1] * 0.75, c[2] * 0.75] };
+    }
+    if (k < 14) {                                  // faint surface dust
+      const u = rng() * 2 - 1, a = rng() * TAU, q = Math.sqrt(1 - u * u);
+      const c = tint(base, rng, 0.2);
+      return { x: R * q * Math.cos(a), y: R * u, z: R * q * Math.sin(a), c: [c[0] * 0.35, c[1] * 0.35, c[2] * 0.35] };
+    }
+    if (k < 16) {                                  // Delhi pin: a bright cluster with a little spike
+      const h = rng();
+      const d = 1 + h * 0.18;
+      return { x: delhi[0] * d + gauss(rng, 0.035), y: delhi[1] * d + gauss(rng, 0.035), z: delhi[2] * d + gauss(rng, 0.035), c: tint(PIN, rng, 0.4), m: 0 };
+    }
+    const to = cities[Math.floor(rng() * cities.length)];   // arcs lifted above the surface
+    const t = rng();
+    const end = ll(to[0], to[1]);
+    const m = [0, 1, 2].map((j) => delhi[j] + (end[j] - delhi[j]) * t);
+    const len = Math.hypot(m[0], m[1], m[2]) || 1;
+    const lift = R + Math.sin(t * Math.PI) * 0.55;
+    return { x: (m[0] / len) * lift, y: (m[1] / len) * lift, z: (m[2] / len) * lift, c: tint(PIN, rng, 0.6), m: t };
+  });
+};
+
 export const SAMPLE_COMMITS = [14, 22, 9, 31, 26, 40, 18, 35, 52, 44, 61, 78];
 
-export const library = { sphere, torus, wave, cube, spark, exploded, network, check, checklist, rings, radar, orbs3, teams, fireworks } as const;
+export const library = { sphere, torus, wave, cube, spark, exploded, network, check, checklist, rings, radar, orbs3, teams, fireworks, code, helix, globe } as const;
 export type LibraryName = keyof typeof library;

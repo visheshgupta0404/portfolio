@@ -12,7 +12,7 @@ interface Data {
 }
 
 const SHAPES = ['sphere', 'torus', 'wave', 'cube', 'spark', 'exploded', 'network', 'check', 'checklist',
-  'rings', 'radar', 'orbs3', 'teams', 'fireworks', 'github:commits'];
+  'rings', 'radar', 'orbs3', 'teams', 'fireworks', 'code', 'helix', 'globe', 'github:commits'];
 
 const FORMS: Record<string, F[]> = {
   profile: [

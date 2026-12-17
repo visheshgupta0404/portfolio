@@ -1,7 +1,7 @@
 /** Allow-list validation for every editor write. Unknown fields are rejected, never ignored. */
 
 export const SHAPES = ['sphere', 'torus', 'wave', 'cube', 'spark', 'exploded', 'network', 'check', 'checklist',
-  'rings', 'radar', 'orbs3', 'teams', 'fireworks'] as const;
+  'rings', 'radar', 'orbs3', 'teams', 'fireworks', 'code', 'helix', 'globe'] as const;
 
 type Field =
   | { k: 'text'; max: number; min?: number; nullable?: boolean }
