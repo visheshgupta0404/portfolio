@@ -238,3 +238,4 @@ dialog.term[open] { display: flex; }
 .skip:focus-visible { transform: none; }
 section[tabindex="-1"]:focus, main:focus { outline: none; }
 @media (forced-colors: active) { .chip, .btn, .rail-dot { border: 1px solid CanvasText; } #gl { display: none; } }
+.contact-form[hidden] { display: none; }
