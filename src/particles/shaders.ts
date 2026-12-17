@@ -9,7 +9,8 @@ attribute vec2 aMeta;
 attribute vec4 aRand;
 
 uniform float uProgress, uTime, uSize, uPR, uMouseOn, uDrift, uModeA, uModeB, uVel, uMotion;
-uniform float uTheme, uGlitch, uPushR, uPushS, uAudio;
+uniform float uTheme, uGlitch, uPushR, uPushS, uAudio, uStyle;
+uniform vec4 uBurst, uRipple;  // xyz = world point, w = start time (seconds)
 uniform vec4 uOffA, uOffB;   // xyz = offset, w = scale
 uniform vec3 uMouse;
 
@@ -48,27 +49,80 @@ void main() {
   vec3 a = motion(position, uModeA, aMeta.x, uTime, gA) * uOffA.w + uOffA.xyz;
   vec3 b = motion(posB, uModeB, aMeta.y, uTime, gB) * uOffB.w + uOffB.xyz;
 
-  // staggered per-particle progress + cubic ease
-  float t = clamp((uProgress - aRand.x * .45) / .55, 0., 1.);
+  // Each transition style decides WHO moves first (stagger) and HOW they fly (mid-flight path).
+  // 0 drift · 1 sand (blows away left to right) · 2 vortex · 3 shatter · 4 ripple (centre out) · 5 print (top to bottom)
+  float st = aRand.x * .45;
+  if (uStyle > .5 && uStyle < 1.5) st = clamp((position.x + 2.2) / 4.4, 0., 1.) * .38 + aRand.x * .07;
+  else if (uStyle < 2.5 && uStyle > 1.5) st = aRand.x * .3;
+  else if (uStyle < 3.5 && uStyle > 2.5) st = (1. - clamp(length(position.xy) / 2.4, 0., 1.)) * .3 + aRand.x * .12;
+  else if (uStyle < 4.5 && uStyle > 3.5) st = clamp(length(posB.xy) / 2.4, 0., 1.) * .38 + aRand.x * .07;
+  else if (uStyle > 4.5) st = clamp((2.2 - posB.y) / 4.4, 0., 1.) * .38 + aRand.x * .07;
+  float t = clamp((uProgress - st) / .55, 0., 1.);
   t = t < .5 ? 4. * t * t * t : 1. - pow(-2. * t + 2., 3.) / 2.;
   vec3 p = mix(a, b, t);
-
-  p += (aRand.yzw - .5) * uAudio * (.25 + aRand.x * .5);   // sound makes the shape shimmer
   float arc = sin(t * 3.14159);
-  p += (aRand.yzw - .5) * arc * 1.3;                 // scatter mid-flight
-  p.z += arc * (aRand.x - .3) * 1.6;
+  vec3 jit = aRand.yzw - .5;
+
+  p += jit * uAudio * (.25 + aRand.x * .5);          // sound makes the shape shimmer
+  if (uMotion < .5 || uStyle < .5) {
+    p += jit * arc * 1.3;                             // scatter mid-flight
+    p.z += arc * (aRand.x - .3) * 1.6;
+  } else if (uStyle < 1.5) {                          // sand in the wind
+    p.x += arc * (1.1 + aRand.y * 1.6);
+    p.y += arc * (aRand.z - .35) * 1.1 + arc * sin(p.x * 2.3 + uTime) * .25;
+    p.z += arc * jit.x * .8;
+  } else if (uStyle < 2.5) {                          // vortex around the midpoint
+    vec3 c = mix(uOffA.xyz, uOffB.xyz, t);
+    vec3 q = p - c;
+    float ang = arc * (2.4 + aRand.y * 2.2);
+    float cs = cos(ang), sn = sin(ang);
+    q.xy = mat2(cs, sn, -sn, cs) * q.xy * (1. + arc * .45);
+    q.z += arc * jit.z * 1.2;
+    p = c + q;
+  } else if (uStyle < 3.5) {                          // shatter outward, then re-assemble
+    vec3 c = mix(uOffA.xyz, uOffB.xyz, t);
+    vec3 dir = normalize(p - c + jit * .4 + 1e-4);
+    p += dir * arc * (1.2 + aRand.y * 2.2);
+  } else if (uStyle < 4.5) {                          // ripple from the centre
+    vec3 c = mix(uOffA.xyz, uOffB.xyz, t);
+    float r = length(p.xy - c.xy);
+    p.z += arc * sin(r * 5. - uProgress * 9.) * 1.1;
+    p += jit * arc * .35;
+  } else {                                            // print: rain down into place
+    p.y += arc * (1.2 + aRand.y * 1.4);
+    p.x += jit.x * arc * .35;
+    p.z += jit.z * arc * .6;
+  }
   p += uDrift * .022 * vec3(sin(uTime * .7 + aRand.y * 40.), cos(uTime * .6 + aRand.z * 40.), sin(uTime * .5 + aRand.w * 40.));
   p.y += uVel * (aRand.y - .2) * 1.4;                // scroll-speed streaks
 
   vec2 d = p.xy - uMouse.xy;                          // cursor push (stronger while dragging)
   p.xy += normalize(d + 1e-4) * smoothstep(uPushR, 0., length(d)) * uPushS * uMouseOn;
 
+  // click: a burst that blows particles away from the point and lets them fall back
+  float bt = uTime - uBurst.w;
+  if (bt > 0. && bt < 3.5 && uMotion > .5) {
+    vec3 d2 = p - uBurst.xyz;
+    float k = bt < .16 ? bt / .16 : exp(-(bt - .16) * 2.1);
+    float fall = 1.9 / (1. + dot(d2.xy, d2.xy) * .35);
+    p += normalize(d2 + jit * .5 + 1e-4) * k * fall * (.6 + aRand.y * 1.3);
+  }
+  // hover: a glowing ring wave travels across the shape
+  float rt = uTime - uRipple.w;
+  float wv = 0.;
+  if (rt > 0. && rt < 2.6 && uMotion > .5) {
+    float r = length(p.xy - uRipple.xy);
+    wv = exp(-pow(r - rt * 2.4, 2.) * 7.) * exp(-rt * 1.1);
+    p.z += wv * .55;
+    p.xy += normalize(p.xy - uRipple.xy + 1e-4) * wv * .14;
+  }
+
   if (uGlitch > .001) {                               // portrait glitch easter egg
     float row = floor(p.y * 16.);
     p.x += (hash(row + floor(uTime * 24.)) - .5) * uGlitch * .9;
   }
 
-  vColor = mix(colA * gA, colB * gB, t);
+  vColor = mix(colA * gA, colB * gB, t) * (1. + wv * 1.1);
   vAlpha = .5 + .5 * aRand.w;
   vec4 mv = modelViewMatrix * vec4(p, 1.);
   gl_PointSize = uSize * uPR * (.7 + .6 * aRand.z) * (10. / -mv.z) * (1. + abs(uVel) * .5);
@@ -96,13 +150,16 @@ void main() {
 export const starVertex = /* glsl */ `
 attribute float aSeed;
 uniform float uTime, uPR, uScroll;
+uniform vec2 uPar;
 varying float vA;
 void main() {
   vec3 p = position;
-  p.y = mod(p.y + uScroll * (.2 + aSeed * .4) + 12., 24.) - 12.;
+  float depth = clamp((-p.z - 4.) / 24., 0., 1.);      // near stars move more: parallax
+  p.y = mod(p.y + uScroll * (.2 + (1. - depth) * .9) + 12., 24.) - 12.;
+  p.xy += uPar * (1.4 - depth);
   vA = .25 + .45 * (.5 + .5 * sin(uTime * (.4 + aSeed) + aSeed * 50.));
   vec4 mv = modelViewMatrix * vec4(p, 1.);
-  gl_PointSize = uPR * (.6 + aSeed * 1.1);
+  gl_PointSize = uPR * (.6 + aSeed * 1.1) * (1.6 - depth * .8);
   gl_Position = projectionMatrix * mv;
 }
 `;

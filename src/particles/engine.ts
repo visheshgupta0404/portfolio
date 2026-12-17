@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, MathUtils, PerspectiveCamera, Points, Scene,
-  ShaderMaterial, Sphere, Vector3, Vector4, WebGLRenderer,
+  ShaderMaterial, Sphere, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { MODES, type Shape } from './shapes/core';
 import { morphFragment, morphVertex, starFragment, starVertex } from './shaders';
@@ -55,16 +55,17 @@ export class ParticleEngine {
         uDrift: { value: opts.reducedMotion ? 0 : 1 }, uMotion: { value: opts.reducedMotion ? 0 : 1 },
         uModeA: { value: 0 }, uModeB: { value: 0 }, uVel: { value: 0 },
         uOffA: { value: new Vector4(0, 0, 0, 1) }, uOffB: { value: new Vector4(0, 0, 0, 1) },
-        uTheme: { value: 0 }, uGlitch: { value: 0 }, uPushR: { value: 0.75 }, uPushS: { value: 0.28 },
+        uTheme: { value: 0 }, uGlitch: { value: 0 }, uStyle: { value: 0 },
+        uBurst: { value: new Vector4(0, 0, 0, -99) }, uRipple: { value: new Vector4(0, 0, 0, -99) }, uPushR: { value: 0.75 }, uPushS: { value: 0.28 },
       },
     });
     this.points = new Points(this.geo, this.mat);
     this.scene.add(this.points);
 
     // faint star layer
-    const S = 1800, sp = new Float32Array(S * 3), seed = new Float32Array(S);
+    const S = 3200, sp = new Float32Array(S * 3), seed = new Float32Array(S);
     for (let i = 0; i < S; i++) {
-      sp[i * 3] = (Math.random() - 0.5) * 40; sp[i * 3 + 1] = (Math.random() - 0.5) * 24; sp[i * 3 + 2] = -8 - Math.random() * 20;
+      sp[i * 3] = (Math.random() - 0.5) * 40; sp[i * 3 + 1] = (Math.random() - 0.5) * 24; sp[i * 3 + 2] = -4 - Math.random() * 24;
       seed[i] = Math.random();
     }
     const sg = new BufferGeometry();
@@ -73,7 +74,7 @@ export class ParticleEngine {
     sg.boundingSphere = new Sphere(new Vector3(), 100);
     this.starMat = new ShaderMaterial({
       vertexShader: starVertex, fragmentShader: starFragment, transparent: true, depthWrite: false,
-      uniforms: { uTime: { value: 0 }, uPR: { value: 1 }, uScroll: { value: 0 }, uOpacity: { value: 1 } },
+      uniforms: { uTime: { value: 0 }, uPR: { value: 1 }, uScroll: { value: 0 }, uOpacity: { value: 1 }, uPar: { value: new Vector2() } },
     });
     this.scene.add(new Points(sg, this.starMat));
   }
@@ -91,7 +92,8 @@ export class ParticleEngine {
   }
 
   /** Load shapes a and b into the buffers (only when the pair actually changes). */
-  setPair(key: string, a: Shape, b: Shape) {
+  setPair(key: string, a: Shape, b: Shape, style = 0) {
+    this.mat.uniforms.uStyle.value = style;
     if (key === this.pairKey) return;
     this.pairKey = key;
     const g = this.geo.attributes;
@@ -116,6 +118,16 @@ export class ParticleEngine {
   /** Day/night: particles recolour in a wave across the screen. */
   setTheme(light: boolean) { this.themeTarget = light ? 1 : 0; }
   triggerGlitch() { this.glitch = 1; }
+  private clock = 0;
+  /** Screen point (-1..1) to the z=0 world plane. */
+  private world(x: number, y: number) { return [(x * this.view.w) / 2, (y * this.view.h) / 2] as const; }
+  /** Click: blow particles away from a screen point; they fall back on their own. */
+  burst(x: number, y: number) { const [wx, wy] = this.world(x, y); (this.mat.uniforms.uBurst.value as Vector4).set(wx, wy, 0, this.clock); }
+  /** Hover: a glowing ring wave from a world point. */
+  ripple(wx: number, wy: number) {
+    const r = this.mat.uniforms.uRipple.value as Vector4;
+    if (this.clock - r.w > 0.9) r.set(wx, wy, 0, this.clock);
+  }
   /** 0..1 loudness from the ambient sound; smoothed here. */
   audioLevel = 0;
   private audio = 0;
@@ -139,6 +151,7 @@ export class ParticleEngine {
     u.uAudio.value = this.audio < 0.005 ? 0 : this.audio;
     u.uProgress.value = s.progress;
     u.uTime.value = s.time;
+    this.clock = s.time;
     u.uVel.value = this.opts.reducedMotion ? 0 : s.velocity;
     u.uOpacity.value = s.opacity;
     (u.uOffA.value as Vector4).set(s.placeA.x, s.placeA.y, 0, s.placeA.scale);
@@ -151,6 +164,11 @@ export class ParticleEngine {
     }
     this.starMat.uniforms.uTime.value = s.time;
     this.starMat.uniforms.uScroll.value = s.scroll * 0.002;
+    if (!this.opts.reducedMotion) {
+      const par = this.starMat.uniforms.uPar.value as Vector2;
+      par.x += (-s.mouse.x * 0.35 - par.x) * 0.03;
+      par.y += (-s.mouse.y * 0.2 - par.y) * 0.03;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 

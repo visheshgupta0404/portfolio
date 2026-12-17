@@ -12,7 +12,6 @@
     "resume": "",
     "openTo": "Open to SDE internships and full-time roles · Delhi NCR or remote · can join immediately"
   },
-
   "chapters": [
     {
       "slug": "curious",
@@ -37,7 +36,7 @@
         "Then came Android apps, Node.js servers, and a lot of Java: 100+ LeetCode problems (40 medium, 3 hard) and the 50 Days badge.",
         "I learned to write tests and set up CI early, because \"it works on my machine\" stopped being good enough."
       ],
-      "shape": "network",
+      "shape": "code",
       "color": "#8fb8ff",
       "showSkills": true,
       "visible": true
@@ -47,8 +46,10 @@
       "place": "before",
       "eyebrow": "Chapter 03",
       "title": "Things I've built",
-      "body": ["Each one started with a problem I couldn't stop thinking about."],
-      "shape": "spark",
+      "body": [
+        "Each one started with a problem I couldn't stop thinking about."
+      ],
+      "shape": "helix",
       "color": "#7cc4ff",
       "visible": true
     },
@@ -57,13 +58,14 @@
       "place": "end",
       "eyebrow": "What's next",
       "title": "Let's build something.",
-      "body": ["Find what's breaking, understand how it works, then build the fix. That's the part I love."],
-      "shape": "text:LET'S BUILD",
+      "body": [
+        "Find what's breaking, understand how it works, then build the fix. That's the part I love."
+      ],
+      "shape": "globe",
       "color": "#7cc4ff",
       "visible": true
     }
   ],
-
   "projects": [
     {
       "slug": "fixonce",
@@ -71,7 +73,13 @@
       "subtitle": "Every incident, fixed only once",
       "hook": "At 3 AM, the engineer on call shouldn't have to rediscover yesterday's fix.",
       "body": "FixOnce is an AI on-call teammate. It remembers what worked last time, suggests the fix, and waits for a human to approve it. In our demo outage, memory took it from 3 wrong tries to 1 right one. Built with Vedansh Mathur and Vishal Verma.",
-      "tech": ["Python", "FastAPI", "Gemini", "Multi-agent", "CI"],
+      "tech": [
+        "Python",
+        "FastAPI",
+        "Gemini",
+        "Multi-agent",
+        "CI"
+      ],
       "github": "https://github.com/visheshgupta0404/FixOnce",
       "live": "",
       "shape": "check",
@@ -84,7 +92,13 @@
       "subtitle": "Never miss a renewal step",
       "hook": "Scholarship renewal rules hide inside long PDFs and blurry scans, and missing one step can cost a student the scholarship.",
       "body": "Scholarship Keep reads those rules from PDFs, scans and photos (OCR) and turns them into step-by-step checklists in English and Hindi, with every step linked to its source line. Built for the Edvinci AI Hackathon 2026.",
-      "tech": ["TypeScript", "React", "Cloudflare Workers", "OCR", "130+ tests"],
+      "tech": [
+        "TypeScript",
+        "React",
+        "Cloudflare Workers",
+        "OCR",
+        "130+ tests"
+      ],
       "github": "https://github.com/visheshgupta0404/scholarship-keep",
       "live": "https://scholarship-keep.visheshg990.workers.dev",
       "shape": "checklist",
@@ -97,7 +111,14 @@
       "subtitle": "Different places, same moment",
       "hook": "When friends move to different cities, it's the ordinary evenings you miss.",
       "body": "Private rooms for up to 6 people: shared YouTube playback, playlists and live chat. Each device tells a real seek apart from drift and corrects itself within a second.",
-      "tech": ["React 19", "Supabase Realtime", "Auth + RLS", "Cloudflare", "PWA", "60 tests"],
+      "tech": [
+        "React 19",
+        "Supabase Realtime",
+        "Auth + RLS",
+        "Cloudflare",
+        "PWA",
+        "60 tests"
+      ],
       "github": "https://github.com/visheshgupta0404/Syncora",
       "live": "https://syncoramoments.pages.dev",
       "shape": "rings",
@@ -110,7 +131,14 @@
       "subtitle": "What should I learn next?",
       "hook": "As a student, I was tired of guessing which skills companies want.",
       "body": "RoleRadar reads real job ads in India, pulls out the skills, and shows the exact job text behind every number. It even skips \"no Java needed\".",
-      "tech": ["Python", "SQLite", "DuckDB", "Data pipeline", "Docker", "101 tests"],
+      "tech": [
+        "Python",
+        "SQLite",
+        "DuckDB",
+        "Data pipeline",
+        "Docker",
+        "101 tests"
+      ],
       "github": "https://github.com/visheshgupta0404/RoleRadar",
       "live": "",
       "shape": "radar",
@@ -123,7 +151,12 @@
       "subtitle": "Three AI agents that check each other",
       "hook": "One AI draft can look right and still have the maths wrong.",
       "body": "One agent plans, one builds and one argues back, and plain code double-checks every number before you see it.",
-      "tech": ["TypeScript", "Zod", "Multi-agent", "Streaming UI"],
+      "tech": [
+        "TypeScript",
+        "Zod",
+        "Multi-agent",
+        "Streaming UI"
+      ],
       "github": "https://github.com/visheshgupta0404/trioplan",
       "live": "https://trioplan-promptwars-vishesh.curlychant8.chatgpt.site",
       "shape": "orbs3",
@@ -131,12 +164,22 @@
       "visible": false
     }
   ],
-
   "skills": [
-    "Java", "Python", "JavaScript", "TypeScript", "SQL", "React", "Next.js", "Node.js",
-    "FastAPI", "PostgreSQL", "Supabase", "Docker", "Git", "GitHub Actions"
+    "Java",
+    "Python",
+    "JavaScript",
+    "TypeScript",
+    "SQL",
+    "React",
+    "Next.js",
+    "Node.js",
+    "FastAPI",
+    "PostgreSQL",
+    "Supabase",
+    "Docker",
+    "Git",
+    "GitHub Actions"
   ],
-
   "github": {
     "title": "On GitHub right now",
     "body": "Live repos, languages and recent activity.",
@@ -144,7 +187,6 @@
     "color": "#6ee7a8",
     "visible": true
   },
-
   "beyond": {
     "title": "Beyond code",
     "body": "Outside the editor, I help run things on campus. It's where I learned to lead teams, handle last-minute chaos and ship on a deadline.",
@@ -152,17 +194,31 @@
     "color": "#ffb38a",
     "visible": true,
     "items": [
-      { "role": "Operations Lead", "org": "Hult Prize BMU" },
-      { "role": "Operations Lead", "org": "EIS 4.0 · I2E, BMU" },
-      { "role": "Operations Lead", "org": "Social Media Club BMU" },
-      { "role": "25+ campus events", "org": "Student Events & Engagement Team" },
-      { "role": "Peer Wellbeing Mentor", "org": "Campus Ambassadors" }
+      {
+        "role": "Operations Lead",
+        "org": "Hult Prize BMU"
+      },
+      {
+        "role": "Operations Lead",
+        "org": "EIS 4.0 · I2E, BMU"
+      },
+      {
+        "role": "Operations Lead",
+        "org": "Social Media Club BMU"
+      },
+      {
+        "role": "25+ campus events",
+        "org": "Student Events & Engagement Team"
+      },
+      {
+        "role": "Peer Wellbeing Mentor",
+        "org": "Campus Ambassadors"
+      }
     ]
   },
-
   "settings": {
     "accent": "#7cc4ff",
-    "particles": 30000,
-    "particleSize": 1.5
+    "particles": 45000,
+    "particleSize": 1.35
   }
 }
