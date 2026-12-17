@@ -220,8 +220,22 @@ export const teams = (ctx: Ctx): Shape => {
   });
 };
 
+/** Fireworks: five bursts in different colours (easter egg). */
+export const fireworks = (ctx: Ctx): Shape => {
+  const C: [number, number, number, RGB][] = [
+    [-1.4, 0.7, 0, [1, 0.55, 0.45]], [1.3, 0.9, -0.2, [0.5, 0.85, 1]], [0, -0.2, 0.2, [1, 0.85, 0.4]],
+    [-0.8, -1.0, 0, [0.6, 1, 0.7]], [1.1, -0.8, 0, [0.85, 0.6, 1]],
+  ];
+  return make(ctx, 'pulse', (i) => {
+    const { rng } = ctx;
+    const [cx, cy, cz, col] = C[i % C.length];
+    const u = rng() * 2 - 1, a = rng() * TAU, q = Math.sqrt(1 - u * u), d = Math.pow(rng(), 0.6) * 0.85;
+    return { x: cx + d * q * Math.cos(a), y: cy + d * u, z: cz + d * q * Math.sin(a), c: tint(col, rng, 0.3), m: d };
+  });
+};
+
 /** Sample GitHub-like activity until the live API exists (Phase 5). */
 export const SAMPLE_COMMITS = [14, 22, 9, 31, 26, 40, 18, 35, 52, 44, 61, 78];
 
-export const library = { sphere, torus, wave, cube, spark, exploded, network, check, checklist, rings, radar, orbs3, teams } as const;
+export const library = { sphere, torus, wave, cube, spark, exploded, network, check, checklist, rings, radar, orbs3, teams, fireworks } as const;
 export type LibraryName = keyof typeof library;

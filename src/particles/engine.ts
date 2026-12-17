@@ -55,6 +55,7 @@ export class ParticleEngine {
         uDrift: { value: opts.reducedMotion ? 0 : 1 }, uMotion: { value: opts.reducedMotion ? 0 : 1 },
         uModeA: { value: 0 }, uModeB: { value: 0 }, uVel: { value: 0 },
         uOffA: { value: new Vector4(0, 0, 0, 1) }, uOffB: { value: new Vector4(0, 0, 0, 1) },
+        uTheme: { value: 0 }, uGlitch: { value: 0 }, uPushR: { value: 0.75 }, uPushS: { value: 0.28 },
       },
     });
     this.points = new Points(this.geo, this.mat);
@@ -105,11 +106,32 @@ export class ParticleEngine {
     this.mat.uniforms.uModeB.value = MODES.indexOf(b.mode);
   }
 
+  private theme = 0;
+  private themeTarget = 0;
+  private glitch = 0;
+  private dark = new Color('#05060a');
+  private light = new Color('#eef1f6');
+  private clear = new Color('#05060a');
+
+  /** Day/night: particles recolour in a wave across the screen. */
+  setTheme(light: boolean) { this.themeTarget = light ? 1 : 0; }
+  triggerGlitch() { this.glitch = 1; }
+
   update(s: {
     progress: number; placeA: Placement; placeB: Placement; time: number; velocity: number;
-    scroll: number; mouse: { x: number; y: number; on: number }; opacity: number;
+    scroll: number; mouse: { x: number; y: number; on: number; down: boolean }; opacity: number;
   }) {
     const u = this.mat.uniforms;
+    const step = this.opts.reducedMotion ? 1 : 0.022;
+    this.theme += Math.max(-step, Math.min(step, this.themeTarget - this.theme));
+    u.uTheme.value = this.theme;
+    this.clear.copy(this.dark).lerp(this.light, Math.min(1, Math.max(0, this.theme * 1.25 - 0.1)));
+    this.renderer.setClearColor(this.clear);
+    this.starMat.uniforms.uOpacity.value = 1 - this.theme;
+    this.glitch *= 0.94;
+    u.uGlitch.value = this.glitch < 0.02 ? 0 : this.glitch;
+    u.uPushR.value += ((s.mouse.down ? 1.7 : 0.75) - u.uPushR.value) * 0.12;
+    u.uPushS.value += ((s.mouse.down ? 1.4 : 0.28) - u.uPushS.value) * 0.12;
     u.uProgress.value = s.progress;
     u.uTime.value = s.time;
     u.uVel.value = this.opts.reducedMotion ? 0 : s.velocity;

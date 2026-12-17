@@ -1,95 +1,119 @@
-import Lenis from 'lenis';
 import './styles.css';
-import { loadContent } from './data/source';
-import { renderStory, type Scene } from './story/render';
-import { ParticleEngine, webglAvailable, type Placement } from './particles/engine';
+import { loadContent, safeUrl } from './data/source';
+import type { Content } from './data/types';
+import { renderStory } from './story/render';
+import { ParticleEngine, webglAvailable } from './particles/engine';
 import { buildShape } from './particles/shapes/registry';
 import { cloud } from './particles/shapes/library';
 import { mulberry32 } from './particles/shapes/core';
-import { locate, sceneCenters } from './particles/scroll';
+import { Director, finePointer, isPhone, reducedMotion } from './director';
+import { Loader } from './ui/loader';
+import { setupRail, setupTheme, smoothAnchors, toast } from './ui/chrome';
+import { setupCursor, setupMagnetic, setupScramble } from './ui/motion';
+import { setupPalette, type Command } from './ui/palette';
+import { setupEggs } from './ui/eggs';
 
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const isPhone = () => innerWidth < 800;
+const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
 
 async function boot() {
+  const loaderEl = document.getElementById('loader')!;
   const content = await loadContent();
+  const loader = new Loader(loaderEl, initials(content.profile.name), reducedMotion);
+  loader.set(0.15);
   document.documentElement.style.setProperty('--accent', content.settings.accent);
   const scenes = renderStory(content, document.getElementById('story')!, document.getElementById('nav')!);
   setupReveal();
 
-  const loader = document.getElementById('loader')!;
   if (!webglAvailable()) {
     document.body.classList.add('no-webgl');
-    loader.remove();
+    setupUi(content, null, () => {});
+    await loader.done();
     return;
   }
 
   const count = Math.round(content.settings.particles * (isPhone() ? 0.4 : 1));
-  const canvas = document.getElementById('gl') as HTMLCanvasElement;
-  const engine = new ParticleEngine(canvas, { count, size: content.settings.particleSize, reducedMotion: reduced });
+  const engine = new ParticleEngine(document.getElementById('gl') as HTMLCanvasElement,
+    { count, size: content.settings.particleSize, reducedMotion });
   engine.resize();
 
   await document.fonts.ready;
-  const shapes = await Promise.all(scenes.map((s, i) => buildShape(s.spec, count, s.color, i + 11)));
+  loader.set(0.3);
+  let built = 0;
+  const shapes = await Promise.all(scenes.map((s, i) => buildShape(s.spec, count, s.color, i + 11).then((sh) => {
+    loader.set(0.3 + (0.7 * ++built) / scenes.length);
+    return sh;
+  })));
   const start = cloud({ n: count, color: content.settings.accent, rng: mulberry32(3) });
-  loader.classList.add('done');
-  setTimeout(() => loader.remove(), 800);
 
-  runLoop(engine, scenes, shapes, start);
+  const director = new Director(engine, scenes, shapes, start, count);
+  setupUi(content, director, (light) => engine.setTheme(light));
+  setupSkillHover(director, content);
+  setupEggs(director, () => engine.triggerGlitch(), content.profile.github);
+  await loader.done();
+  director.start_();
 }
 
-function runLoop(engine: ParticleEngine, scenes: Scene[], shapes: Awaited<ReturnType<typeof buildShape>>[], start: ReturnType<typeof cloud>) {
-  const lenis = reduced ? null : new Lenis({ autoRaf: false, lerp: 0.09 });
-  let centers = sceneCenters(scenes.map((s) => s.el));
+function setupUi(c: Content, director: Director | null, onTheme: (light: boolean) => void) {
+  const theme = setupTheme(onTheme);
+  document.querySelectorAll('.theme-btn').forEach((b) => b.addEventListener('click', theme.toggle));
 
-  const place = (i: number): Placement => {
-    if (i < 0) return { x: 0, y: 0, scale: 1 };
-    const { w, h } = engine.view;
-    if (isPhone()) return { x: 0, y: h * 0.23, scale: Math.min(0.72, w / 5.6) };
-    const dir = scenes[i].side === 'left' ? 1 : -1;
-    return { x: dir * w * 0.24, y: 0, scale: Math.min(1.05, h / 5.4, (w * 0.4) / 4) };
-  };
+  const go = (id: string) => { const el = document.getElementById(id); if (el) director ? director.scrollTo(el) : el.scrollIntoView(); };
+  const open = (url: string | undefined) => { const u = safeUrl(url); if (u) window.open(u, '_blank', 'noopener,noreferrer'); };
+  const commands = (): Command[] => [
+    { group: 'Go to', label: 'Top', run: () => go('top') },
+    ...c.chapters.filter((x) => x.place === 'before').map((ch) => ({ group: 'Chapter', label: ch.title, run: () => go(ch.slug) })),
+    ...c.projects.map((p, i) => ({ group: 'Project', label: `${p.title}: ${p.subtitle}`, run: () => go(i === 0 ? 'projects' : `p-${p.slug}`) })),
+    ...(c.beyond.visible ? [{ group: 'Go to', label: 'Beyond code', run: () => go('beyond') }] : []),
+    { group: 'Go to', label: 'Contact', run: () => go('contact') },
+    { group: 'Action', label: 'Open resume', run: () => open(c.profile.resume) },
+    {
+      group: 'Action', label: 'Copy email', hint: c.profile.email, run: () => {
+        navigator.clipboard?.writeText(c.profile.email).then(() => toast('Email copied'), () => toast(c.profile.email));
+      },
+    },
+    { group: 'Link', label: 'GitHub', run: () => open(c.profile.github) },
+    { group: 'Link', label: 'LinkedIn', run: () => open(c.profile.linkedin) },
+    ...(c.profile.leetcode ? [{ group: 'Link', label: 'LeetCode', run: () => open(c.profile.leetcode) }] : []),
+    { group: 'Action', label: 'Toggle light / dark theme', run: theme.toggle },
+  ];
+  const pal = setupPalette(commands);
+  document.querySelectorAll('.pal-btn').forEach((b) => b.addEventListener('click', pal.open));
 
-  let resizeTimer = 0;
-  addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(() => { engine.resize(); centers = sceneCenters(scenes.map((s) => s.el)); }, 120);
+  if (director) {
+    smoothAnchors(director);
+    if (!isPhone()) setupRail(director);
+  }
+  if (finePointer && !reducedMotion) { setupCursor(); setupMagnetic(); }
+  setupScramble(reducedMotion);
+}
+
+/** Hover (or tap) a skill chip and the particles spell it; leave and they return. */
+function setupSkillHover(director: Director, c: Content) {
+  const color = c.chapters.find((x) => x.showSkills)?.color ?? c.settings.accent;
+  let leaveTimer = 0;
+  let active: string | null = null;
+  document.querySelectorAll<HTMLElement>('[data-skill]').forEach((chip) => {
+    const skill = chip.dataset.skill!;
+    const enter = () => {
+      clearTimeout(leaveTimer);
+      if (active === skill) return;
+      active = skill;
+      document.querySelectorAll('[data-skill]').forEach((x) => x.classList.toggle('on', x === chip));
+      director.morphTo(`text:${skill}`, color);
+    };
+    const leave = () => {
+      leaveTimer = window.setTimeout(() => {
+        active = null;
+        chip.classList.remove('on');
+        director.release();
+      }, 280);
+    };
+    chip.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') enter(); });
+    chip.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') leave(); });
+    chip.addEventListener('focus', enter);
+    chip.addEventListener('blur', leave);
+    chip.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') { if (active === skill) leave(); else enter(); } });
   });
-  new ResizeObserver(() => { centers = sceneCenters(scenes.map((s) => s.el)); }).observe(document.body);
-
-  const mouse = { x: 0, y: 0, on: 0, last: 0 };
-  addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    mouse.x = (e.clientX / innerWidth) * 2 - 1;
-    mouse.y = -((e.clientY / innerHeight) * 2 - 1);
-    mouse.last = performance.now();
-  }, { passive: true });
-
-  const INTRO_MS = reduced ? 1 : 2600;
-  const t0 = performance.now();
-  let last = t0, vel = 0;
-
-  const frame = (now: number) => {
-    lenis?.raf(now);
-    engine.trackFrame(now - last);
-    last = now;
-    const scroll = lenis ? lenis.scroll : scrollY;
-    vel += (Math.max(-1, Math.min(1, (lenis?.velocity ?? 0) / 60)) - vel) * 0.1;
-
-    let a: number, b: number, p: number;
-    const intro = Math.min(1, (now - t0) / INTRO_MS);
-    if (intro < 1) { a = -1; b = 0; p = intro; }
-    else ({ a, b, p } = locate(scroll, centers));
-
-    engine.setPair(`${a}|${b}`, a < 0 ? start : shapes[a], shapes[b]);
-    mouse.on += ((now - mouse.last < 1500 ? 1 : 0) - mouse.on) * 0.05;
-    engine.update({
-      progress: p, placeA: place(a), placeB: place(b), time: now / 1000, velocity: vel,
-      scroll, mouse, opacity: isPhone() ? 0.6 : 1,
-    });
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
 }
 
 function setupReveal() {

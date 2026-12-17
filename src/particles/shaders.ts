@@ -9,6 +9,7 @@ attribute vec2 aMeta;
 attribute vec4 aRand;
 
 uniform float uProgress, uTime, uSize, uPR, uMouseOn, uDrift, uModeA, uModeB, uVel, uMotion;
+uniform float uTheme, uGlitch, uPushR, uPushS;
 uniform vec4 uOffA, uOffB;   // xyz = offset, w = scale
 uniform vec3 uMouse;
 
@@ -58,14 +59,25 @@ void main() {
   p += uDrift * .022 * vec3(sin(uTime * .7 + aRand.y * 40.), cos(uTime * .6 + aRand.z * 40.), sin(uTime * .5 + aRand.w * 40.));
   p.y += uVel * (aRand.y - .2) * 1.4;                // scroll-speed streaks
 
-  vec2 d = p.xy - uMouse.xy;                          // gentle cursor push
-  p.xy += normalize(d + 1e-4) * smoothstep(.75, 0., length(d)) * .28 * uMouseOn;
+  vec2 d = p.xy - uMouse.xy;                          // cursor push (stronger while dragging)
+  p.xy += normalize(d + 1e-4) * smoothstep(uPushR, 0., length(d)) * uPushS * uMouseOn;
+
+  if (uGlitch > .001) {                               // portrait glitch easter egg
+    float row = floor(p.y * 16.);
+    p.x += (hash(row + floor(uTime * 24.)) - .5) * uGlitch * .9;
+  }
 
   vColor = mix(colA * gA, colB * gB, t);
   vAlpha = .5 + .5 * aRand.w;
   vec4 mv = modelViewMatrix * vec4(p, 1.);
   gl_PointSize = uSize * uPR * (.7 + .6 * aRand.z) * (10. / -mv.z) * (1. + abs(uVel) * .5);
   gl_Position = projectionMatrix * mv;
+
+  // day/night: a wave sweeps left to right; light mode darkens particles so they read on a light background
+  float sx = gl_Position.x / gl_Position.w * .5 + .5;
+  float f = smoothstep(0., .25, uTheme * 1.25 - sx);
+  vColor = mix(vColor, pow(vColor, vec3(1.25)) * .62, f);
+  vAlpha *= mix(1., 1.15, f);
 }
 `;
 
