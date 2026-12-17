@@ -9,7 +9,7 @@ attribute vec2 aMeta;
 attribute vec4 aRand;
 
 uniform float uProgress, uTime, uSize, uPR, uMouseOn, uDrift, uModeA, uModeB, uVel, uMotion;
-uniform float uTheme, uGlitch, uPushR, uPushS;
+uniform float uTheme, uGlitch, uPushR, uPushS, uAudio;
 uniform vec4 uOffA, uOffB;   // xyz = offset, w = scale
 uniform vec3 uMouse;
 
@@ -53,6 +53,7 @@ void main() {
   t = t < .5 ? 4. * t * t * t : 1. - pow(-2. * t + 2., 3.) / 2.;
   vec3 p = mix(a, b, t);
 
+  p += (aRand.yzw - .5) * uAudio * (.25 + aRand.x * .5);   // sound makes the shape shimmer
   float arc = sin(t * 3.14159);
   p += (aRand.yzw - .5) * arc * 1.3;                 // scatter mid-flight
   p.z += arc * (aRand.x - .3) * 1.6;

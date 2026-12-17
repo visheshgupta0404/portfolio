@@ -6,6 +6,7 @@ export const SHAPES = ['sphere', 'torus', 'wave', 'cube', 'spark', 'exploded', '
 type Field =
   | { k: 'text'; max: number; min?: number; nullable?: boolean }
   | { k: 'url'; path?: boolean }
+  | { k: 'path' }
   | { k: 'email' } | { k: 'color' } | { k: 'bool' } | { k: 'slug' } | { k: 'shape' }
   | { k: 'list'; items: number; len: number }
   | { k: 'int'; min: number; max: number } | { k: 'num'; min: number; max: number }
@@ -21,7 +22,8 @@ export const TABLES = {
     meta: { k: 'text', max: 200, nullable: true }, body: { k: 'list', items: 8, len: 1000 }, shape: { k: 'shape' }, color: { k: 'color' },
     show_skills: { k: 'bool' }, visible: { k: 'bool' } },
   projects: { slug: { k: 'slug' }, title: t(60, 1), subtitle: t(120), hook: t(300), body: t(2000), tech: { k: 'list', items: 16, len: 40 },
-    github: { k: 'url' }, live: { k: 'url' }, shape: { k: 'shape' }, color: { k: 'color' }, featured: { k: 'bool' }, visible: { k: 'bool' } },
+    github: { k: 'url' }, live: { k: 'url' }, shape: { k: 'shape' }, color: { k: 'color' }, featured: { k: 'bool' }, visible: { k: 'bool' },
+    details: t(6000), image: { k: 'path' } },
   skills: { name: t(30, 1), visible: { k: 'bool' } },
   activities: { role: t(80, 1), org: t(120, 1), visible: { k: 'bool' } },
   blocks: { title: t(120), body: t(600), shape: { k: 'shape' }, color: { k: 'color' }, visible: { k: 'bool' } },
@@ -53,6 +55,7 @@ function check(f: Field, v: unknown): { ok: true; v: unknown } | { ok: false } {
     case 'text':
       if (v === null && f.nullable) return { ok: true, v: null };
       return typeof v === 'string' && v.length >= (f.min ?? 0) && v.length <= f.max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v) ? { ok: true, v: v.trim() } : { ok: false };
+    case 'path': return typeof v === 'string' && (v === '' || (v.startsWith('/') && safeLink(v, true))) ? { ok: true, v } : { ok: false };
     case 'url': return typeof v === 'string' && safeLink(v.trim(), f.path) ? { ok: true, v: v.trim() } : { ok: false };
     case 'email': return typeof v === 'string' && v.length <= 200 && /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(v) ? { ok: true, v } : { ok: false };
     case 'color': return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? { ok: true, v } : { ok: false };

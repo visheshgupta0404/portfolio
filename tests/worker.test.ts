@@ -39,8 +39,10 @@ describe('public content API', () => {
 
   it('is read-only', async () => {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
-      const res = await call('/api/content', { method, body: method === 'DELETE' ? undefined : '{}' });
-      expect(res.status, method).toBe(405);
+      // Cross-site writes are refused before routing (CSRF); same-site ones still find no write route.
+      expect((await call('/api/content', { method, body: method === 'DELETE' ? undefined : '{}' })).status, method).toBe(403);
+      const same = { Origin: 'https://example.test', 'X-PF': '1' };
+      expect((await call('/api/content', { method, headers: same, body: method === 'DELETE' ? undefined : '{}' })).status, method).toBe(405);
     }
   });
 
@@ -54,7 +56,8 @@ describe('public content API', () => {
   it('404s unknown API paths and does not hand them to static files', async () => {
     expect((await call('/api/nope')).status).toBe(404);
     // Encoded traversal normalises to a public path; it can never turn into a write.
-    expect((await call('/api/admin/%2e%2e/content', { method: 'POST', body: '{}' })).status).toBe(405);
+    expect((await call('/api/admin/%2e%2e/content', { method: 'POST', body: '{}' })).status).toBe(403);
+    expect((await call('/api/admin/%2e%2e/content', { method: 'POST', body: '{}', headers: { Origin: 'https://example.test', 'X-PF': '1' } })).status).toBe(405);
     expect((await call('/api/content/..%2Fadmin', { method: 'POST' })).status).not.toBe(200);
   });
 });

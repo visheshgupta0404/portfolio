@@ -99,6 +99,14 @@ export class Director {
 
   get overriding() { return !!this.ov; }
 
+  /** Swap a scene's shape after load (e.g. real GitHub data arrives). */
+  replaceShape(i: number, shape: Shape) {
+    if (i < 0 || i >= this.shapes.length) return;
+    this.shapes[i] = shape;
+    this.ver++;
+  }
+  private ver = 0;
+
   start_() {
     const INTRO_MS = reducedMotion ? 1 : 2600;
     const t0 = performance.now();
@@ -116,7 +124,7 @@ export class Director {
       const intro = Math.min(1, (now - t0) / INTRO_MS);
       let key: string, A: Shape, B: Shape, pa: Placement, pb: Placement, p: number;
       if (intro < 1) {
-        key = 'intro'; A = this.start; B = this.shapes[0]; pa = this.place(-1); pb = this.place(0); p = intro;
+        key = `intro|${this.ver}`; A = this.start; B = this.shapes[0]; pa = this.place(-1); pb = this.place(0); p = intro;
       } else {
         this.current = locate(scroll, this.centers);
         const near = this.current.p < 0.5 ? this.current.a : this.current.b;
@@ -132,7 +140,7 @@ export class Director {
           if (o.target === 0 && o.t <= 0) this.ov = null;
         } else {
           const { a, b } = this.current;
-          key = `${a}|${b}`; A = this.shapes[a]; B = this.shapes[b]; pa = this.place(a); pb = this.place(b); p = this.current.p;
+          key = `${a}|${b}|${this.ver}`; A = this.shapes[a]; B = this.shapes[b]; pa = this.place(a); pb = this.place(b); p = this.current.p;
         }
       }
       this.engine.setPair(key, A, B);

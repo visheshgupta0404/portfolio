@@ -58,6 +58,7 @@ export function renderStory(c: Content, root: HTMLElement, nav: HTMLElement): Sc
       link('', P.resume, 'Resume'),
       h('a', { href: '#contact' }, 'Contact'),
       h('button', { class: 'nav-icon pal-btn', type: 'button', 'aria-label': 'Open command palette (Ctrl+K)' }, h('kbd', {}, 'Ctrl K')),
+      h('button', { class: 'nav-icon sound-btn', type: 'button', 'aria-label': 'Turn ambient sound on', 'aria-pressed': 'false' }, h('span', { class: 'sound-ico', 'aria-hidden': 'true' })),
       h('button', { class: 'nav-icon theme-btn', type: 'button', 'aria-label': 'Switch theme' }, h('span', { class: 'theme-ico', 'aria-hidden': 'true' }))),
   );
 
@@ -95,14 +96,19 @@ export function renderStory(c: Content, root: HTMLElement, nav: HTMLElement): Sc
         h('p', { class: 'hook' }, p.hook),
         h('p', { class: 'body' }, p.body),
         h('div', { class: 'chips' }, p.tech.map((t) => h('span', { class: 'chip' }, t))),
-        h('div', { class: 'actions' }, link('btn', p.github, 'GitHub'), link('btn', p.live, 'Live demo')))),
+        h('div', { class: 'actions' },
+          p.details ? h('a', { class: 'btn primary deep-link', href: `#p/${p.slug}`, 'data-slug': p.slug }, 'Read the full story') : null,
+          link('btn', p.github, 'GitHub'), link('btn', p.live, 'Live demo')))),
       p.shape, p.color);
   });
 
   // GitHub
   if (c.github.visible) add(h('section', { class: 'scene', id: 'github' },
     h('div', { class: 'copy' }, h('p', { class: 'eyebrow' }, 'Live'), h('h2', {}, c.github.title), h('p', { class: 'body' }, c.github.body),
-      h('p', { class: 'meta' }, 'Phase 5 connects real data; the bars below are sample values.'))),
+      h('div', { class: 'gh-stats', id: 'gh-stats', 'aria-live': 'polite' }, h('span', { class: 'meta' }, 'Loading live data from GitHub…')),
+      h('div', { class: 'chips', id: 'gh-langs' }),
+      h('ul', { class: 'gh-repos', id: 'gh-repos' }),
+      h('p', { class: 'meta', id: 'gh-note' }, 'Bars: commits per week, last 12 weeks.'))),
     c.github.shape, c.github.color);
 
   // Beyond code
@@ -119,7 +125,17 @@ export function renderStory(c: Content, root: HTMLElement, nav: HTMLElement): Sc
         h('h2', {}, ch.title),
         ch.body.map((p) => h('p', { class: 'lead' }, p)),
         h('p', { class: 'meta' }, P.openTo),
-        h('div', { class: 'actions' }, link('btn primary', `mailto:${P.email}`, 'Email me'), link('btn', P.resume, 'Resume'), link('btn', P.github, 'GitHub'), link('btn', P.linkedin, 'LinkedIn')))),
+        h('div', { class: 'actions' }, link('btn primary', `mailto:${P.email}`, 'Email me'), link('btn', P.resume, 'Resume'), link('btn', P.github, 'GitHub'), link('btn', P.linkedin, 'LinkedIn')),
+        h('button', { class: 'btn ghost', type: 'button', id: 'contact-open', 'aria-expanded': 'false', 'aria-controls': 'contact-form' }, 'Or send a message here'),
+        h('form', { class: 'contact-form', id: 'contact-form', hidden: '', novalidate: '' },
+          h('label', { for: 'cf-name' }, 'Your name'), h('input', { id: 'cf-name', name: 'name', maxlength: '80', required: '', autocomplete: 'name' }),
+          h('label', { for: 'cf-email' }, 'Your email'), h('input', { id: 'cf-email', name: 'email', type: 'email', maxlength: '200', required: '', autocomplete: 'email' }),
+          h('label', { for: 'cf-msg' }, 'Message'), h('textarea', { id: 'cf-msg', name: 'message', rows: '5', minlength: '10', maxlength: '4000', required: '' }),
+          // Hidden from people, tempting for bots.
+          h('div', { class: 'hp', 'aria-hidden': 'true' }, h('label', { for: 'cf-web' }, 'Website'), h('input', { id: 'cf-web', name: 'website', tabindex: '-1', autocomplete: 'off' })),
+          h('div', { id: 'cf-turnstile' }),
+          h('button', { class: 'btn primary', type: 'submit' }, 'Send message'),
+          h('p', { class: 'meta', id: 'cf-status', role: 'status' })))),
       ch.shape, ch.color);
   }
 

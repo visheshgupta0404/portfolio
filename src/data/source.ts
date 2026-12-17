@@ -28,7 +28,13 @@ export function sanitize(data: Content): Content {
   data.projects = (data.projects ?? []).filter((p) => p.visible);
   data.skills = (data.skills ?? []).filter((s) => typeof s === 'string' && s.length <= 30);
   for (const c of data.chapters) c.color = safeColor(c.color, accent);
-  for (const p of data.projects) p.color = safeColor(p.color, accent);
+  for (const p of data.projects) {
+    p.color = safeColor(p.color, accent);
+    p.details = typeof p.details === 'string' ? p.details.slice(0, 6000) : '';
+    p.image = typeof p.image === 'string' && safeUrl(p.image)?.startsWith('/') ? p.image : '';
+  }
+  const key = data.contact?.turnstileSiteKey;
+  data.contact = { turnstileSiteKey: typeof key === 'string' && /^[0-9A-Za-z_-]{10,100}$/.test(key) ? key : '' };
   for (const b of [data.github, data.beyond]) if (b) b.color = safeColor(b.color, accent);
   return data;
 }
@@ -37,7 +43,7 @@ async function getJson(url: string, timeoutMs: number): Promise<Content> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: ctrl.signal, credentials: 'same-origin' });
+    const res = await fetch(url, { signal: ctrl.signal, credentials: 'same-origin', cache: 'no-cache' });   // always revalidate so edits show at once
     if (!res.ok) throw new Error(`${url} ${res.status}`);
     return (await res.json()) as Content;
   } finally {

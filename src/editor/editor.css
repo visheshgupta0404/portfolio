@@ -60,3 +60,16 @@
 .ed-panel .btn.danger { color: #ff9a9a; }
 .ed-panel .btn:disabled, .ed-login .btn:disabled { opacity: .5; cursor: wait; }
 [data-theme="light"] .ed-panel .btn.primary { color: #fff; }
+.ed-inbox { list-style: none; padding: 0; display: grid; gap: 12px; }
+.ed-inbox li { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.ed-inbox li.handled { opacity: .55; }
+.ed-msg-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ed-msg-head label { display: flex; gap: 8px; align-items: center; }
+.ed-msg { white-space: pre-wrap; color: var(--soft); font-size: 13px; margin: 8px 0; overflow-wrap: anywhere; }
+.ed-row-actions { display: flex; gap: 8px; }
+.ed-kpis { display: flex; gap: 28px; margin: 8px 0 14px; }
+.ed-kpis strong { display: block; font-size: 26px; color: var(--fg); }
+.ed-kpis span { font-size: 12px; color: var(--muted); }
+.ed-bars { display: flex; align-items: flex-end; gap: 3px; height: 90px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+.ed-bars span { flex: 1; min-width: 3px; height: calc(var(--v) * 100%); min-height: 2px; background: var(--accent); border-radius: 2px 2px 0 0; opacity: .85; }
+.ed-panel a.btn { text-decoration: none; display: inline-flex; align-items: center; }

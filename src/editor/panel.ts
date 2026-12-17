@@ -42,6 +42,8 @@ const FORMS: Record<string, F[]> = {
     { key: 'tech', label: 'Tech (one per line)', kind: 'list' }, { key: 'github', label: 'GitHub URL', kind: 'url' },
     { key: 'live', label: 'Live URL', kind: 'url' }, { key: 'shape', label: 'Particle shape', kind: 'shape' },
     { key: 'color', label: 'Colour', kind: 'color' }, { key: 'featured', label: 'Featured', kind: 'bool' },
+    { key: 'details', label: 'Full story page', kind: 'area', max: 6000, hint: 'Optional. Adds a “Read the full story” page. Use “## Heading” lines, “- ” bullet lines, and blank lines between paragraphs.' },
+    { key: 'image', label: 'Story page image', kind: 'path', hint: 'Optional. Upload in Files, then paste its /files/… link' },
     { key: 'slug', label: 'Slug (in links)', kind: 'slug' },
   ],
   skills: [{ key: 'name', label: 'Skill', kind: 'text', max: 30 }],
@@ -124,7 +126,7 @@ function field(f: F, value: unknown, color: () => string): { el: HTMLElement; ge
     default: {
       const type = f.kind === 'email' ? 'email' : f.kind === 'url' ? 'url' : 'text';
       const i = h('input', { id, type, maxlength: String(f.max ?? 300) }) as HTMLInputElement;
-      if (f.kind === 'slug') i.pattern = '[a-z0-9-]{1,40}';
+      if (f.kind === 'slug') i.pattern = '[a-z0-9\\-]{1,40}';
       i.value = String(value ?? '');
       return { el: wrap(i), get: () => (f.kind === 'text' && f.key === 'meta' && i.value === '' ? null : i.value) };
     }
@@ -327,10 +329,85 @@ async function securityTab() {
   await draw();
 }
 
+const UNDO_TABLES = new Set(['profile', 'settings', 'blocks', 'chapters', 'projects', 'skills', 'activities']);
+
 async function logTab() {
-  const rows = await api<{ at: string; table_name: string; action: string; row_id: string | null }[]>('/api/admin/audit');
+  const rows = await api<{ id: number; at: string; table_name: string; action: string; row_id: string | null }[]>('/api/admin/audit');
   body.replaceChildren(h('section', {}, h('h3', {}, 'Change log'),
-    h('ol', { class: 'ed-log' }, rows.map((r) => h('li', {}, h('time', {}, r.at), ` ${r.action} · ${r.table_name}${r.row_id ? ` · ${r.row_id}` : ''}`)))));
+    h('p', { class: 'ed-hint' }, 'Undo puts things back the way they were before that change.'),
+    h('ol', { class: 'ed-log' }, rows.map((r) => {
+      const canUndo = UNDO_TABLES.has(r.table_name) && r.row_id && r.row_id !== 'reorder' && ['insert', 'update', 'delete'].includes(r.action);
+      const btn = canUndo ? h('button', { type: 'button', class: 'btn small' }, 'Undo') : null;
+      btn?.addEventListener('click', async () => {
+        if (!confirm(`Undo this ${r.action} on ${r.table_name}?`)) return;
+        try { await api(`/api/admin/audit/${r.id}/undo`, { method: 'POST', body: {} }); await reload(); say('Undone. Press “View changes” to see it on the site.'); logTab(); }
+        catch (e) { say(errText(e), true); }
+      });
+      return h('li', {}, h('time', {}, r.at), ` ${r.action} · ${r.table_name}${r.row_id ? ` · ${r.row_id}` : ''} `, btn);
+    }))));
+}
+
+async function inboxTab() {
+  const rows = await api<{ id: number; at: string; name: string; email: string; body: string; handled: number }[]>('/api/admin/messages');
+  const list = h('ul', { class: 'ed-inbox' }, rows.map((m) => {
+    const done = h('input', { type: 'checkbox', 'aria-label': `Mark message from ${m.name} as handled` }) as HTMLInputElement;
+    done.checked = m.handled === 1;
+    done.addEventListener('change', async () => {
+      try { await api(`/api/admin/messages/${m.id}`, { method: 'PUT', body: { handled: done.checked } }); } catch (e) { done.checked = !done.checked; say(errText(e), true); }
+    });
+    const del = h('button', { type: 'button', class: 'btn small danger' }, 'Delete');
+    del.addEventListener('click', async () => {
+      if (!confirm(`Delete the message from ${m.name}? This can't be undone.`)) return;
+      try { await api(`/api/admin/messages/${m.id}`, { method: 'DELETE' }); inboxTab(); } catch (e) { say(errText(e), true); }
+    });
+    const reply = h('a', { class: 'btn small', href: `mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent('Re: your message on my portfolio')}` }, 'Reply');
+    return h('li', { class: m.handled ? 'handled' : null },
+      h('div', { class: 'ed-msg-head' }, h('label', {}, done, h('strong', {}, m.name)), h('span', { class: 'ed-hint' }, `${m.email} · ${m.at.slice(0, 16)}`)),
+      h('p', { class: 'ed-msg' }, m.body), h('div', { class: 'ed-row-actions' }, reply, del));
+  }));
+  if (!rows.length) list.append(h('li', { class: 'ed-hint' }, 'No messages yet.'));
+  body.replaceChildren(h('section', {}, h('h3', {}, 'Messages'), h('p', { class: 'ed-hint' }, 'From the contact form. Tick when you have replied.'), list));
+}
+
+async function statsTab() {
+  const s = await api<{ days: { day: string; views: number; visitors: number }[]; top: { name: string; count: number }[] }>('/api/admin/stats');
+  const views = s.days.reduce((a, d) => a + d.views, 0), visitors = s.days.reduce((a, d) => a + d.visitors, 0);
+  const max = Math.max(1, ...s.days.map((d) => d.views));
+  const bars = h('div', { class: 'ed-bars', role: 'img', 'aria-label': `Daily page views, last 30 days. Total ${views}.` },
+    s.days.map((d) => { const b = h('span', { title: `${d.day}: ${d.views} views, ${d.visitors} visitors` }); b.style.setProperty('--v', String(d.views / max)); return b; }));
+  const nice = (n: string) => n.replace(/^view:/, 'Page ').replace(/^event:/, '').replace(/:/g, ' · ');
+  body.replaceChildren(h('section', {}, h('h3', {}, 'Last 30 days'),
+    h('div', { class: 'ed-kpis' }, h('div', {}, h('strong', {}, String(visitors)), h('span', {}, 'visitors')), h('div', {}, h('strong', {}, String(views)), h('span', {}, 'page views'))),
+    bars,
+    h('h3', {}, 'What people do'),
+    h('ol', { class: 'ed-log' }, s.top.map((t) => h('li', {}, `${nice(t.name)} `, h('strong', {}, String(t.count))))),
+    h('p', { class: 'ed-hint' }, 'Counted without cookies or stored IP addresses. Visitors with Do-Not-Track are not counted.')));
+}
+
+async function importTab() {
+  body.replaceChildren(h('section', {}, h('h3', {}, 'Import from GitHub'), h('p', { class: 'ed-hint' }, 'Loading your repositories…')));
+  const repos = await api<{ name: string; description: string; language: string; topics: string[]; homepage: string; url: string; stars: number; added: boolean }[]>('/api/admin/github/repos');
+  const slugify = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'project';
+  const list = h('ul', { class: 'ed-files' }, repos.map((r) => {
+    const add = h('button', { type: 'button', class: 'btn small' }, r.added ? 'On the site' : 'Add as draft') as HTMLButtonElement;
+    add.disabled = r.added;
+    add.addEventListener('click', async () => {
+      const tech = [r.language, ...r.topics].filter(Boolean).slice(0, 10);
+      try {
+        await api('/api/admin/projects', { method: 'POST', body: {
+          title: r.name.slice(0, 60), slug: slugify(r.name), subtitle: (r.description || r.name).slice(0, 120), hook: '', body: r.description.slice(0, 2000),
+          tech, github: r.url, live: /^https:\/\//.test(r.homepage) ? r.homepage : '', shape: 'network', visible: false,
+        } });
+        add.textContent = 'Added (hidden)'; add.disabled = true;
+        await reload();
+        say(`${r.name} added as a hidden draft. Edit it in Projects, then tick it to publish.`);
+      } catch (e) { say(errText(e), true); }
+    });
+    return h('li', {}, h('span', {}, h('strong', {}, r.name), ` ${r.language ? `· ${r.language} ` : ''}${r.stars ? `· ★${r.stars}` : ''}`, h('br', {}), h('span', { class: 'ed-hint' }, r.description)), add);
+  }));
+  if (!repos.length) list.append(h('li', { class: 'ed-hint' }, 'No public repositories found.'));
+  body.replaceChildren(h('section', {}, h('h3', {}, 'Import from GitHub'),
+    h('p', { class: 'ed-hint' }, 'New projects start hidden (draft). Write the story, then tick to publish.'), list));
 }
 
 const TABS: [string, string, () => void | Promise<void>][] = [
@@ -340,7 +417,10 @@ const TABS: [string, string, () => void | Promise<void>][] = [
   ['skills', 'Skills', () => { listTab('skills', 'Skills'); }],
   ['beyond', 'Sections', blocksTab],
   ['settings', 'Settings', () => singleTab('settings')],
+  ['import', 'GitHub', importTab],
   ['files', 'Files', filesTab],
+  ['inbox', 'Inbox', inboxTab],
+  ['stats', 'Stats', statsTab],
   ['security', 'Security', securityTab],
   ['log', 'Log', logTab],
 ];

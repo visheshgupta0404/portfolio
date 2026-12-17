@@ -1,3 +1,5 @@
+import { githubUser, listRepos } from './github';
+import { summary } from './stats';
 import type { Env } from './env';
 import { readContent } from './content';
 import { error, json } from './http';
@@ -68,9 +70,39 @@ async function upload(req: Request, env: Env): Promise<Response> {
   return json({ url: `/files/${key}`, key, type: kind.type }, 201);
 }
 
+const UNDOABLE = new Set(['profile', 'settings', 'blocks', 'chapters', 'projects', 'skills', 'activities']);
+
+/** Reverses one audited change: an insert is deleted, an update or delete gets its old row back. */
+async function undo(env: Env, auditId: number): Promise<Response> {
+  const a = await env.DB.prepare('SELECT table_name, action, row_id, old_row FROM audit_log WHERE id = ?').bind(auditId)
+    .first<{ table_name: string; action: string; row_id: string | null; old_row: string | null }>();
+  if (!a || !UNDOABLE.has(a.table_name) || !a.row_id || a.row_id === 'reorder' || !['insert', 'update', 'delete'].includes(a.action)) {
+    return error(400, 'this change cannot be undone');
+  }
+  const table = a.table_name;                          // allow-listed above
+  const idCol = table === 'blocks' ? 'key' : 'id';
+  const current = await row(env, table, a.row_id);
+  if (a.action === 'insert') {
+    if (!current) return error(409, 'already removed');
+    await env.DB.prepare(`DELETE FROM ${table} WHERE ${idCol} = ?`).bind(a.row_id).run();
+    await audit(env, table, 'delete', a.row_id, current);
+    return json({ ok: true });
+  }
+  const old = JSON.parse(a.old_row ?? 'null') as Record<string, unknown> | null;
+  if (!old) return error(400, 'nothing to restore');
+  // Only real column names of this table go into SQL; values are bound and still checked by the schema.
+  const known = new Set((await env.DB.prepare(`SELECT name FROM pragma_table_info('${table}')`).all<{ name: string }>()).results.map((c) => c.name));
+  const cols = Object.keys(old).filter((c) => known.has(c));
+  await env.DB.prepare(`INSERT OR REPLACE INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`)
+    .bind(...cols.map((c) => old[c] as string | number | null)).run();
+  await audit(env, table, current ? 'update' : 'insert', a.row_id, current ?? undefined, old);
+  return json({ ok: true });
+}
+
 /** All routes under /api/admin/ (session and CSRF already checked by the router). */
 export async function adminRoute(req: Request, env: Env, path: string): Promise<Response> {
   const m = req.method;
+  let res: Response | null = null;
   if (path.startsWith('/api/admin/passkeys')) return passkeyRoute(req, env, path);
 
   if (path === '/api/admin/data' && m === 'GET') {
@@ -90,6 +122,51 @@ export async function adminRoute(req: Request, env: Env, path: string): Promise<
     return json(rows, 200, { 'Cache-Control': 'no-store' });
   }
 
+  if (path === '/api/admin/messages' && m === 'GET') {
+    const rows = (await env.DB.prepare('SELECT id, at, name, email, body, handled FROM messages ORDER BY id DESC LIMIT 200').all()).results;
+    return json(rows, 200, { 'Cache-Control': 'no-store' });
+  }
+  const msg = path.match(/^\/api\/admin\/messages\/(\d{1,9})$/);
+  if (msg && m === 'PUT') {
+    const b = await readJson<{ handled?: unknown }>(req);
+    if (typeof b?.handled !== 'boolean') return error(400, 'handled must be true or false');
+    await env.DB.prepare('UPDATE messages SET handled = ? WHERE id = ?').bind(b.handled ? 1 : 0, Number(msg[1])).run();
+    return json({ ok: true });
+  }
+  if (msg && m === 'DELETE') {
+    await env.DB.prepare('DELETE FROM messages WHERE id = ?').bind(Number(msg[1])).run();
+    return json({ ok: true });
+  }
+  if (path === '/api/admin/stats' && m === 'GET') return json(await summary(env, 30), 200, { 'Cache-Control': 'no-store' });
+
+  // GitHub import: lists your public repos that are not on the site yet. Adding one goes through the normal (validated) POST.
+  if (path === '/api/admin/github/repos' && m === 'GET') {
+    const profile = await env.DB.prepare('SELECT github FROM profile WHERE id = 1').first<{ github: string }>();
+    const user = githubUser(profile?.github ?? '');
+    if (!user) return error(400, 'set your GitHub URL in Profile first');
+    try {
+      const repos = (await listRepos(env, user)).filter((r) => !r.fork && !r.archived);
+      const have = new Set((await env.DB.prepare('SELECT github FROM projects').all<{ github: string }>()).results.map((r) => r.github.toLowerCase().replace(/\/$/, '')));
+      return json(repos.map((r) => ({
+        name: r.name.slice(0, 60), description: (r.description ?? '').slice(0, 300), language: (r.language ?? '').slice(0, 30),
+        topics: (r.topics ?? []).slice(0, 8).map((t) => t.slice(0, 30)), homepage: (r.homepage ?? '').slice(0, 300),
+        url: `https://github.com/${user}/${r.name}`, stars: r.stargazers_count | 0,
+        added: have.has(`https://github.com/${user}/${r.name}`.toLowerCase()),
+      })), 200, { 'Cache-Control': 'no-store' });
+    } catch (e) {
+      console.warn('github import', e);
+      return error(502, 'GitHub is not responding, try again later');
+    }
+  }
+
+  // Undo one change from the log.
+  const undoM = path.match(/^\/api\/admin\/audit\/(\d{1,9})\/undo$/);
+  if (undoM && m === 'POST') {
+    try { res = await undo(env, Number(undoM[1])); } catch (e) { return dbError(e); }
+    if (res.ok) await purgeContentCache(req);
+    return res;
+  }
+
   // Files
   if (path === '/api/admin/files' && m === 'POST') return upload(req, env);
   if (path === '/api/admin/files' && m === 'GET') {
@@ -103,7 +180,6 @@ export async function adminRoute(req: Request, env: Env, path: string): Promise<
     return json({ ok: true });
   }
 
-  let res: Response | null = null;
   try {
     // Single-row tables
     if ((path === '/api/admin/profile' || path === '/api/admin/settings') && m === 'PUT') {

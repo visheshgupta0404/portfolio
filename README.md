@@ -49,3 +49,15 @@ There is no `/admin` and no visible link; the editor code loads only when opened
 - Sessions: 8 h, `__Host-` cookie (HttpOnly, Secure, SameSite=Strict), only a SHA-256 hash stored.
 - Every write: same-origin + custom header check, allow-list validation, database CHECK constraints, audit log.
 - Uploads: PNG/JPEG/WebP/AVIF/PDF up to 5 MB, type detected from the file bytes, served sandboxed.
+
+## Phase 5 extras
+- **Live GitHub**: `/api/github` (cached 6 h in KV, last good copy if GitHub is down). Optional `GITHUB_TOKEN`
+  secret (read-only, no scopes) gives exact weekly commits and a higher rate limit.
+- **Contact form**: honeypot + time check + 3 messages/hour per visitor + 40/day total; messages land in the
+  editor's **Inbox**. Optional: `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET` (bot check), `RESEND_API_KEY`
+  (email alert; plain text, your reply-to set to the sender), `CONTACT_TO`.
+- **Project story pages**: fill "Full story page" in the editor; opens at `#p/<slug>`.
+- **Private analytics**: daily counts only, no cookies, no stored IPs (one-day random salt), DNT/GPC respected. See **Stats**.
+- **GitHub import**: editor **GitHub** tab adds a repo as a hidden draft; tick it to publish.
+- **Undo**: every content change in **Log** can be undone.
+- **Ambient sound**: generated in the browser, off by default; the particles shimmer with it.
