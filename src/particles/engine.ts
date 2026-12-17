@@ -1,0 +1,153 @@
+import {
+  BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, MathUtils, PerspectiveCamera, Points, Scene,
+  ShaderMaterial, Sphere, Vector3, Vector4, WebGLRenderer,
+} from 'three';
+import { MODES, type Shape } from './shapes/core';
+import { morphFragment, morphVertex, starFragment, starVertex } from './shaders';
+
+export interface Placement { x: number; y: number; scale: number }
+export interface EngineOptions { count: number; size: number; reducedMotion: boolean }
+
+/**
+ * One Points object morphing between two target shapes on the GPU.
+ * The CPU only copies a new pair of shapes into the buffers when the pair changes.
+ */
+export class ParticleEngine {
+  readonly renderer: WebGLRenderer;
+  readonly camera = new PerspectiveCamera(35, 1, 0.1, 100);
+  private scene = new Scene();
+  private geo = new BufferGeometry();
+  private mat: ShaderMaterial;
+  private starMat: ShaderMaterial;
+  private points: Points;
+  private n: number;
+  private pairKey = '';
+  private frameTimes: number[] = [];
+  private lowPower = false;
+  view = { w: 1, h: 1 };
+
+  constructor(canvas: HTMLCanvasElement, private opts: EngineOptions) {
+    this.n = opts.count;
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+    this.renderer.setClearColor(new Color('#05060a'));
+    this.camera.position.z = 10;
+
+    const n = this.n;
+    const rand = new Float32Array(n * 4);
+    for (let i = 0; i < rand.length; i++) rand[i] = Math.random();
+    const dyn = (len: number, size: number) => new BufferAttribute(new Float32Array(len * size), size).setUsage(DynamicDrawUsage);
+    this.geo.setAttribute('position', dyn(n, 3));
+    this.geo.setAttribute('posB', dyn(n, 3));
+    this.geo.setAttribute('colA', dyn(n, 3));
+    this.geo.setAttribute('colB', dyn(n, 3));
+    this.geo.setAttribute('aMeta', dyn(n, 2));
+    this.geo.setAttribute('aRand', new BufferAttribute(rand, 4));
+    this.geo.boundingSphere = new Sphere(new Vector3(), 100);
+
+    this.mat = new ShaderMaterial({
+      vertexShader: morphVertex,
+      fragmentShader: morphFragment,
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uProgress: { value: 0 }, uTime: { value: 0 }, uSize: { value: opts.size }, uPR: { value: 1 },
+        uMouse: { value: new Vector3(99, 99, 0) }, uMouseOn: { value: 0 }, uOpacity: { value: 1 },
+        uDrift: { value: opts.reducedMotion ? 0 : 1 }, uMotion: { value: opts.reducedMotion ? 0 : 1 },
+        uModeA: { value: 0 }, uModeB: { value: 0 }, uVel: { value: 0 },
+        uOffA: { value: new Vector4(0, 0, 0, 1) }, uOffB: { value: new Vector4(0, 0, 0, 1) },
+      },
+    });
+    this.points = new Points(this.geo, this.mat);
+    this.scene.add(this.points);
+
+    // faint star layer
+    const S = 1800, sp = new Float32Array(S * 3), seed = new Float32Array(S);
+    for (let i = 0; i < S; i++) {
+      sp[i * 3] = (Math.random() - 0.5) * 40; sp[i * 3 + 1] = (Math.random() - 0.5) * 24; sp[i * 3 + 2] = -8 - Math.random() * 20;
+      seed[i] = Math.random();
+    }
+    const sg = new BufferGeometry();
+    sg.setAttribute('position', new BufferAttribute(sp, 3));
+    sg.setAttribute('aSeed', new BufferAttribute(seed, 1));
+    sg.boundingSphere = new Sphere(new Vector3(), 100);
+    this.starMat = new ShaderMaterial({
+      vertexShader: starVertex, fragmentShader: starFragment, transparent: true, depthWrite: false,
+      uniforms: { uTime: { value: 0 }, uPR: { value: 1 }, uScroll: { value: 0 }, uOpacity: { value: 1 } },
+    });
+    this.scene.add(new Points(sg, this.starMat));
+  }
+
+  resize() {
+    const pr = Math.min(devicePixelRatio, this.lowPower ? 1 : 2);
+    this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(innerWidth, innerHeight, false);
+    this.camera.aspect = innerWidth / innerHeight;
+    this.camera.updateProjectionMatrix();
+    const h = 2 * Math.tan(MathUtils.degToRad(this.camera.fov / 2)) * this.camera.position.z;
+    this.view = { w: h * this.camera.aspect, h };
+    this.mat.uniforms.uPR.value = pr;
+    this.starMat.uniforms.uPR.value = pr;
+  }
+
+  /** Load shapes a and b into the buffers (only when the pair actually changes). */
+  setPair(key: string, a: Shape, b: Shape) {
+    if (key === this.pairKey) return;
+    this.pairKey = key;
+    const g = this.geo.attributes;
+    (g.position.array as Float32Array).set(a.pos);
+    (g.posB.array as Float32Array).set(b.pos);
+    (g.colA.array as Float32Array).set(a.col);
+    (g.colB.array as Float32Array).set(b.col);
+    const meta = g.aMeta.array as Float32Array;
+    for (let i = 0; i < this.n; i++) { meta[i * 2] = a.meta[i]; meta[i * 2 + 1] = b.meta[i]; }
+    for (const k of ['position', 'posB', 'colA', 'colB', 'aMeta']) g[k].needsUpdate = true;
+    this.mat.uniforms.uModeA.value = MODES.indexOf(a.mode);
+    this.mat.uniforms.uModeB.value = MODES.indexOf(b.mode);
+  }
+
+  update(s: {
+    progress: number; placeA: Placement; placeB: Placement; time: number; velocity: number;
+    scroll: number; mouse: { x: number; y: number; on: number }; opacity: number;
+  }) {
+    const u = this.mat.uniforms;
+    u.uProgress.value = s.progress;
+    u.uTime.value = s.time;
+    u.uVel.value = this.opts.reducedMotion ? 0 : s.velocity;
+    u.uOpacity.value = s.opacity;
+    (u.uOffA.value as Vector4).set(s.placeA.x, s.placeA.y, 0, s.placeA.scale);
+    (u.uOffB.value as Vector4).set(s.placeB.x, s.placeB.y, 0, s.placeB.scale);
+    (u.uMouse.value as Vector3).set((s.mouse.x * this.view.w) / 2, (s.mouse.y * this.view.h) / 2, 0);
+    u.uMouseOn.value = this.opts.reducedMotion ? 0 : s.mouse.on;
+    if (!this.opts.reducedMotion) {
+      this.points.rotation.y += (s.mouse.x * 0.16 - this.points.rotation.y) * 0.04;
+      this.points.rotation.x += (-s.mouse.y * 0.08 - this.points.rotation.x) * 0.04;
+    }
+    this.starMat.uniforms.uTime.value = s.time;
+    this.starMat.uniforms.uScroll.value = s.scroll * 0.002;
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Auto low-power mode: if frames are slow early on, halve particles and drop pixel ratio. */
+  trackFrame(dtMs: number) {
+    if (this.lowPower || this.frameTimes.length > 120) return;
+    this.frameTimes.push(dtMs);
+    if (this.frameTimes.length === 120) {
+      const sorted = [...this.frameTimes].sort((a, b) => a - b);
+      if (sorted[60] > 26) {
+        this.lowPower = true;
+        this.geo.setDrawRange(0, Math.floor(this.n / 2));
+        this.resize();
+        console.info('[particles] low-power mode on');
+      }
+    }
+  }
+}
+
+export function webglAvailable(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
