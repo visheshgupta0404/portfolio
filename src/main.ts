@@ -19,8 +19,11 @@ import { loadGithub } from './ui/github';
 import { setupContact } from './ui/contact';
 import { setupDeepDive } from './ui/deepdive';
 import { setupSound } from './ui/sound';
+import { setupErrorReporting } from './ui/errors';
 
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
+
+setupErrorReporting();
 
 async function boot() {
   const loaderEl = document.getElementById('loader')!;
@@ -105,7 +108,24 @@ function setupUi(c: Content, director: Director | null, onTheme: (light: boolean
     { group: 'Link', label: 'LinkedIn', run: () => open(c.profile.linkedin) },
     ...(c.profile.leetcode ? [{ group: 'Link', label: 'LeetCode', run: () => open(c.profile.leetcode) }] : []),
     { group: 'Action', label: 'Toggle light / dark theme', run: theme.toggle },
+    { group: 'Fun', label: 'Play Guess the Stack', run: play },
+    { group: 'Fun', label: 'Open terminal', hint: '`', run: term },
   ];
+  const morph = (spec: string | null) => { if (!director) return; if (spec) director.morphTo(spec, c.settings.accent); else director.release(); };
+  function play() { void import('./ui/game').then((m) => m.openGame(c, morph)); }
+  function term() {
+    void import('./ui/terminal').then((m) => m.openTerminal(c, {
+      game: play, theme: theme.toggle, go, morph, sound: () => document.querySelector<HTMLButtonElement>('.sound-btn')?.click(),
+    }));
+  }
+  document.querySelectorAll('.game-btn').forEach((b) => b.addEventListener('click', play));
+  document.querySelectorAll('.term-btn').forEach((b) => b.addEventListener('click', term));
+  addEventListener('keydown', (e) => {
+    const t = e.target as HTMLElement;
+    if ((e.key !== '`' && e.code !== 'Backquote') || e.ctrlKey || e.metaKey || e.altKey || t.closest('input, textarea, [contenteditable], dialog')) return;
+    e.preventDefault();
+    term();
+  });
   const pal = setupPalette(commands);
   document.querySelectorAll('.pal-btn').forEach((b) => b.addEventListener('click', pal.open));
 

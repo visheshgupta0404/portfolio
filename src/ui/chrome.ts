@@ -37,7 +37,10 @@ export function setupRail(director: Director) {
     return dot;
   });
   document.body.append(rail);
-  director.onSceneChange((k) => dots.forEach((d, i) => d.classList.toggle('on', i === k)));
+  director.onSceneChange((k) => dots.forEach((d, i) => {
+    d.classList.toggle('on', i === k);
+    if (i === k) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current');
+  }));
   const tick = () => {
     fill.style.transform = `scaleY(${director.scrollProgress.value})`;
     requestAnimationFrame(tick);
@@ -56,6 +59,9 @@ export function smoothAnchors(director: Director) {
     e.preventDefault();
     director.scrollTo(el);
     history.replaceState(null, '', `#${id}`);
+    // Move keyboard focus with the scroll, so Tab continues from the new place.
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.focus({ preventScroll: true });
   });
 }
 

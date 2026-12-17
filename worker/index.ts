@@ -9,6 +9,8 @@ import { contact } from './contact';
 import { record } from './stats';
 import { readJson } from './auth';
 import { allow, clientKey } from './session';
+import { robots, seoPage, sitemap } from './seo';
+import { backup, clientError, health } from './ops';
 
 const FILE_KEY = /^[a-z0-9][a-z0-9._-]{0,80}$/;
 const FILE_TYPES = new Set(['image/webp', 'image/png', 'image/jpeg', 'image/avif', 'application/pdf']);
@@ -80,9 +82,22 @@ export default {
       if (await allow(env, `event:${who}`, 120, 3600)) await record(req, env, await readJson(req, 512)).catch((e) => console.warn('event', e));
       return new Response(null, { status: 204 });
     }
-    if (path === '/api/health') return read ? json({ ok: true }, 200, { 'Cache-Control': 'no-store' }) : error(405, 'method not allowed', { Allow: 'GET, HEAD' });
+    if (path === '/api/health') {
+      if (!read) return error(405, 'method not allowed', { Allow: 'GET, HEAD' });
+      const hlt = await health(env);
+      return json(hlt, hlt.ok ? 200 : 503, { 'Cache-Control': 'no-store' });
+    }
+    if (path === '/api/error') return req.method === 'POST' ? clientError(req, env) : error(405, 'method not allowed', { Allow: 'POST' });
+    if (path === '/robots.txt') return robots(req);
+    if (path === '/sitemap.xml') return sitemap(req, env);
     if (path.startsWith('/files/')) return read ? file(path.slice(7), env) : error(405, 'method not allowed', { Allow: 'GET, HEAD' });
     if (path.startsWith('/api/')) return error(404, 'not found');
-    return env.ASSETS.fetch(req);
+    const page = await env.ASSETS.fetch(req);
+    return read && (path === '/' || path === '/index.html') ? seoPage(req, env, page) : page;
+  },
+
+  /** Weekly content backup (see "triggers" in wrangler.jsonc). */
+  async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(backup(env, 'weekly').then((k) => console.log('backup saved', k)));
   },
 } satisfies ExportedHandler<Env>;

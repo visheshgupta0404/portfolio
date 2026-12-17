@@ -73,3 +73,4 @@
 .ed-bars { display: flex; align-items: flex-end; gap: 3px; height: 90px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
 .ed-bars span { flex: 1; min-width: 3px; height: calc(var(--v) * 100%); min-height: 2px; background: var(--accent); border-radius: 2px 2px 0 0; opacity: .85; }
 .ed-panel a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+.ed-stack { white-space: pre-wrap; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }

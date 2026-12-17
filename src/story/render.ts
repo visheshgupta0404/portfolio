@@ -139,6 +139,10 @@ export function renderStory(c: Content, root: HTMLElement, nav: HTMLElement): Sc
       ch.shape, ch.color);
   }
 
-  root.append(h('footer', {}, `© ${new Date().getFullYear()} ${P.name}`));
+  root.append(h('footer', {},
+    h('span', {}, `© ${new Date().getFullYear()} ${P.name}`),
+    h('span', { class: 'foot-fun' },
+      h('button', { class: 'link-btn game-btn', type: 'button' }, 'Play Guess the Stack'),
+      h('button', { class: 'link-btn term-btn', type: 'button', 'aria-keyshortcuts': '`' }, 'Terminal (`)'))));
   return scenes;
 }

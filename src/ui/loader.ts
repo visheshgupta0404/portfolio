@@ -59,6 +59,7 @@ export class Loader {
     const wait = Math.max(0, (this.reduced ? 0 : 1200) - (performance.now() - this.born));
     await new Promise((r) => setTimeout(r, wait + (this.reduced ? 0 : 450)));
     this.root.classList.add('done');
+    this.root.setAttribute('aria-busy', 'false');
     setTimeout(() => { cancelAnimationFrame(this.raf); this.root.remove(); }, 800);
   }
 }

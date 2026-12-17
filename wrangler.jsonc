@@ -7,7 +7,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     // Only these paths run the Worker; everything else is a static file with headers from public/_headers.
-    "run_worker_first": ["/api/*", "/files/*"]
+    "run_worker_first": ["/api/*", "/files/*", "/", "/index.html", "/robots.txt", "/sitemap.xml"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "portfolio", "database_id": "9ec8a921-0ba2-4712-8c40-7f17c875d8cf", "migrations_dir": "migrations" }
@@ -15,5 +15,7 @@
   "kv_namespaces": [
     { "binding": "FILES", "id": "201b8c9bb6f24e0696aaf82e17420529" }
   ],
+  // Weekly content backup, Mondays 03:00 UTC.
+  "triggers": { "crons": ["0 3 * * 1"] },
   "observability": { "enabled": true }
 }
