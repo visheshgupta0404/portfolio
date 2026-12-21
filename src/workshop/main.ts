@@ -1,0 +1,190 @@
+import {
+  ACESFilmicToneMapping, CatmullRomCurve3, Color, Fog, Mesh, MeshBasicMaterial, PCFSoftShadowMap, PerspectiveCamera,
+  Scene, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector2, Vector3, WebGLRenderer, MathUtils,
+} from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { loadContent } from '../data/source';
+import type { Content } from '../data/types';
+import { buildRoom } from './room';
+import { Guide, STAND, mixPose, pointPose, sitPose, talkPose, walkPose, wavePose, type Pose } from './guide';
+import './workshop.css';
+
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** One stop on the tour: where the guide stands, what it looks at, and what it says. */
+interface Stop { at: [number, number]; look: string; act: 'wave' | 'point' | 'talk'; bubble: string; title: string; eyebrow: string; body: string; tags?: string[] }
+
+function stops(c: Content): Stop[] {
+  const ch = (slug: string) => c.chapters.find((x) => x.slug === slug);
+  const first = (s?: string[]) => (s ?? []).slice(0, 2).join(' ');
+  const name = c.profile.name.split(' ')[0];
+  const out: Stop[] = [
+    { at: [-3.2, -2.6], look: 'camera', act: 'wave', bubble: `Hi, I'm ${name}! Let me show you how I got here.`, eyebrow: c.profile.headline, title: c.profile.name, body: c.profile.tagline },
+  ];
+  const cur = ch('curious');
+  if (cur) out.push({ at: [-5.4, -0.8], look: 'calculator', act: 'point', bubble: 'This is where it started…', eyebrow: cur.eyebrow, title: cur.title, body: first(cur.body) });
+  const fun = ch('fundamentals');
+  if (fun) out.push({ at: [-5.3, 1.5], look: 'books', act: 'talk', bubble: 'Then I got serious about the basics.', eyebrow: fun.eyebrow, title: fun.title, body: first(fun.body), tags: c.skills.slice(0, 10) });
+  c.projects.slice(0, 4).forEach((p, i) => out.push({
+    at: [-1.1 + i * 0.73, -3.4], look: 'projects', act: i === 0 ? 'point' : 'talk', bubble: i === 0 ? 'These are the things I built.' : p.subtitle,
+    eyebrow: `Project ${i + 1} / ${Math.min(4, c.projects.length)}`, title: p.title, body: p.hook, tags: p.tech.slice(0, 5),
+  }));
+  if (c.github?.visible !== false) out.push({ at: [3.6, -3.2], look: 'github', act: 'point', bubble: 'This is live from my GitHub.', eyebrow: 'Live', title: c.github.title, body: c.github.body });
+  if (c.beyond?.visible !== false) out.push({ at: [5.6, -1.6], look: 'beyond', act: 'talk', bubble: 'Outside code, I run things on campus.', eyebrow: 'Beyond code', title: c.beyond.title, body: c.beyond.body, tags: c.beyond.items.slice(0, 4).map((x) => x.org) });
+  const end = c.chapters.find((x) => x.place === 'end');
+  out.push({ at: [5.5, 2.4], look: 'camera', act: 'wave', bubble: "That's me. Let's build something!", eyebrow: end?.eyebrow ?? "What's next", title: end?.title ?? "Let's build something.", body: c.profile.openTo });
+  return out;
+}
+
+async function boot() {
+  const content = await loadContent();
+  const accent = content.settings.accent;
+  const canvas = document.getElementById('ws-gl') as HTMLCanvasElement;
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFSoftShadowMap;
+
+  const scene = new Scene();
+  scene.background = new Color('#05060a');
+  scene.fog = new Fog('#05060a', 14, 26);
+  const camera = new PerspectiveCamera(42, 1, 0.1, 60);
+  const room = buildRoom(scene, accent);
+  const guide = new Guide(accent);
+  scene.add(guide.root);
+
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.55, 0.6, 0.82);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  // the tour: chair → every stop; the journey line is drawn along the same path
+  const S = stops(content);
+  const chair = new Vector3(-4, 0, -3.15);
+  const pts = [new Vector3(-3.6, 0, -2.6), ...S.map((s) => new Vector3(s.at[0], 0, s.at[1]))];
+  const path = new CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+  const lineGeo = new TubeGeometry(path, 600, 0.025, 8, false);
+  const lineMat = new MeshBasicMaterial({ color: new Color(accent).multiplyScalar(2.2) });
+  const line = new Mesh(lineGeo, lineMat); line.position.y = 0.03; scene.add(line);
+  const total = lineGeo.index!.count;
+  const dots = S.map((s) => { const d = new Mesh(new SphereGeometry(0.07, 16, 12), new MeshBasicMaterial({ color: new Color(accent).multiplyScalar(2) })); d.position.set(s.at[0], 0.05, s.at[1]); d.visible = false; scene.add(d); return d; });
+
+  // scroll timeline: [stand up] then for each stop [walk][hold]
+  const STAND_UP = 1, WALK = 1, HOLD = 1.1;
+  const units = STAND_UP + S.length * (WALK + HOLD);
+  const spacer = document.getElementById('ws-scroll')!;
+  spacer.style.height = `${units * 75 + 100}vh`;
+
+  const bubble = document.getElementById('ws-bubble')!, card = document.getElementById('ws-card')!, bar = document.getElementById('ws-bar')!;
+  let shown = -2;
+  const showStop = (i: number) => {
+    if (i === shown) return;
+    shown = i;
+    bubble.classList.toggle('on', i >= 0);
+    card.classList.toggle('on', i >= 0);
+    if (i < 0) return;
+    const s = S[i];
+    bubble.textContent = s.bubble;
+    card.replaceChildren();
+    const el = (tag: string, cls: string, text: string) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+    card.append(el('p', 'ws-eyebrow', s.eyebrow), el('h2', 'ws-title', s.title), el('p', 'ws-body', s.body));
+    if (s.tags?.length) { const t = el('div', 'ws-tags', ''); s.tags.forEach((x) => t.append(el('span', 'ws-tag', x))); card.append(t); }
+  };
+
+  const resize = () => {
+    renderer.setSize(innerWidth, innerHeight, false);
+    composer.setSize(innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+  };
+  addEventListener('resize', resize);
+  resize();
+
+  const camPos = new Vector3(0, 5.5, 10), camLook = new Vector3(-3, 1, -3);
+  const wantPos = new Vector3(), wantLook = new Vector3(), head = new Vector3(), tmp = new Vector3();
+  let smooth = 0, walked = 0, lastU = 0, facing = Math.PI;
+  const clock0 = performance.now();
+
+  const frame = (now: number) => {
+    const t = (now - clock0) / 1000;
+    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    const target = Math.min(1, scrollY / max);
+    smooth += (target - smooth) * (reduced ? 1 : 0.08);
+    bar.style.transform = `scaleX(${smooth})`;
+    const x = smooth * units;
+
+    let pose: Pose, stopIdx = -1, u = 0;
+    if (x < STAND_UP) {                                     // seated → stand up → step back from the chair
+      const k = MathUtils.smoothstep(x, 0.15, STAND_UP);
+      pose = k < 0.02 ? sitPose(t) : mixPose(sitPose(t), STAND, k);
+      guide.root.position.lerpVectors(chair, path.getPoint(0), Math.max(0, (k - 0.6) / 0.4));
+      facing = MathUtils.lerp(Math.PI, Math.PI * 0.75, k);
+    } else {
+      const y = x - STAND_UP;
+      const seg = Math.min(S.length - 1, Math.floor(y / (WALK + HOLD)));
+      const local = y - seg * (WALK + HOLD);
+      const from = seg / S.length, to = (seg + 1) / S.length;
+      if (local < WALK) {                                   // walking along the journey line
+        const k = MathUtils.smootherstep(local / WALK, 0, 1);
+        u = from + (to - from) * k;
+        const p = path.getPointAt(Math.min(0.9999, u)), tan = path.getTangentAt(Math.min(0.9999, u));
+        walked += Math.abs(u - lastU) * path.getLength() * 3.4;
+        guide.root.position.copy(p);
+        facing = Math.atan2(tan.x, tan.z);
+        const blend = Math.min(1, Math.min(local, WALK - local) * 6);
+        pose = mixPose(STAND, walkPose(walked), blend);
+        if (local > WALK * 0.7) stopIdx = seg;
+      } else {                                              // at a stop: face the object (or the visitor) and act
+        u = to;
+        const s = S[seg];
+        guide.root.position.copy(path.getPointAt(Math.min(0.9999, u)));
+        const look = s.look === 'camera' ? camPos : room.anchors[s.look].getWorldPosition(tmp);
+        facing = Math.atan2(look.x - guide.root.position.x, look.z - guide.root.position.z);
+        pose = s.act === 'wave' ? wavePose(t) : s.act === 'point' ? pointPose(t) : talkPose(t);
+        stopIdx = seg;
+      }
+      lastU = u;
+    }
+    guide.root.rotation.y += Math.atan2(Math.sin(facing - guide.root.rotation.y), Math.cos(facing - guide.root.rotation.y)) * (reduced ? 1 : 0.15);
+    guide.apply(pose);
+    showStop(stopIdx);
+
+    // draw the line up to where the guide is; light up visited stops
+    const drawn = x < STAND_UP ? 0 : Math.min(1, u + 0.004);
+    lineGeo.setDrawRange(0, Math.floor((total * drawn) / 6) * 6);
+    dots.forEach((d, i) => { d.visible = drawn >= (i + 1) / S.length - 0.001; d.scale.setScalar(1 + Math.sin(t * 3 + i) * 0.15); });
+
+    // camera: wide establishing shot at the start, then over the guide's shoulder toward what it looks at
+    head.copy(guide.root.position).setY(1.45);
+    if (x < STAND_UP * 0.5) {
+      wantPos.set(-1.2, 3.2, 3.8); wantLook.set(-4, 1, -3.8);
+    } else {
+      const s = S[Math.max(0, stopIdx < 0 ? Math.min(S.length - 1, Math.round(u * S.length) - 1) : stopIdx)];
+      const look = s.look === 'camera' ? tmp.set(head.x + 1, 1.3, head.z + 4) : room.anchors[s.look].getWorldPosition(tmp);
+      const away = new Vector3(head.x - look.x, 0, head.z - look.z).normalize();
+      const side = new Vector3(-away.z, 0, away.x);
+      wantPos.copy(head).addScaledVector(away, s.look === 'camera' ? 3.2 : 3.6).addScaledVector(side, 1.3).setY(2.3);
+      wantLook.copy(head).lerp(look, s.look === 'camera' ? 0.15 : 0.55);
+      if (s.look === 'camera') { wantPos.set(head.x + 0.6, 2, head.z + 3.6); wantLook.copy(head).setY(1.3); }
+    }
+    const k = reduced ? 1 : 0.05;
+    camPos.lerp(wantPos, k); camLook.lerp(wantLook, k);
+    camera.position.copy(camPos); camera.lookAt(camLook);
+
+    // speech bubble follows the guide's head on screen
+    const sp = head.clone().setY(2.05).project(camera);
+    bubble.style.transform = `translate(${(sp.x * 0.5 + 0.5) * innerWidth}px, ${(-sp.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
+    room.screens.laptop.emissiveIntensity = 0.75 + Math.sin(t * 9) * 0.05;
+    composer.render();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+boot().catch((e) => console.error(e));
