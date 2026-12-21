@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>VISHESH.exe · The apartment</title>
+  <link rel="icon" href="/favicon.svg" />
+</head>
+<body class="g at-door">
+  <a class="skip a-skip" href="/resume">Skip to the essentials (no 3D)</a>
+  <canvas id="g-gl" aria-hidden="true"></canvas>
+  <header class="g-hud">
+    <span id="g-level" class="g-level">LVL 1/9</span>
+    <div class="g-xp" aria-hidden="true"><span id="g-bar"></span></div>
+    <a class="g-btn a-ess" href="/resume">⚡ Essentials</a>
+    <button id="g-sound" class="g-btn" type="button" aria-pressed="false">♪ OFF</button>
+  </header>
+  <div id="g-intro" class="g-intro a-intro">
+    <p class="g-press">VISHESH.exe</p><h1></h1><p></p>
+    <div class="a-choose">
+      <button id="a-start" class="a-btn primary" type="button">🚪 Take the tour</button>
+      <a class="a-btn" href="/resume">⚡ Recruiter? Skip to the essentials</a>
+    </div>
+    <span>or scroll to open the door ↓</span>
+  </div>
+  <nav id="a-map" class="a-map" aria-label="Apartment map"></nav>
+  <section id="g-title" class="g-title" aria-live="polite"></section>
+  <div id="g-tip" class="g-tip" aria-hidden="true"></div>
+  <div id="g-bubble" class="g-bubble" aria-live="polite"></div>
+  <article id="g-card" class="g-card" aria-live="polite"></article>
+  <div id="g-toast" class="g-toast" role="status"></div>
+  <p class="g-hint">Scroll · Space / ← → · click objects · map ↘</p>
+  <div id="g-scroll" class="g-scroll"></div>
+  <script type="module" src="/src/apt/main.ts"></script>
+</body>
+</html>
