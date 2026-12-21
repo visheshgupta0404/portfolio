@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { randomToken, sha256 } from './crypto';
 
-const EVENTS = new Set(['view', 'project', 'resume', 'contact', 'egg', 'sound', 'theme', 'palette', 'link', 'game']);
+const EVENTS = new Set(['view', 'project', 'resume', 'contact', 'egg', 'sound', 'theme', 'palette', 'link', 'game', 'apt-click', 'apt-secret']);
 const day = () => new Date().toISOString().slice(0, 10);
 const clean = (s: unknown) => (typeof s === 'string' ? s.toLowerCase().replace(/[^a-z0-9/_-]/g, '').slice(0, 40) : '');
 

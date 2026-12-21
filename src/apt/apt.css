@@ -71,3 +71,4 @@ body.speedrun #g-level::after { content: ' · ⏩ SPEEDRUN'; color: #fbbf24; }
 .a-lvlup.on { animation: a-lvlup 1.4s ease-out forwards; }
 @keyframes a-lvlup { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 70% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .a-lvlup { display: none; } }
+#g-gl.pixel { image-rendering: pixelated; }

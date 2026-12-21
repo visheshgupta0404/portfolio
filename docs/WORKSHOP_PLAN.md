@@ -195,6 +195,8 @@ Priority: ⭐ = in version 1 · 👍 / 🎁 = version 2 (added after go-live).
   - Later (v2): New Game+ commentary, credits roll, player name. Speedrun's auto-advance still needs one uninterrupted watch-through (P8 check).
 - [x] **P4 done**: LEVEL UP burst on each new level; 8-bit pixel flashback as the origin story opens. Already in from P1: skill tree lighting, trophy glow, live TV dashboard, Game Over glitch, sunrise epilogue, polaroids. Both new moments are off for reduced motion.
   - Later (v2): monitor fly-in, PC Build (part → tech).
+- [x] **P5 done**: secrets with a "SECRET FOUND" toast (cat ×5 backflip, fridge lines, Konami → 8-bit mode); the quest log counts secrets; the certificate drawer lists certificates (from P2). Fixed: the server was silently dropping the tour's click events (allow-list), and the apartment now counts page views.
+  - Waiting on you: lore notes and any funny lines you want (drafts are in the code; edit freely). Later (v2): music per act, footsteps, voice clips, live demo recordings on the lab stations.
 
 ### 0.10 Decisions for you
 1. Is the **floor plan and route** OK, or do you want to swap any rooms?
