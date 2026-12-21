@@ -15,7 +15,7 @@ import { createScreen } from '../game/screens';
 import type { Sky } from '../game/acts';
 import { openTerminal } from '../ui/terminal';
 import { openGame } from '../ui/game';
-import { track } from '../ui/track';
+import { setupTracking, track } from '../ui/track';
 import { buildAptActs, type AptAct } from './acts';
 import { buildShell } from './shell';
 import { furnish } from './furnish';
@@ -47,6 +47,7 @@ const SAY: Record<string, string> = {
 };
 
 async function boot() {
+  setupTracking();
   const content = await loadContent();
   const acts = buildAptActs(content);
   const canvas = document.getElementById('g-gl') as HTMLCanvasElement;
@@ -187,7 +188,7 @@ async function boot() {
   $('a-speed').addEventListener('click', startAuto);
   addEventListener('wheel', stopAuto, { passive: true });
   addEventListener('touchstart', stopAuto, { passive: true });
-  const questLog = () => openPanel('Quest log', `${visitedActs.size} of ${acts.length} stops seen. Pick one to go there.`, acts.map((a, i) => ({
+  const questLog = () => openPanel('Quest log', `${visitedActs.size} of ${acts.length} stops seen · ${secrets.size} of 3 secrets found. Pick a stop to go there.`, acts.map((a, i) => ({
     label: `${visitedActs.has(i) ? '✓' : '○'}  ${a.act} · ${a.heading}`, run: () => { stopAuto(); jumpTo(i); },
   })));
   const menu = () => openPanel('Paused', 'The apartment waits for you.', [
@@ -244,12 +245,33 @@ async function boot() {
     label: { prologue: 'Who are you?', origin: 'How did it start?', skills: 'What can you do?', 'project:0': 'Show me the projects', gameover: 'Ever failed?', coop: 'Beyond code?', live: 'What are you building now?', player2: 'How do I reach you?' }[a.key] ?? a.title,
     run: () => jumpTo(acts.indexOf(a)),
   })));
+  // ---------- secrets ----------
+  const FRIDGE = ['Fuel for 3 AM debugging 🥤', 'Leftover pizza from the last hackathon 🍕', 'A sticky note: “cache invalidation is hard”', 'Cold brew. Lots of cold brew. ☕', 'Nothing left. Ship it anyway.'];
+  let catClicks = 0, catUntil = 0, fridgeN = 0, eightBit = false;
+  const secrets = new Set<string>();
+  const secret = (name: string) => {
+    if (secrets.has(name)) return;
+    secrets.add(name);
+    toast.replaceChildren(el('span', 'g-toast-icon', '🤫'), el('span', 'g-toast-k', 'SECRET FOUND'), el('strong', '', name));
+    toast.classList.add('on'); toastUntil = performance.now() + 2800;
+    track('apt-secret', name, true);
+  };
+  const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+  let konami = 0;
+  addEventListener('keydown', (e) => {
+    konami = e.key === KONAMI[konami] ? konami + 1 : e.key === KONAMI[0] ? 1 : 0;
+    if (konami === KONAMI.length) { eightBit = !eightBit; say(eightBit ? '🎮 8-bit mode ON' : '8-bit mode off'); secret('Konami Kid'); }
+  }, true);
+  const catObj = F.clickables.find((c) => c.key === 'cat')?.obj;
+  const catY = catObj?.position.y ?? 0;
   const resumeUrl = () => safeUrl(content.profile.resume) || '/resume';
   addEventListener('click', (e) => {
     if ((e.target as Element).closest('button,a,dialog,.g-card,.a-map,.a-panel')) return;
     const h = pick();
     if (!h) return;
     track('apt-click', h.key.split(':')[0], true);
+    if (h.key === 'cat' && ++catClicks >= 5) { catClicks = 0; catUntil = performance.now() + 1800; say('🐈 *does a backflip*'); secret('Cat Whisperer'); return; }
+    if (h.key === 'fridge') { say(FRIDGE[fridgeN++ % FRIDGE.length]); if (fridgeN === FRIDGE.length) secret('Fridge Raider'); return; }
     if (SAY[h.key]) return say(SAY[h.key]);
     if (h.key === 'chair') return jumpTo(-1);
     if (h.key === 'desk') return openTerminal(content, { game: () => openGame(content, () => {}), theme: () => {}, go: () => {}, morph: () => {} });
@@ -274,6 +296,7 @@ async function boot() {
     if (e.key === 'Escape' || e.key === 'p') { e.preventDefault(); menu(); return; }
     if (e.key === 'q') { questLog(); return; }
     stopAuto();
+    if (konami >= 4) return;   // typing the Konami code: don't move the tour
     const cur = curAct;
     if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'd') { e.preventDefault(); jumpTo(Math.min(acts.length - 1, cur + 1)); }
     if (e.key === 'ArrowLeft' || e.key === 'a') { e.preventDefault(); jumpTo(cur - 1); }
@@ -290,7 +313,7 @@ async function boot() {
   const wantPos = new Vector3(), wantLook = new Vector3(), head = new Vector3(), tmp = new Vector3(), tmp2 = new Vector3(), spotAt = new Vector3(-7.4, 1, -6.9);
   const tanS = new Vector3(0, 0, -1), sway = new Vector2(), keyAt = new Vector3(-5.2, 2.9, 4), accAt = new Vector3(-7, 2.6, -4);
   const cA = new Color(), cB = new Color(), cC = new Color(), white = new Color('#ffffff');
-  let frameNo = 0, bestLvl = 1, pixelUntil = 0, pixelOn = false, flashedOrigin = false;
+  let frameNo = 0, bestLvl = 1, pixelUntil = 0, pixelOn = 0, flashedOrigin = false;
   const lvlUp = $('a-lvlup');
   const basePR = renderer.getPixelRatio();
   let lastHex = '', lastLvl = '', lastBar = -1, smooth = 0, walked = 0, lastU = 0, facing = Math.PI, curAct = -1, lastClock = 0, lastTick = 0;
@@ -441,8 +464,17 @@ async function boot() {
       if (!reduced) { lvlUp.textContent = `LEVEL UP · LVL ${A.level}`; lvlUp.classList.remove('on'); void lvlUp.offsetWidth; lvlUp.classList.add('on'); }
     }
     if (!reduced && !flashedOrigin && stopIdx >= 0 && A.key === 'origin') { flashedOrigin = true; pixelUntil = now + 1600; }
-    const wantPixel = now < pixelUntil;
-    if (wantPixel !== pixelOn) { pixelOn = wantPixel; composer.setPixelRatio(wantPixel ? 0.18 : basePR); }
+    const wantPixel = now < pixelUntil ? 0.18 : eightBit ? 0.3 : 0;
+    if (wantPixel !== pixelOn) {
+      pixelOn = wantPixel;
+      renderer.setPixelRatio(wantPixel || basePR); composer.setPixelRatio(wantPixel || basePR); resize();
+      renderer.domElement.classList.toggle('pixel', !!wantPixel);
+    }
+    if (catObj) {
+      const ck = catUntil > now ? 1 - (catUntil - now) / 1800 : 0;
+      catObj.position.y = catY + (ck ? Math.sin(ck * Math.PI) * 0.45 : 0);
+      catObj.rotation.z = ck ? ck * Math.PI * 2 : 0;
+    }
     if (auto && now > autoAt) {
       if (stopIdx === actIdx && stopIdx >= 0) {
         if (stopIdx >= acts.length - 1) stopAuto();
