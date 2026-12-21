@@ -17,6 +17,7 @@ import { openTerminal } from '../ui/terminal';
 import { openGame } from '../ui/game';
 import { setupTracking, track } from '../ui/track';
 import { loadAvatar } from './avatar';
+import { setupEditorEntry } from '../editor/entry';
 import { buildAptActs, type AptAct } from './acts';
 import { buildShell } from './shell';
 import { furnish } from './furnish';
@@ -49,6 +50,7 @@ const SAY: Record<string, string> = {
 
 async function boot() {
   setupTracking();
+  setupEditorEntry();   // hidden: 5 taps on VG, Ctrl+Shift+E, or the private path (no /admin)
   const content = await loadContent();
   const acts = buildAptActs(content);
   const canvas = document.getElementById('g-gl') as HTMLCanvasElement;

@@ -128,3 +128,4 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
   .a-intro > *, dialog.a-panel[open], dialog.a-panel[open]::backdrop { animation: none; }
   .g-card > *, .g-bubble, .a-btn, .g-btn, .g-toast { transition: none; }
 }
+.a-brand { font: 900 13px/1 ui-monospace, Consolas, monospace; letter-spacing: .08em; color: rgba(255,255,255,.55); padding: 7px 4px; cursor: default; user-select: none; -webkit-tap-highlight-color: transparent; }
