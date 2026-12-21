@@ -22,6 +22,7 @@ type BoneKey = keyof typeof BONES;
 const ARM_DOWN = 1.25;
 
 export async function loadAvatar(guide: Guide): Promise<((p: Pose) => void) | null> {
+  if (!__HAS_AVATAR__) return null;   // no file shipped: keep the stand-in, no request
   try {
     const head = await fetch(URL_GLB, { method: 'HEAD' });
     if (!head.ok || !(head.headers.get('Content-Type') ?? '').match(/gltf|octet-stream/)) return null;

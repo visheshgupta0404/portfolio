@@ -1,4 +1,4 @@
-import { CanvasTexture, SRGBColorSpace } from 'three';
+import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
 import { wrap } from './textures';
 import type { Act } from './acts';
 
@@ -16,6 +16,8 @@ export function createScreen() {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d')!;
   const texture = new CanvasTexture(c); texture.colorSpace = SRGBColorSpace;
+  // Redrawn live: skip mipmaps, rebuilding them on every upload is what made frames hitch.
+  texture.generateMipmaps = false; texture.minFilter = LinearFilter;
   let key = '';
 
   const scan = () => { for (let y = 0; y < H; y += 4) { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, y, W, 2); } };
