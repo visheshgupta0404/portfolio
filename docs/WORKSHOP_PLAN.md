@@ -208,6 +208,7 @@ Priority: ⭐ = in version 1 · 👍 / 🎁 = version 2 (added after go-live).
   - UI: smoother easing everywhere; intro rises in; the story card reveals line by line on each stop; bubble pops from its tail; title card gets a vignette so it always reads; springy toasts; menu opens smoothly; hover/focus states on all buttons; visible keyboard focus ring.
   - Bugs fixed: lab spotlight blew the active poster out to a white glare (sat ~1 m away at up to 50); the speech bubble covered the poster being presented (now anchored beside the head); bubble no longer rewrites its style every frame.
   - Checked: all 10 stops with no console errors; Speedrun plays start to finish on its own.
+- [x] **P9 done (live 2026-12-22)**: the apartment is the homepage; the particle site is at `/classic` (noindex); `/resume` is the Essentials page. Migration 0005 applied to production (new tables only). Live checks passed: all routes, 5/5 security headers, CSP (no violations), `/admin` 404, contact rejects cross-site posts, editor sign-in opens (Ctrl+Shift+E / 5 taps on VG / private path), GitHub data, visitor counter. Rollback version if ever needed: `a0b57a77-2e41-435b-9da0-b2de60e1ef0c`.
 
 ### 0.10 Decisions for you
 1. Is the **floor plan and route** OK, or do you want to swap any rooms?
