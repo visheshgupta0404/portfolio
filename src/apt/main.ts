@@ -179,6 +179,28 @@ async function boot() {
   });
   $('a-start').addEventListener('click', () => scrollToUnit(tour.door + 0.6));
 
+  // ---------- modes + pause menu ----------
+  // Speedrun: the tour plays itself, a few seconds per stop. Any scroll, key or click hands control back.
+  let auto = false, autoAt = 0;
+  const stopAuto = () => { if (auto) { auto = false; document.body.classList.remove('speedrun'); } };
+  const startAuto = () => { auto = true; autoAt = performance.now() + 1500; document.body.classList.add('speedrun'); scrollToUnit(tour.door + 0.6); };
+  $('a-speed').addEventListener('click', startAuto);
+  addEventListener('wheel', stopAuto, { passive: true });
+  addEventListener('touchstart', stopAuto, { passive: true });
+  const questLog = () => openPanel('Quest log', `${visitedActs.size} of ${acts.length} stops seen. Pick one to go there.`, acts.map((a, i) => ({
+    label: `${visitedActs.has(i) ? '✓' : '○'}  ${a.act} · ${a.heading}`, run: () => { stopAuto(); jumpTo(i); },
+  })));
+  const menu = () => openPanel('Paused', 'The apartment waits for you.', [
+    { label: '▶  Resume', run: () => {} },
+    { label: '📜  Quest log', run: questLog },
+    { label: auto ? '⏸  Stop the speedrun' : '⏩  Speedrun from the start', run: () => (auto ? stopAuto() : startAuto()) },
+    { label: soundOn() ? '🔇  Sound off' : '🔊  Sound on', run: () => soundBtn.click() },
+    { label: '⚡  Essentials (one page, no 3D)', run: () => { location.href = '/resume'; } },
+    { label: '↺  Restart from the front door', run: () => { stopAuto(); scrollTo({ top: 0, behavior: 'auto' }); } },
+  ]);
+  $('a-menu').addEventListener('click', menu);
+  const visitedActs = new Set<number>();
+
   // ---------- hover + click ----------
   const ray = new Raycaster(), ndc = new Vector2(9, 9), tip = $('g-tip');
   const targets = [...F.clickables, { key: 'guide', obj: guide.root as Object3D, label: 'Say hi' }];
@@ -249,6 +271,9 @@ async function boot() {
   });
   addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape' || e.key === 'p') { e.preventDefault(); menu(); return; }
+    if (e.key === 'q') { questLog(); return; }
+    stopAuto();
     const cur = curAct;
     if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'd') { e.preventDefault(); jumpTo(Math.min(acts.length - 1, cur + 1)); }
     if (e.key === 'ArrowLeft' || e.key === 'a') { e.preventDefault(); jumpTo(cur - 1); }
@@ -407,6 +432,13 @@ async function boot() {
 
     // ---------- HUD ----------
     showCard(stopIdx);
+    if (stopIdx >= 0) visitedActs.add(stopIdx);
+    if (auto && now > autoAt) {
+      if (stopIdx === actIdx && stopIdx >= 0) {
+        if (stopIdx >= acts.length - 1) stopAuto();
+        else { jumpTo(stopIdx + 1); autoAt = now + 6500; }
+      } else if (x < tour.holdAt(0) - 0.05) { jumpTo(0); autoAt = now + 9000; }
+    }
     showTitle(titleIdx);
     const calling = part.kind === 'enter' && part.k > 0.25 && part.k < 0.8;
     if (now < sayUntil || calling) { bubble.textContent = calling ? 'In here! 👋 Come in, come in.' : sayLine; bubble.classList.add('on'); shownCard = -3; }

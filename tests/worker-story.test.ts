@@ -57,3 +57,29 @@ describe('apartment story content', () => {
     expect((await call('/api/admin/story', as(ck, 'PUT', { gameover_body: 'x'.repeat(801) }))).status).toBe(400);
   });
 });
+
+describe('/resume Essentials page', () => {
+  it('is server-rendered, strict CSP, no 3D, escapes content', async () => {
+    const res = await call('/resume');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/html');
+    const csp = res.headers.get('content-security-policy')!;
+    expect(csp).toContain("script-src 'self'"); expect(csp).toContain("frame-ancestors 'none'"); expect(csp).not.toContain('unsafe');
+    const html = await res.text();
+    expect(html).toContain('Enter the apartment');
+    expect(html).not.toMatch(/style=/);
+    expect(html).not.toContain('<canvas');
+  });
+  it('escapes HTML that someone typed into a field', async () => {
+    const { renderResume } = await import('../worker/resume');
+    const c = await (await call('/api/content')).json() as Parameters<typeof renderResume>[0];
+    c.profile.name = '<img src=x onerror=alert(1)>';
+    c.education = '"><script>alert(1)</script>';
+    const html = renderResume(c, 'https://x.test');
+    expect(html).not.toContain('<img src=x');
+    expect(html).not.toContain('<script>alert');
+  });
+  it('only accepts GET/HEAD', async () => {
+    expect((await call('/resume', { method: 'POST' })).status).toBe(405);
+  });
+});

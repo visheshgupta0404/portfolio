@@ -66,3 +66,4 @@ dialog.term[open] { display: flex; }
 .term-prompt { color: var(--act); white-space: nowrap; }
 .term-in { flex: 1; background: none; border: 0; color: var(--fg); font: inherit; outline: none; }
 @media (max-width: 700px) { .a-map { width: 150px; right: 10px; bottom: auto; top: 58px; } .g-toast { bottom: 20px; } .a-ess { display: none; } }
+body.speedrun #g-level::after { content: ' · ⏩ SPEEDRUN'; color: #fbbf24; }

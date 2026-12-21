@@ -27,9 +27,9 @@ export async function readContent(db: D1Database, includeHidden = false): Promis
     db.prepare(`SELECT year, title FROM timeline WHERE ${vis} ORDER BY sort, id`),
     db.prepare(`SELECT quote, who FROM testimonials WHERE ${vis} ORDER BY sort, id`),
     db.prepare(`SELECT title, issuer, url FROM certificates WHERE ${vis} ORDER BY sort, id`),
-    db.prepare('SELECT gameover_title, gameover_body, gameover_visible FROM story WHERE id = 1'),
+    db.prepare('SELECT gameover_title, gameover_body, gameover_visible, education FROM story WHERE id = 1'),
   ]);
-  const G = (story.results as unknown as { gameover_title: string; gameover_body: string; gameover_visible: number }[])[0];
+  const G = (story.results as unknown as { gameover_title: string; gameover_body: string; gameover_visible: number; education: string }[])[0];
   const P = (profile.results as unknown as ProfileRow[])[0];
   const S = (settings.results as unknown as SettingsRow[])[0];
   if (!P || !S) throw new Error('content not seeded');
@@ -59,6 +59,7 @@ export async function readContent(db: D1Database, includeHidden = false): Promis
     timeline: timeline.results as unknown as { year: string; title: string }[],
     testimonials: testimonials.results as unknown as { quote: string; who: string }[],
     certificates: certificates.results as unknown as { title: string; issuer: string; url: string }[],
+    education: G?.education ?? '',
     gameOver: G && G.gameover_body && (includeHidden || G.gameover_visible === 1) ? { title: G.gameover_title, body: G.gameover_body } : null,
   };
 }

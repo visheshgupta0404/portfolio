@@ -191,6 +191,8 @@ Priority: ⭐ = in version 1 · 👍 / 🎁 = version 2 (added after go-live).
   - Open: Game Over story (placeholder), testimonials (hidden until added), certificates (drawer says "being sorted").
 - [x] **P2 done**: editor "Story" tab (Game Over story + show tick, hallway timeline, testimonials, certificates). Migration `0005_story.sql` (new tables only). The Game Over act appears only once written and ticked; testimonials start hidden; the study wall shows real certificates only; the drawer lists them. Worker tests added.
   - Waiting on you: write the Game Over story, timeline years, testimonials (with permission), certificates.
+- [x] **P3 done**: `/resume` Essentials page (Worker-rendered from the database, no 3D, printable, skill filter, strict CSP, all text escaped, in the sitemap). Education line in the editor's Story tab. In the tour: pause menu (Esc / ☰), quest log (Q), Speedrun mode (plays itself; any scroll or key hands control back).
+  - Later (v2): New Game+ commentary, credits roll, player name. Speedrun's auto-advance still needs one uninterrupted watch-through (P8 check).
 
 ### 0.10 Decisions for you
 1. Is the **floor plan and route** OK, or do you want to swap any rooms?

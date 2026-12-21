@@ -11,6 +11,7 @@ import { readJson } from './auth';
 import { allow, clientKey } from './session';
 import { robots, seoPage, sitemap } from './seo';
 import { backup, clientError, health } from './ops';
+import { resumePage } from './resume';
 
 const FILE_KEY = /^[a-z0-9][a-z0-9._-]{0,80}$/;
 const FILE_TYPES = new Set(['image/webp', 'image/png', 'image/jpeg', 'image/avif', 'application/pdf']);
@@ -88,6 +89,10 @@ export default {
       return json(hlt, hlt.ok ? 200 : 503, { 'Cache-Control': 'no-store' });
     }
     if (path === '/api/error') return req.method === 'POST' ? clientError(req, env) : error(405, 'method not allowed', { Allow: 'POST' });
+    if (path === '/resume' || path === '/resume/') {
+      if (!read) return error(405, 'method not allowed', { Allow: 'GET, HEAD' });
+      try { return await resumePage(req, env); } catch (e) { console.error('resume', e); return error(503, 'resume unavailable'); }
+    }
     if (path === '/robots.txt') return robots(req);
     if (path === '/sitemap.xml') return sitemap(req, env);
     if (path.startsWith('/files/')) return read ? file(path.slice(7), env) : error(405, 'method not allowed', { Allow: 'GET, HEAD' });

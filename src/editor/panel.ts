@@ -55,7 +55,8 @@ const FORMS: Record<string, F[]> = {
   certificates: [{ key: 'title', label: 'Certificate', kind: 'text', max: 120 }, { key: 'issuer', label: 'Issued by', kind: 'text', max: 80 },
     { key: 'url', label: 'Link or uploaded PDF', kind: 'path', hint: 'https://… or a /files/… link from Files' }],
   story: [{ key: 'gameover_title', label: 'Title', kind: 'text', max: 120 }, { key: 'gameover_body', label: 'Something that failed, and what it taught you', kind: 'area', max: 800 },
-    { key: 'gameover_visible', label: 'Show the Game Over interlude in the tour', kind: 'bool' }],
+    { key: 'gameover_visible', label: 'Show the Game Over interlude in the tour', kind: 'bool' },
+    { key: 'education', label: 'Education line (Essentials page)', kind: 'text', max: 300, hint: 'e.g. University · Degree · years · CGPA' }],
   blocks: [
     { key: 'title', label: 'Title', kind: 'text', max: 120 }, { key: 'body', label: 'Text', kind: 'area', max: 600 },
     { key: 'shape', label: 'Particle shape', kind: 'shape' }, { key: 'color', label: 'Colour', kind: 'color' },
