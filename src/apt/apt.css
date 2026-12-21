@@ -76,3 +76,55 @@ body.speedrun #g-level::after { content: ' · ⏩ SPEEDRUN'; color: #fbbf24; }
 .a-nojs { position: fixed; inset: auto 0 40% 0; text-align: center; color: #e8ecf4; font: 16px Inter, sans-serif; }
 .a-nojs a { color: #b9a3ff; }
 .a-fail { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; gap: 16px; text-align: center; background: #0b0d14; color: #e8ecf4; font: 17px Inter, sans-serif; }
+
+/* ---------- polish layer ---------- */
+:root { --ease-out: cubic-bezier(.16, 1, .3, 1); --ease-pop: cubic-bezier(.34, 1.56, .64, 1); }
+.a-btn { transition: transform .25s var(--ease-out), border-color .2s, background-color .2s, box-shadow .25s; }
+.a-btn:hover, .a-btn:focus-visible { transform: translateY(-2px); box-shadow: 0 10px 28px -10px var(--act); }
+.a-btn:active { transform: translateY(0) scale(.98); }
+.a-btn.primary:hover, .a-btn.primary:focus-visible { border-color: var(--act); filter: brightness(1.08); }
+.g-btn { transition: border-color .2s, color .2s, background-color .2s, transform .2s var(--ease-out); }
+.g-btn:hover, .g-btn:focus-visible { border-color: var(--act); color: #fff; transform: translateY(-1px); }
+:focus-visible { outline: 2px solid var(--act); outline-offset: 3px; }
+
+/* intro: content rises in once on load */
+.a-intro > * { animation: a-rise .9s var(--ease-out) both; }
+.a-intro > *:nth-child(2) { animation-delay: .08s; } .a-intro > *:nth-child(3) { animation-delay: .16s; }
+.a-intro > *:nth-child(4) { animation-delay: .24s; } .a-intro > *:nth-child(5) { animation-delay: .32s; }
+.g-intro { transition: opacity .7s var(--ease-out), transform .7s var(--ease-out); }
+@keyframes a-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* story card: slides in, then its lines follow one after another */
+.g-card { transition: opacity .55s var(--ease-out), transform .55s var(--ease-out); }
+.g-card > * { opacity: 0; transform: translateY(8px); transition: opacity .5s var(--ease-out), transform .5s var(--ease-out); }
+.g-card.on > * { opacity: 1; transform: none; }
+.g-card.on > :nth-child(2) { transition-delay: .07s; } .g-card.on > :nth-child(3) { transition-delay: .14s; } .g-card.on > :nth-child(4) { transition-delay: .21s; }
+.g-tag { transition: background-color .2s, border-color .2s; }
+.g-tag:hover { background: rgba(255,255,255,.12); border-color: var(--act); }
+
+/* speech bubble pops from its tail */
+.g-bubble { transform-origin: 0 100%; scale: .92; transition: opacity .25s var(--ease-out), scale .35s var(--ease-pop); }
+.g-bubble.on { scale: 1; }
+
+/* act title: a soft vignette behind it so it always reads */
+.g-title { background: radial-gradient(ellipse at center, rgba(4,5,10,.55), transparent 65%); transition: opacity .6s var(--ease-out); }
+.g-act-title { transition: transform .9s var(--ease-out); }
+
+/* toast slides with a little spring */
+.g-toast { transition: opacity .35s var(--ease-out), transform .5s var(--ease-pop); }
+
+/* menu + panels open smoothly */
+dialog.a-panel[open] { animation: a-pop .32s var(--ease-out); }
+dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
+.a-panel-list button { transition: border-color .2s, background-color .2s, transform .2s var(--ease-out); }
+.a-panel-list button:hover, .a-panel-list button:focus-visible { background: rgba(255,255,255,.08); transform: translateX(3px); }
+@keyframes a-pop { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes a-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* progress bar glows in the act colour */
+#g-bar { box-shadow: 0 0 12px var(--act); }
+
+@media (prefers-reduced-motion: reduce) {
+  .a-intro > *, dialog.a-panel[open], dialog.a-panel[open]::backdrop { animation: none; }
+  .g-card > *, .g-bubble, .a-btn, .g-btn, .g-toast { transition: none; }
+}

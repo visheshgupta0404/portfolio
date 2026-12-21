@@ -146,8 +146,9 @@ async function boot() {
   const showCard = (i: number) => {
     if (i === shownCard) return;
     shownCard = i;
-    bubble.classList.toggle('on', i >= 0); card.classList.toggle('on', i >= 0);
+    bubble.classList.toggle('on', i >= 0); card.classList.remove('on');
     if (i < 0) return;
+    requestAnimationFrame(() => { if (shownCard === i) card.classList.add('on'); });   // replay the line-by-line reveal
     const a = acts[i];
     bubble.textContent = a.bubble;
     card.replaceChildren(el('p', 'g-eyebrow', `${a.act} · ${a.eyebrow}`), el('h2', 'g-heading', a.title), el('p', 'g-body', a.body));
@@ -355,10 +356,14 @@ async function boot() {
   const lookPoint = (a: AptAct, into: Vector3) => (a.look === 'camera' ? into.copy(camPos) : F.anchors[a.look].getWorldPosition(into));
   const dist2 = (r: (typeof ROOMS)[number], p: Vector3) => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.z0 - p.z, 0, p.z - r.z1));
 
+  let prevT = performance.now(), lastBubble = '';
   const frame = (now: number) => {
     const t = (now - clock0) / 1000;
+    // Time-based smoothing: same feel at 30, 60 or 144 fps (k is the per-frame amount at 60 fps).
+    const dt = Math.min(0.1, Math.max(0, (now - prevT) / 1000)); prevT = now;
+    const sm = (k: number) => (reduced ? 1 : 1 - Math.pow(1 - k, dt * 60));
     const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    smooth += (Math.min(1, scrollY / max) - smooth) * (reduced ? 1 : 0.08);
+    smooth += (Math.min(1, scrollY / max) - smooth) * sm(0.09);
     if (Math.abs(smooth - lastBar) > 0.0005) { lastBar = smooth; bar.style.transform = `scaleX(${smooth})`; }
     const x = smooth * tour.units;
     const part: TourPart = tour.at(x);
@@ -384,7 +389,7 @@ async function boot() {
         walked += Math.abs(u - lastU) * tour.segs[seg].len * 3.4; lastU = u;
         guide.root.position.copy(p);
         facing = Math.atan2(tan.x, tan.z);
-        tanS.lerp(tan, 0.08).normalize();
+        tanS.lerp(tan, sm(0.08)).normalize();
         pose = mixPose(STAND, walkPose(walked), Math.min(1, Math.min(part.k, 1 - part.k) * 6));
         if (part.k < 0.75 && seg > 0 && acts[seg - 1].room !== a.room) titleIdx = seg;
         if (part.k > 0.85) stopIdx = seg;
@@ -401,7 +406,7 @@ async function boot() {
     }
     curAct = stopIdx >= 0 ? stopIdx : part.kind === 'walk' ? part.act - 1 : -1;
     if (now < sayUntil && part.kind !== 'door' && part.kind !== 'enter') { pose = wavePose(t); facing = Math.atan2(camPos.x - guide.root.position.x, camPos.z - guide.root.position.z); }
-    guide.root.rotation.y += Math.atan2(Math.sin(facing - guide.root.rotation.y), Math.cos(facing - guide.root.rotation.y)) * (reduced ? 1 : 0.15);
+    guide.root.rotation.y += Math.atan2(Math.sin(facing - guide.root.rotation.y), Math.cos(facing - guide.root.rotation.y)) * sm(0.15);
     guide.apply(pose);
     avatarPose?.(pose);
     head.copy(guide.root.position).setY(1.45);
@@ -428,17 +433,17 @@ async function boot() {
     // lights follow the camera's room (key) and the act's room (accent + spot)
     const camRoom = roomAt(camPos.x, camPos.z) ?? roomAt(head.x, head.z) ?? 'living';
     const kr = roomDef(camRoom);
-    keyAt.lerp(tmp2.set((kr.x0 + kr.x1) / 2, 2.9, (kr.z0 + kr.z1) / 2), reduced ? 1 : 0.06);
-    key.position.copy(keyAt); key.color.lerp(cC.set(kr.light), 0.08);
+    keyAt.lerp(tmp2.set((kr.x0 + kr.x1) / 2, 2.9, (kr.z0 + kr.z1) / 2), sm(0.06));
+    key.position.copy(keyAt); key.color.lerp(cC.set(kr.light), sm(0.08));
     key.intensity = camRoom === 'hall' ? 5 : camRoom === 'outside' as RoomId ? 3 : 8 - stage * 2.5;
     const ar = roomDef(early ? 'gaming' : A.room);
-    accAt.lerp(tmp2.set((ar.x0 + ar.x1) / 2, 2.6, (ar.z0 + ar.z1) / 2), reduced ? 1 : 0.06);
+    accAt.lerp(tmp2.set((ar.x0 + ar.x1) / 2, 2.6, (ar.z0 + ar.z1) / 2), sm(0.06));
     accentL.position.copy(accAt); accentL.intensity = 5 + stage * 2;
-    spotAt.lerp(F.anchors[early ? 'desk' : A.spot].getWorldPosition(tmp2), reduced ? 1 : 0.06);
+    spotAt.lerp(F.anchors[early ? 'desk' : A.spot].getWorldPosition(tmp2), sm(0.06));
     spot.target.position.copy(spotAt);
     spot.position.set(MathUtils.lerp(accAt.x, spotAt.x, 0.4), 3.05, MathUtils.lerp(accAt.z, spotAt.z, 0.4));
     spot.color.copy(white).lerp(color, 0.35);
-    spot.intensity = early ? 8 : 10 + stage * 40;
+    spot.intensity = early ? 8 : 8 + stage * 8;   // the spot sits ~1 m from its target: more washes posters out under bloom
 
     // ---------- rooms: draw only what's near, fade walls in the way, open doors ----------
     for (const r of ROOMS) {
@@ -450,13 +455,13 @@ async function boot() {
       const m = doorPoints(d.def).mid;
       const nearC = Math.hypot(camPos.x - m[0], camPos.z - m[1]), nearG = Math.hypot(head.x - m[0], head.z - m[1]);
       d.want = d.def.b === 'outside' ? (part.kind === 'door' ? MathUtils.smoothstep(part.k, 0.45, 0.95) : 1) : nearC < 2.4 || nearG < 2.2 ? 1 : 0;
-      d.open += (d.want - d.open) * (reduced ? 1 : 0.07);
+      d.open += (d.want - d.open) * sm(0.07);
       d.leaf.rotation.y = d.open * 1.55;
     }
     const cur = early ? null : A.room, nxt = acts[Math.min(acts.length - 1, actIdx + 1)].room;
     for (const s of F.signs) { const on = s.room === cur ? 1.5 : s.room === nxt ? 0.9 : 0.35; s.mat.color.setScalar(s.mat.color.r + (on - s.mat.color.r) * 0.08); }
     const fx = early ? camPos : head;
-    for (const f of F.frames) { const near = Math.abs(fx.x - f.x) < 1.8 && Math.abs(fx.z) < 2.2 ? 0.55 : 0.04; f.mat.emissiveIntensity += (near - f.mat.emissiveIntensity) * 0.06; }
+    for (const f of F.frames) { const near = Math.abs(fx.x - f.x) < 1.8 && Math.abs(fx.z) < 2.2 ? 0.55 : 0.04; f.mat.emissiveIntensity += (near - f.mat.emissiveIntensity) * sm(0.06); }
 
     // ---------- screens ----------
     const blink = Math.floor(t * 2) % 2 === 0;
@@ -476,15 +481,15 @@ async function boot() {
     F.skillNodes.forEach((m, i) => m.color.set('#22d3ee').multiplyScalar(skillP * F.skillNodes.length > i ? 2.4 : 0.25));
     const coop = A.key === 'coop' && stopIdx === actIdx;
     F.trophies.forEach((tr, i) => {
-      tr.glow.emissiveIntensity += (((coop && holdK * F.trophies.length * 1.3 > i) || i === closeUp ? 0.9 : 0) - tr.glow.emissiveIntensity) * 0.1;
+      tr.glow.emissiveIntensity += (((coop && holdK * F.trophies.length * 1.3 > i) || i === closeUp ? 0.9 : 0) - tr.glow.emissiveIntensity) * sm(0.1);
       const up = i === closeUp && now < closeUntil;
-      tr.mesh.position.lerp(tmp2.copy(tr.home).setZ(up ? tr.home.z + 0.5 : tr.home.z).setY(up ? tr.home.y + 0.1 : tr.home.y), 0.1);
-      tr.mesh.rotation.y = up ? t * 2 : tr.mesh.rotation.y * 0.9;
+      tr.mesh.position.lerp(tmp2.copy(tr.home).setZ(up ? tr.home.z + 0.5 : tr.home.z).setY(up ? tr.home.y + 0.1 : tr.home.y), sm(0.1));
+      tr.mesh.rotation.y = up ? t * 2 : tr.mesh.rotation.y * (1 - sm(0.1));
     });
     if (now > closeUntil) closeUp = -1;
     F.rackLeds.forEach((m, i) => m.color.set(Math.sin(t * (5 + i * 3) + i) > 0 ? '#22c55e' : '#0b3d1e').multiplyScalar(2));
     F.stationGlow.forEach((m, i) => { m.emissiveIntensity = A.key === `project:${i}` ? 2.4 : acts.findIndex((a) => a.key === `project:${i}`) < actIdx ? 1.2 : 0.3; });
-    F.carts.forEach((c, i) => c.mesh.position.lerp(!early && i === actIdx ? F.slot : c.home, reduced ? 1 : 0.08));
+    F.carts.forEach((c, i) => c.mesh.position.lerp(!early && i === actIdx ? F.slot : c.home, sm(0.08)));
     F.neon.color.set('#ff4fd8').multiplyScalar(2.2 * (0.96 + Math.sin(t * 3) * 0.04));
     F.codeTex.offset.y = reduced ? 0 : (t * 0.035) % 1;
     if (now - lastClock > 10000) { lastClock = now; F.clock.draw(); }
@@ -573,17 +578,19 @@ async function boot() {
       }
       wantPos.x = MathUtils.clamp(wantPos.x, rr.x0 + 0.35, rr.x1 - 0.35); wantPos.z = MathUtils.clamp(wantPos.z, rr.z0 + 0.35, rr.z1 - 0.35);
     }
-    const ck = reduced ? 1 : part.kind === 'enter' || part.kind === 'door' ? 0.12 : 0.05;
+    const ck = sm(part.kind === 'enter' || part.kind === 'door' ? 0.12 : 0.055);
     camPos.lerp(wantPos, ck); camLook.lerp(wantLook, ck);
     camera.position.copy(camPos);
     camera.lookAt(camLook);
     if (!reduced) {
-      sway.x += ((Math.abs(ndc.x) < 2 ? ndc.x : 0) - sway.x) * 0.04; sway.y += ((Math.abs(ndc.y) < 2 ? ndc.y : 0) - sway.y) * 0.04;
+      sway.x += ((Math.abs(ndc.x) < 2 ? ndc.x : 0) - sway.x) * sm(0.04); sway.y += ((Math.abs(ndc.y) < 2 ? ndc.y : 0) - sway.y) * sm(0.04);
       camera.rotateY(-sway.x * 0.035); camera.rotateX(sway.y * 0.02);
     }
     const sp = (part.kind === 'enter' ? tmp.copy(head).setY(1.6) : tmp.copy(head).setY(2.05)).project(camera);
-    const bx = MathUtils.clamp((sp.x * 0.5 + 0.5) * innerWidth, 140, innerWidth - 140), by = MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight, 120, innerHeight - 60);
-    bubble.style.transform = `translate(${bx}px, ${sp.z > 1 ? innerHeight * 0.3 : by}px) translate(-50%, -100%)`;
+    // Anchored by its tail (bottom-left) just right of the head, so it never hides what the guide presents.
+    const bx = MathUtils.clamp((sp.x * 0.5 + 0.5) * innerWidth + 18, 12, innerWidth - 292), by = MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight - 8, 130, innerHeight - 60);
+    const bt = `translate(${Math.round(bx)}px, ${Math.round(sp.z > 1 ? innerHeight * 0.3 : by)}px) translate(0, -100%)`;
+    if (bt !== lastBubble) { lastBubble = bt; bubble.style.transform = bt; }
     if (Q.shadowEvery && frameNo % Q.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
     frameNo++;
     // Auto quality: if the last ~3 s averaged under 30 fps, step down one level (never back up mid-visit).
@@ -597,7 +604,7 @@ async function boot() {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  (window as unknown as { __apt: unknown }).__apt = { tour, acts, scrollToUnit, DOORS };
+  (window as unknown as { __apt: unknown }).__apt = { tour, acts, scrollToUnit, DOORS, lights: { spot, accentL, key, hemi }, bloom };
 }
 
 boot().catch((e) => {

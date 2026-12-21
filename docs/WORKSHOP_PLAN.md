@@ -203,7 +203,11 @@ Priority: ⭐ = in version 1 · 👍 / 🎁 = version 2 (added after go-live).
   - Waiting on you: the avatar file itself. When it arrives, the arm angle constant may need one tuning check.
 - [x] **P8 done**: automatic quality (high/medium/low from the frame rate; phones start at medium; low turns off bloom and shadows), a full text version of every act for screen readers and search engines, a no-JavaScript note and a "3D couldn't start" screen (both point to /resume), page description. Phone check at 375×812: HUD, map, story card and bubble fit; the ⚡ Essentials button now stays on phones as an icon. Keyboard: Space/←/→ stops, Esc menu, Q quest log, map rooms are focusable.
 
-**Queued by you (runs after P8, before P9 go-live):** Polish pass: refine the UI, smoother animation, fix remaining bugs and errors, improve everywhere.
+- [x] **Polish pass done** (your queued request, before go-live):
+  - Motion: every smoothing step (camera, scroll, guide turn, lights, doors, trophies, cartridges) is time-based, so it feels the same at 30, 60 or 144 fps.
+  - UI: smoother easing everywhere; intro rises in; the story card reveals line by line on each stop; bubble pops from its tail; title card gets a vignette so it always reads; springy toasts; menu opens smoothly; hover/focus states on all buttons; visible keyboard focus ring.
+  - Bugs fixed: lab spotlight blew the active poster out to a white glare (sat ~1 m away at up to 50); the speech bubble covered the poster being presented (now anchored beside the head); bubble no longer rewrites its style every frame.
+  - Checked: all 10 stops with no console errors; Speedrun plays start to finish on its own.
 
 ### 0.10 Decisions for you
 1. Is the **floor plan and route** OK, or do you want to swap any rooms?
