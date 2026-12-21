@@ -63,7 +63,7 @@ export function buildAptActs(c: Content): AptAct[] {
     key: 'live', room: 'server', screenId: 'server', act: 'ACT V', cart: 'Level 9 Live Server', heading: 'LEVEL 9: LIVE SERVER', sub: "What I'm building right now, live from GitHub",
     color: '#22c55e', sky: 'deep', spot: 'monitorwall', screen: 'dashboard', level: 9, achievement: 'Live Server',
     at: [0, 4.6], look: 'monitorwall', pose: 'point', bubble: "The server closet. This part updates itself. I'm still playing.",
-    eyebrow: 'Live', title: c.github.title, body: c.github.body,
+    eyebrow: 'Live', title: c.github.title, body: c.github.body, tags: c.currently ? [`Currently: ${c.currently}`] : undefined,
   });
   const end = c.chapters.find((x) => x.place === 'end');
   acts.push({

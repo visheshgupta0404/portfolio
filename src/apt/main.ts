@@ -264,6 +264,11 @@ async function boot() {
   }, true);
   const catObj = F.clickables.find((c) => c.key === 'cat')?.obj;
   const catY = catObj?.position.y ?? 0;
+  // Live visitor counter (all-time unique visitors; no personal data), shown on the epilogue card.
+  fetch('/api/visitors').then((r) => (r.ok ? r.json() : null)).then((v: { total?: number } | null) => {
+    const end = acts[acts.length - 1];
+    if (v && typeof v.total === 'number' && v.total > 0 && end) end.tags = [...(end.tags ?? []), `You're visitor #${v.total.toLocaleString()}`];
+  }).catch(() => {});
   const resumeUrl = () => safeUrl(content.profile.resume) || '/resume';
   addEventListener('click', (e) => {
     if ((e.target as Element).closest('button,a,dialog,.g-card,.a-map,.a-panel')) return;

@@ -33,6 +33,8 @@ CREATE TABLE story (
   gameover_visible INTEGER NOT NULL DEFAULT 0 CHECK (gameover_visible IN (0, 1)),
   -- Education line for the Essentials page, e.g. "BML Munjal University · B.Tech CSE · 2024–2028".
   education TEXT NOT NULL DEFAULT '' CHECK (length(education) <= 300),
+  -- "Currently building / learning" line, shown in the server closet.
+  currently TEXT NOT NULL DEFAULT '' CHECK (length(currently) <= 160),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 INSERT INTO story (id) VALUES (1);
