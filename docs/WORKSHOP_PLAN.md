@@ -199,6 +199,8 @@ Priority: ⭐ = in version 1 · 👍 / 🎁 = version 2 (added after go-live).
   - Waiting on you: lore notes and any funny lines you want (drafts are in the code; edit freely). Later (v2): music per act, footsteps, voice clips, live demo recordings on the lab stations.
 - [x] **P6 done**: public visitor counter `/api/visitors` (all-time sum of the existing daily-hashed unique counts; no personal data; rate limited 30/min per visitor), shown on the epilogue card as "You're visitor #N". "Currently building / learning" line in the editor's Story tab, shown as a tag in the server closet.
   - Skipped: Spotify (needs your Spotify developer app + secrets). Later (v2): arcade leaderboard (needs signed game sessions so scores can't be faked).
+- [x] **P7 done**: avatar loader. Drop a rigged `public/models/avatar.glb` (Mixamo or Ready Player Me bones, under 8 MB) and the tour swaps the stand-in for it: lazy-loaded, scaled to 1.75 m, same poses (sit, stand, walk, wave, point). No file → stand-in stays.
+  - Waiting on you: the avatar file itself. When it arrives, the arm angle constant may need one tuning check.
 
 **Queued by you (runs after P8, before P9 go-live):** Polish pass: refine the UI, smoother animation, fix remaining bugs and errors, improve everywhere.
 
