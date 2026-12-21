@@ -25,3 +25,15 @@ body.ws { margin: 0; background: #05060a; color: #e8ecf4; font: 16px/1.55 Inter,
 .ws-progress span { display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); }
 .ws-hint { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); margin: 0; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: #8b93a6; }
 @media (prefers-reduced-motion: reduce) { .ws-card, .ws-bubble { transition: none; } }
+
+.ws-intro { position: fixed; left: clamp(20px, 6vw, 80px); top: 22vh; pointer-events: none; transition: opacity .8s, transform .8s; }
+.ws-intro h1 { margin: 0; font-size: clamp(40px, 7vw, 92px); line-height: 1; letter-spacing: -.02em; text-shadow: 0 10px 40px rgba(0,0,0,.6); }
+.ws-intro p { margin: 12px 0 22px; color: #9fb4d8; letter-spacing: .14em; text-transform: uppercase; font-size: 13px; }
+.ws-intro span { color: #c3cad8; font-size: 14px; animation: ws-bob 1.8s ease-in-out infinite; display: inline-block; }
+.ws-intro.gone { opacity: 0; transform: translateY(-20px); }
+@keyframes ws-bob { 50% { transform: translateY(6px); } }
+.ws-sound { position: fixed; right: 18px; top: 16px; padding: 8px 14px; border-radius: 99px; border: 1px solid rgba(255,255,255,.18); background: rgba(14,18,30,.6); color: #e8ecf4; font: inherit; font-size: 13px; cursor: pointer; backdrop-filter: blur(10px); }
+.ws-sound[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.ws-tip { position: fixed; left: 0; top: 0; padding: 5px 10px; border-radius: 8px; background: rgba(14,18,30,.85); border: 1px solid rgba(255,255,255,.14); font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.ws-tip.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .ws-intro span { animation: none; } }

@@ -12,33 +12,36 @@ import { HalfFloatType, PMREMGenerator, WebGLRenderTarget } from 'three';
 import { loadContent } from '../data/source';
 import type { Content } from '../data/types';
 import { buildRoom } from './room';
+import { buildLife } from './life';
+import { createAudio } from './audio';
+import { Raycaster, type Object3D, type Material } from 'three';
 import { Guide, STAND, mixPose, pointPose, sitPose, talkPose, walkPose, wavePose, type Pose } from './guide';
 import './workshop.css';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** One stop on the tour: where the guide stands, what it looks at, and what it says. */
-interface Stop { at: [number, number]; look: string; act: 'wave' | 'point' | 'talk'; bubble: string; title: string; eyebrow: string; body: string; tags?: string[] }
+interface Stop { key: string; at: [number, number]; look: string; act: 'wave' | 'point' | 'talk'; bubble: string; title: string; eyebrow: string; body: string; tags?: string[] }
 
 function stops(c: Content): Stop[] {
   const ch = (slug: string) => c.chapters.find((x) => x.slug === slug);
   const first = (s?: string[]) => (s ?? []).slice(0, 2).join(' ');
   const name = c.profile.name.split(' ')[0];
   const out: Stop[] = [
-    { at: [-3.2, -2.6], look: 'camera', act: 'wave', bubble: `Hi, I'm ${name}! Let me show you how I got here.`, eyebrow: c.profile.headline, title: c.profile.name, body: c.profile.tagline },
+    { key: 'desk', at: [-3.2, -2.6], look: 'camera', act: 'wave', bubble: `Hi, I'm ${name}! Let me show you how I got here.`, eyebrow: c.profile.headline, title: c.profile.name, body: c.profile.tagline },
   ];
   const cur = ch('curious');
-  if (cur) out.push({ at: [-5.4, -0.8], look: 'calculator', act: 'point', bubble: 'This is where it started…', eyebrow: cur.eyebrow, title: cur.title, body: first(cur.body) });
+  if (cur) out.push({ key: 'calculator', at: [-5.4, -0.8], look: 'calculator', act: 'point', bubble: 'This is where it started…', eyebrow: cur.eyebrow, title: cur.title, body: first(cur.body) });
   const fun = ch('fundamentals');
-  if (fun) out.push({ at: [-5.3, 1.5], look: 'books', act: 'talk', bubble: 'Then I got serious about the basics.', eyebrow: fun.eyebrow, title: fun.title, body: first(fun.body), tags: c.skills.slice(0, 10) });
+  if (fun) out.push({ key: 'books', at: [-5.3, 1.5], look: 'books', act: 'talk', bubble: 'Then I got serious about the basics.', eyebrow: fun.eyebrow, title: fun.title, body: first(fun.body), tags: c.skills.slice(0, 10) });
   c.projects.slice(0, 4).forEach((p, i) => out.push({
-    at: [-1.1 + i * 0.73, -3.4], look: 'projects', act: i === 0 ? 'point' : 'talk', bubble: i === 0 ? 'These are the things I built.' : p.subtitle,
+    key: `project:${i}`, at: [-1.1 + i * 0.73, -3.4], look: 'projects', act: i === 0 ? 'point' : 'talk', bubble: i === 0 ? 'These are the things I built.' : p.subtitle,
     eyebrow: `Project ${i + 1} / ${Math.min(4, c.projects.length)}`, title: p.title, body: p.hook, tags: p.tech.slice(0, 5),
   }));
-  if (c.github?.visible !== false) out.push({ at: [3.6, -3.2], look: 'github', act: 'point', bubble: 'This is live from my GitHub.', eyebrow: 'Live', title: c.github.title, body: c.github.body });
-  if (c.beyond?.visible !== false) out.push({ at: [5.6, -1.6], look: 'beyond', act: 'talk', bubble: 'Outside code, I run things on campus.', eyebrow: 'Beyond code', title: c.beyond.title, body: c.beyond.body, tags: c.beyond.items.slice(0, 4).map((x) => x.org) });
+  if (c.github?.visible !== false) out.push({ key: 'github', at: [3.6, -3.2], look: 'github', act: 'point', bubble: 'This is live from my GitHub.', eyebrow: 'Live', title: c.github.title, body: c.github.body });
+  if (c.beyond?.visible !== false) out.push({ key: 'beyond', at: [5.6, -1.6], look: 'beyond', act: 'talk', bubble: 'Outside code, I run things on campus.', eyebrow: 'Beyond code', title: c.beyond.title, body: c.beyond.body, tags: c.beyond.items.slice(0, 4).map((x) => x.org) });
   const end = c.chapters.find((x) => x.place === 'end');
-  out.push({ at: [5.5, 2.4], look: 'camera', act: 'wave', bubble: "That's me. Let's build something!", eyebrow: end?.eyebrow ?? "What's next", title: end?.title ?? "Let's build something.", body: c.profile.openTo });
+  out.push({ key: 'window', at: [5.5, 2.4], look: 'camera', act: 'wave', bubble: "That's me. Let's build something!", eyebrow: end?.eyebrow ?? "What's next", title: end?.title ?? "Let's build something.", body: c.profile.openTo });
   return out;
 }
 
@@ -66,6 +69,13 @@ async function boot() {
     .then((d) => { if (d?.user && Array.isArray(d.weeks)) room.setGithub(String(d.user), d.weeks.map(Number)); }).catch(() => {});
   const guide = new Guide(accent);
   scene.add(guide.root);
+  const life = buildLife(room, reduced);
+  const audio = createAudio();
+  const soundBtn = document.getElementById('ws-sound') as HTMLButtonElement;
+  soundBtn.addEventListener('click', () => { const on = audio.toggle(); soundBtn.setAttribute('aria-pressed', String(on)); soundBtn.textContent = on ? '♪ Sound on' : '♪ Sound off'; });
+  const intro = document.getElementById('ws-intro')!;
+  intro.querySelector('h1')!.textContent = content.profile.name;
+  intro.querySelector('p')!.textContent = content.profile.headline;
 
   const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });   // MSAA keeps edges smooth with post effects
   const composer = new EffectComposer(renderer, target);
@@ -115,6 +125,41 @@ async function boot() {
     if (s.tags?.length) { const t = el('div', 'ws-tags', ''); s.tags.forEach((x) => t.append(el('span', 'ws-tag', x))); card.append(t); }
   };
 
+  // ---------- hover + click on objects (and on the guide) ----------
+  const ray = new Raycaster(), ndc = new Vector2(9, 9), tip = document.getElementById('ws-tip')!;
+  const targets: { key: string; obj: Object3D; label: string }[] = [...room.clickables, { key: 'guide', obj: guide.root, label: 'Say hi' }];
+  let hovered: (typeof targets)[number] | null = null, hoverDirty = false, waveUntil = 0, waveLine = '';
+  const glow = (o: Object3D, on: boolean) => o.traverse((m) => {
+    const mats = (m as unknown as { material?: Material | Material[] }).material;
+    for (const mt of Array.isArray(mats) ? mats : mats ? [mats] : []) {
+      const sm = mt as Material & { emissive?: Color; userData: { base?: Color } };
+      if (!sm.emissive) continue;
+      if (!sm.userData.base) sm.userData.base = sm.emissive.clone();
+      sm.emissive.copy(on ? sm.userData.base.clone().lerp(new Color(accent), 0.35) : sm.userData.base);
+    }
+  });
+  addEventListener('pointermove', (e) => { ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); hoverDirty = true; tip.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`; }, { passive: true });
+  const pick = () => {
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects(targets.map((x) => x.obj), true);
+    if (!hits.length) return null;
+    let o: Object3D | null = hits[0].object;
+    while (o) { const f = targets.find((x) => x.obj === o); if (f) return f; o = o.parent; }
+    return null;
+  };
+  const lines = ['Thanks for stopping by!', 'Yes, I fix bugs at 3 AM too.', 'Coffee count today: 2 ☕', 'Ask me about my projects!'];
+  addEventListener('click', (e) => {
+    if ((e.target as Element).closest('button,a,.ws-card')) return;
+    const h = pick();
+    if (!h) return;
+    if (h.key === 'guide') { waveUntil = performance.now() + 2200; waveLine = lines[Math.floor(Math.random() * lines.length)]; return; }
+    const i = S.findIndex((s) => s.key === h.key);
+    if (i < 0) return;
+    const x = STAND_UP + i * (WALK + HOLD) + WALK + HOLD * 0.5;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    scrollTo({ top: (x / units) * max, behavior: reduced ? 'auto' : 'smooth' });
+  });
+
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
     composer.setSize(innerWidth, innerHeight);
@@ -127,6 +172,7 @@ async function boot() {
 
   const camPos = new Vector3(0, 5.5, 10), camLook = new Vector3(-3, 1, -3);
   const wantPos = new Vector3(), wantLook = new Vector3(), head = new Vector3(), tmp = new Vector3();
+  const sway = new Vector2();
   let smooth = 0, walked = 0, lastU = 0, facing = Math.PI;
   const clock0 = performance.now();
 
@@ -170,9 +216,34 @@ async function boot() {
       }
       lastU = u;
     }
+    if (performance.now() < waveUntil) { pose = wavePose(t); facing = Math.atan2(camPos.x - guide.root.position.x, camPos.z - guide.root.position.z); }
     guide.root.rotation.y += Math.atan2(Math.sin(facing - guide.root.rotation.y), Math.cos(facing - guide.root.rotation.y)) * (reduced ? 1 : 0.15);
     guide.apply(pose);
     showStop(stopIdx);
+    if (performance.now() < waveUntil) { bubble.textContent = waveLine; bubble.classList.add('on'); shown = -3; }
+    else if (shown === -3) showStop(stopIdx);
+    // open the box of the project the guide is standing at
+    room.lids.forEach((lid, i) => {
+      const open = stopIdx >= 0 && S[stopIdx].key === `project:${i}` ? 1 : 0;
+      lid.rotation.x += (-open * 1.25 - lid.rotation.x) * 0.1;
+      (lid.userData.light as { intensity: number }).intensity = -lid.rotation.x * 2.4;
+    });
+    intro.classList.toggle('gone', smooth > 0.015);
+    audio.setTyping(x < 0.12);
+    audio.tick(now);
+    life(t, 0);
+    if (hoverDirty) {
+      hoverDirty = false;
+      const h = pick();
+      if (h !== hovered) {
+        if (hovered) glow(hovered.obj, false);
+        hovered = h;
+        if (h) glow(h.obj, true);
+        document.body.style.cursor = h ? 'pointer' : '';
+        tip.textContent = h?.label ?? '';
+        tip.classList.toggle('on', !!h);
+      }
+    }
 
     // draw the line up to where the guide is; light up visited stops
     const drawn = x < STAND_UP ? 0 : Math.min(1, u + 0.004);
@@ -194,7 +265,13 @@ async function boot() {
     }
     const k = reduced ? 1 : 0.05;
     camPos.lerp(wantPos, k); camLook.lerp(wantLook, k);
-    camera.position.copy(camPos); camera.lookAt(camLook);
+    camera.position.copy(camPos);
+    if (!reduced) {                                         // gentle sway with the mouse for depth
+      sway.x += (ndc.x * (Math.abs(ndc.x) < 2 ? 1 : 0) - sway.x) * 0.04; sway.y += (ndc.y * (Math.abs(ndc.y) < 2 ? 1 : 0) - sway.y) * 0.04;
+      camera.lookAt(camLook);
+      camera.translateX(sway.x * 0.22); camera.translateY(sway.y * 0.12);
+    }
+    camera.lookAt(camLook);
 
     // speech bubble follows the guide's head on screen
     const sp = head.clone().setY(2.05).project(camera);
