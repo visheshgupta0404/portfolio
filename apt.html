@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
   <title>VISHESH.exe · The apartment</title>
+  <meta name="description" content="Walk through Vishesh Gupta's apartment: a 3D, scroll-driven portfolio tour of projects, skills and story. Short on time? Open the one-page essentials at /resume." />
+  <meta name="theme-color" content="#0b0d14" />
   <link rel="icon" href="/favicon.svg" />
 </head>
 <body class="g at-door">
@@ -13,7 +15,7 @@
   <header class="g-hud">
     <span id="g-level" class="g-level">LVL 1/9</span>
     <div class="g-xp" aria-hidden="true"><span id="g-bar"></span></div>
-    <a class="g-btn a-ess" href="/resume">⚡ Essentials</a>
+    <a class="g-btn a-ess" href="/resume" aria-label="Essentials (one page, no 3D)">⚡<span class="a-ess-t"> Essentials</span></a>
     <button id="a-menu" class="g-btn" type="button" aria-label="Menu (Esc)">☰</button>
     <button id="g-sound" class="g-btn" type="button" aria-pressed="false">♪ OFF</button>
   </header>
@@ -27,6 +29,8 @@
     <span>or scroll to open the door ↓</span>
   </div>
   <div id="a-lvlup" class="a-lvlup" aria-hidden="true"></div>
+  <main id="a-text" class="sr-only" aria-label="Text version of the tour"></main>
+  <noscript><p class="a-nojs">This tour needs JavaScript. <a href="/resume">Read the one-page essentials instead.</a></p></noscript>
   <nav id="a-map" class="a-map" aria-label="Apartment map"></nav>
   <section id="g-title" class="g-title" aria-live="polite"></section>
   <div id="g-tip" class="g-tip" aria-hidden="true"></div>

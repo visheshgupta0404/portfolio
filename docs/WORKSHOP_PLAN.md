@@ -201,6 +201,7 @@ Priority: ⭐ = in version 1 · 👍 / 🎁 = version 2 (added after go-live).
   - Skipped: Spotify (needs your Spotify developer app + secrets). Later (v2): arcade leaderboard (needs signed game sessions so scores can't be faked).
 - [x] **P7 done**: avatar loader. Drop a rigged `public/models/avatar.glb` (Mixamo or Ready Player Me bones, under 8 MB) and the tour swaps the stand-in for it: lazy-loaded, scaled to 1.75 m, same poses (sit, stand, walk, wave, point). No file → stand-in stays.
   - Waiting on you: the avatar file itself. When it arrives, the arm angle constant may need one tuning check.
+- [x] **P8 done**: automatic quality (high/medium/low from the frame rate; phones start at medium; low turns off bloom and shadows), a full text version of every act for screen readers and search engines, a no-JavaScript note and a "3D couldn't start" screen (both point to /resume), page description. Phone check at 375×812: HUD, map, story card and bubble fit; the ⚡ Essentials button now stays on phones as an icon. Keyboard: Space/←/→ stops, Esc menu, Q quest log, map rooms are focusable.
 
 **Queued by you (runs after P8, before P9 go-live):** Polish pass: refine the UI, smoother animation, fix remaining bugs and errors, improve everywhere.
 
