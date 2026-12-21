@@ -290,7 +290,9 @@ async function boot() {
   const wantPos = new Vector3(), wantLook = new Vector3(), head = new Vector3(), tmp = new Vector3(), tmp2 = new Vector3(), spotAt = new Vector3(-7.4, 1, -6.9);
   const tanS = new Vector3(0, 0, -1), sway = new Vector2(), keyAt = new Vector3(-5.2, 2.9, 4), accAt = new Vector3(-7, 2.6, -4);
   const cA = new Color(), cB = new Color(), cC = new Color(), white = new Color('#ffffff');
-  let frameNo = 0;
+  let frameNo = 0, bestLvl = 1, pixelUntil = 0, pixelOn = false, flashedOrigin = false;
+  const lvlUp = $('a-lvlup');
+  const basePR = renderer.getPixelRatio();
   let lastHex = '', lastLvl = '', lastBar = -1, smooth = 0, walked = 0, lastU = 0, facing = Math.PI, curAct = -1, lastClock = 0, lastTick = 0;
   const clock0 = performance.now();
   const visited = new Set<RoomId>();
@@ -433,6 +435,14 @@ async function boot() {
     // ---------- HUD ----------
     showCard(stopIdx);
     if (stopIdx >= 0) visitedActs.add(stopIdx);
+    // Wow moments: LEVEL UP burst on a new level; a short 8-bit flashback as the origin story opens.
+    if (stopIdx >= 0 && A.level > bestLvl) {
+      bestLvl = A.level;
+      if (!reduced) { lvlUp.textContent = `LEVEL UP · LVL ${A.level}`; lvlUp.classList.remove('on'); void lvlUp.offsetWidth; lvlUp.classList.add('on'); }
+    }
+    if (!reduced && !flashedOrigin && stopIdx >= 0 && A.key === 'origin') { flashedOrigin = true; pixelUntil = now + 1600; }
+    const wantPixel = now < pixelUntil;
+    if (wantPixel !== pixelOn) { pixelOn = wantPixel; composer.setPixelRatio(wantPixel ? 0.18 : basePR); }
     if (auto && now > autoAt) {
       if (stopIdx === actIdx && stopIdx >= 0) {
         if (stopIdx >= acts.length - 1) stopAuto();
