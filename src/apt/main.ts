@@ -596,7 +596,8 @@ async function boot() {
     if (Q.shadowEvery && frameNo % Q.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
     frameNo++;
     // Auto quality: if the last ~3 s averaged under 30 fps, step down one level (never back up mid-visit).
-    if (lastNow) { fpsSum += now - lastNow; fpsN++; }
+    // Skip gaps over 250 ms (tab in background, window covered, debugger): those aren't the GPU being slow.
+    if (lastNow && now - lastNow < 250) { fpsSum += now - lastNow; fpsN++; } else if (lastNow) { fpsSum = 0; fpsN = 0; }
     lastNow = now;
     if (fpsN >= 180) {
       const fps = 1000 / (fpsSum / fpsN); fpsSum = 0; fpsN = 0;
