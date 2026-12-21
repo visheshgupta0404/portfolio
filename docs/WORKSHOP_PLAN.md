@@ -1,0 +1,563 @@
+# "VISHESH.exe": the gaming room portfolio (plan v3)
+
+Status: **draft, waiting for your approval.** Nothing gets built until you approve, and every phase is approved separately.
+
+Contents:
+1. The concept
+2. The visitor's journey from start to finish
+3. The room: zones, objects, positions
+4. The storyline: Prologue, five acts, Epilogue
+5. How every act is presented (the five-beat pattern)
+6. Game UI (HUD, menus, pop-ups)
+7. Modes: Story, Speedrun, Recruiter, Free-roam, New Game+
+8. Interaction and controls
+9. Sound
+10. Live and dynamic data
+11. Hidden secrets and easter eggs
+12. Content: what you edit in the editor
+13. Security and privacy for the new features
+14. Phone, accessibility, SEO, performance
+15. Code structure
+16. Build phases (with checks)
+17. What I need from you
+18. Risks and fallbacks
+19. Decisions before Phase 1
+
+---
+
+## 1. The concept
+
+**In one line:** visitors enter your **gaming room at sunset**. You're playing a game; you pause, spin round in your chair, and give them a **room tour that is really your life story**, told like a **game campaign** with levels, boss fights and achievements. The story ends at **sunrise**, with you offering them a second controller ("Player 2 wanted").
+
+**Design rules:**
+
+| Rule | Meaning |
+|---|---|
+| **Gaming on the outside, professional inside** | The look is playful; the content (problems, results, code) is serious and real |
+| **Every object means something** | Nothing is decoration only; each item ties to a part of your story |
+| **Always know where you are** | Every act has a big heading and a subheading, the XP bar, the level badge and the mini-map |
+| **Never trap a recruiter** | Recruiter mode is one click away at all times |
+| **Time = growth** | Lighting moves from sunset → night → 2 AM → sunrise across the acts |
+| **Editable** | All text, photos and lines come from your private editor |
+| **Security first** | The same hidden editor, passkeys and security headers, with no outside scripts |
+
+---
+
+## 2. The visitor's journey, start to finish
+
+```
+ BOOT SCREEN ──► TITLE SCREEN ──► CHOOSE MODE ──┬─► STORY MODE (full tour, ~4–6 min)
+ (2–3 s)          "Press Start"   + player name  ├─► SPEEDRUN (60-second auto tour)
+                                                  └─► RECRUITER MODE (plain résumé page)
+
+ STORY MODE:
+ Prologue ► Act I ► Act II ► Act III (4 boss fights) ► "Game Over" lesson ► Act IV ► Act V ► Epilogue
+                       │ side quests (optional) in between │
+ ──► SCORE SCREEN ──► CREDITS ──► FREE-ROAM (explore the room) ──► NEW GAME+ (replay with extra commentary)
+```
+
+---
+
+## 3. The room
+
+Size: **14 m wide × 10 m deep, walls 4.2 m high.** The front side is open, and the camera looks in from there.
+
+### 3.1 Top-view map
+
+```
+ ┌──────────────────────────────────── BACK WALL ──────────────────────────────────────┐
+ │ [NEON SIGN "VISHESH.exe"]   [GAME-COVER POSTERS ×4]    [TROPHY CASE]  [POLAROID WALL] │
+ │ [RGB CLOCK] [CALENDAR]                                                               │
+ │ ┌──────── BATTLE STATION ─────────┐   ┌─ WHITEBOARD ─┐      [ARCADE CABINET]          │
+ │ │ 3 monitors · RGB keyboard · mic │   │ current quest │      "Guess the Stack"         │
+ │ │ glass PC tower · headset stand  │   └──────────────┘      + leaderboard              │
+ │ │ lava lamp · energy drink can    │                                                   │
+ │ └─────────────────────────────────┘                                                   │
+ │        (gaming chair) ★START                                        [MINI FRIDGE]     │
+ L                                                                                      R
+ │ [SHELF OF ORIGINS]               ░░░░ RGB-lit rug ░░░░                  ┌──────────┐  │
+ │  calculator · ATM model                                                 │ CONSOLE  │  │
+ │  "manual" books (certificates)                                          │ CORNER   │  │
+ │  figure collection                                    [BEAN BAG + CAT]  │ TV + GH  │  │
+ │                                                                         └──────────┘  │
+ │ [SKILL TREE PEGBOARD (glowing)]   [DIPLOMA FRAME]           ┌───── WINDOW ─────┐      │
+ │                                                             │ city: sunset →    │      │
+ │                                                             │ night → sunrise   │      │
+ └────────────────────────── open side: camera looks in from here ──────────────────────┘
+```
+
+### 3.2 Zones
+
+| Zone | Where | Acts that use it |
+|---|---|---|
+| **Battle station** | Back-left | Prologue, Act III (monitor fly-in), the "Currently" screen |
+| **Shelf of origins** | Left wall, front | Act I, side quest (certificates) |
+| **Skill tree wall** | Left wall, back | Act II |
+| **Game-cover posters** | Back wall, centre | Act III (one boss per poster) |
+| **Trophy case + polaroid wall** | Back-right | Act IV |
+| **Console corner** | Right wall | Act V |
+| **Arcade cabinet** | Back-right, floor | Side quest, free-roam |
+| **Window** | Right wall, front | Epilogue |
+
+### 3.3 Every object
+
+| # | Object | Look | Story meaning | Click / hover |
+|---|---|---|---|---|
+| 1 | **Battle station desk** | Black desk with an RGB strip underneath | Where everything happens | none |
+| 2 | **3 monitors** | Left: code · Middle: game ("PAUSED") · Right: "Currently: …" | Daily life and current work | Middle → Act III fly-in; Right → "Currently" status |
+| 3 | **RGB keyboard and mouse** | Keys glow in waves | Coding | Typing sound |
+| 4 | **Glass PC tower** | RGB fans; visible parts | **Your tech stack as PC parts** | Opens the "PC Build" panel (CPU = Python, GPU = AI/ML, RAM = Databases, SSD = Git/DevOps, PSU = Coffee ☕) |
+| 5 | **Headset on a stand** | Black with a glowing ring | Music | Toggles sound on/off |
+| 6 | **Microphone** | Boom arm | Talks / communication | Plays a voice clip (if provided) |
+| 7 | **Gaming chair** | Black and accent colour | Start point | Click → back to the Prologue |
+| 8 | **Lava lamp** | Slowly moving blobs | Mood | Changes colour |
+| 9 | **Energy drink can** | On the desk | 3 AM debugging | Easter egg line |
+| 10 | **Neon sign "VISHESH.exe"** | Flickers on at the start | Your brand | Konami-code hint |
+| 11 | **RGB wall clock** | Digital | Real visitor time | none |
+| 12 | **Wall calendar** | Paper with marks | **Timeline of your life** | Opens the timeline (school → BMU 2024 → projects → now) |
+| 13 | **Game-cover posters ×4** | Each project as a game box cover in its colour | Projects | Jumps to that boss fight |
+| 14 | **Whiteboard** | Marker sketch | **Current quest**: what you're learning now | Shows the "Current quest" card |
+| 15 | **Shelf of origins** | Wood and LED | Beginning | none |
+| 16 | **Old calculator** | Grey with an LCD | First app | → Act I |
+| 17 | **ATM model** | Small blue box | ATM simulator | → Act I |
+| 18 | **"Manual" books** | Spines = certificates and courses | Learning | Opens a certificate viewer |
+| 19 | **Figure collection** | Small figures | Personality | Fun fact |
+| 20 | **Skill tree pegboard** | Glowing nodes and lines | Skills | → Act II; hovering a node shows how you learned it |
+| 21 | **Diploma frame** | Gold frame | BMU · B.Tech CSE · CGPA 8.56 | Education card |
+| 22 | **Trophy case** | Glass with lit shelves | Achievements and roles | → Act IV |
+| 23 | **Polaroid wall** | Real event photos | Memories | Photo viewer |
+| 24 | **Arcade cabinet** | Retro cabinet with your logo | **Guess the Stack game** | Plays the game plus the leaderboard |
+| 25 | **Console corner TV** | Big TV, console, controllers | **Live GitHub** | → Act V |
+| 26 | **Bean bag** | Big and soft | Relax | none |
+| 27 | **Cat** | Sleeps, then follows you between acts | Companion | Random fun fact about you |
+| 28 | **Mini fridge** | Glowing inside | Easter egg | Opens: "Fuel for 3 AM debugging 🥤" |
+| 29 | **Window + city** | Sunset → night → sunrise | Time = growth | → Epilogue |
+| 30 | **Retro visitor counter** | 7-segment display on the arcade | "Player #1,284" | none |
+| 31 | **Lore notes ×5** | Small glowing paper notes hidden around the room | Secret stories | Collectible (3/5 found) |
+| 32 | **Glowing journey line** | On the floor, draws itself as you scroll; takes each act's colour | The path | none |
+| 33 | **Retro console + cartridge rack** | Console beside the battle station; wall rack with one labelled cartridge per act | **Chapter menu**: each cartridge = one act | Click a cartridge → jump to that act |
+
+### 3.4 Lighting by act (time of day)
+
+| Act | Time | Sky | Room light | Accent RGB colour |
+|---|---|---|---|---|
+| Prologue | 6 PM sunset | Orange-pink | Warm sunlight on the floor | Purple |
+| Act I | 7 PM dusk | Purple | Desk lamp turns on | Warm amber |
+| Act II | 9 PM | Deep blue | Skill tree glow | Cyan |
+| Act III | 11 PM–1 AM | Dark, city lights | Monitor glow | **Each project's colour** |
+| "Game Over" | 1:30 AM | Dark | Red warning flicker, then calm | Red → white |
+| Act IV | Midnight warmth | Dark | Fairy lights and trophy spots | Gold |
+| Act V | 2 AM | Darkest | TV glow only | Green (GitHub) |
+| Epilogue | 6 AM sunrise | Gold | **The whole room turns golden** | White-gold |
+
+---
+
+## 4. The storyline
+
+Each act lists its **heading** (big title), **subheading** (what it explains), **scene**, **speech lines**, **story panel content**, **unique visual** and **reward**.
+
+### PROLOGUE: "Press Start"
+- **Heading:** PLAYER ONE HAS ENTERED THE ROOM
+- **Subheading:** Who I am, and what this journey will show you
+- **Scene:** Sunset. You're in the chair playing a game, with keyboard sounds. You notice the visitor, the middle monitor shows **PAUSED**, you take the headset off, spin the chair and wave.
+- **Says:** "Oh hey{, NAME}! Didn't see you there. Want the tour? It's kind of my whole story."
+- **Panel:** **Character stats card** (RPG style)
+  - Name: Vishesh Gupta · Class: Software Engineer · Guild: BML Munjal University · Level: B.Tech CSE (2024–2028)
+  - Stats bars: Problem-solving · Building · Teamwork · Leadership · Curiosity (values are yours to set)
+- **Unique visual:** The neon sign flickers on; the XP bar appears.
+- **Reward:** none (the tour starts).
+
+### ACT I: "Origin Story" (Level 1)
+- **Heading:** LEVEL 1: THE CURIOUS KID
+- **Subheading:** Where my curiosity about how things work began
+- **Scene:** Dusk; the desk lamp turns on. You walk to the shelf and pick up the old calculator.
+- **Says:** "This is where it started…"
+- **Unique visual:** A **pixel-art flashback** plays on the wall like a retro cutscene: a bored vacation → the first calculator → ATM simulator → quiz app → weather dashboard.
+- **Panel:** Chapter "How does this actually work?" (your existing text).
+- **Reward:** 🏆 **First Build**: wrote my first working app.
+
+### ACT II: "Training Arc" (Levels 2–3)
+- **Heading:** LEVEL 2: GRINDING THE FUNDAMENTALS
+- **Subheading:** The skills I trained, one unlock at a time
+- **Scene:** Night. You touch the pegboard.
+- **Says:** "Every good character needs a training arc. This was mine."
+- **Unique visual:** **Skill tree nodes light up one by one**, connected by lines. Branches: Languages → Web → Databases → AI/ML → Tools.
+- **Panel:** Fundamentals chapter plus skill tags.
+- **Side quest (optional):** "Read the Manuals": the certificate books.
+- **Reward:** 🏆 **Skill Tree Unlocked**, then LEVEL UP → 3.
+
+### ACT III: "Boss Fights" (Levels 4–7, one per project)
+- **Heading (example):** BOSS FIGHT 1: FIXONCE
+- **Subheading:** A real problem I faced, and how I beat it
+- **Scene:** The RGB lights switch to the project's colour. You point at the game-cover poster, sit at the battle station, and the **camera flies into the middle monitor**.
+- **Unique visual:** A **boss battle card** with a **boss health bar that drains as you scroll**:
+  - 👾 **The Boss (problem):** "At 3 AM, the engineer on call rediscovers yesterday's fix."
+  - 🧠 **Strategy (approach):** how you built it
+  - 💎 **Loot (result):** the outcome, with real numbers
+  - 🛠 **Gear (stack):** Python · FastAPI · Gemini · CI
+  - Buttons: **[▶ Watch replay]** (demo) · **[⌥ View source]** (GitHub)
+- **Dialogue choice:** **[Tell me more]**: a deeper technical story (architecture, hardest bug) · **[Next boss]**
+- **Reward:** 🏆 **Boss Defeated: FixOnce**. The same happens for Scholarship Keep, Syncora and RoleRadar.
+
+### INTERLUDE: "Game Over" (a lesson from failure)
+- **Heading:** GAME OVER… CONTINUE?
+- **Subheading:** Something that failed, and what it taught me
+- **Scene:** The screen flickers red and shows "GAME OVER", then "CONTINUE? ▶ YES".
+- **Says:** "Not every run is a win. This one taught me the most."
+- **Panel:** An honest short story of a failure and the lesson (**you write this**).
+- **Reward:** 🏆 **Respawned**.
+
+### ACT IV: "Multiplayer Mode" (Level 8)
+- **Heading:** LEVEL 8: CO-OP, LEADING TEAMS
+- **Subheading:** What I do beyond code: leadership, events, campus life
+- **Scene:** Midnight with fairy lights. You open the glass trophy case.
+- **Says:** "Solo is fun. Teams are where real things ship."
+- **Unique visual:** **Each trophy glows in turn** (Hult Prize BMU, EIS 4.0 I2E, Social Media Club, Student Events & Engagement Team), and its polaroid photo lights up beside it.
+- **Panel:** Beyond-code roles plus a photo viewer.
+- **Reward:** 🏆 **Team Player**.
+
+### ACT V: "Still Online" (Level 9)
+- **Heading:** LEVEL 9: LIVE SERVER
+- **Subheading:** What I'm building right now, live from GitHub
+- **Scene:** 2 AM. You sit on the bean bag (the cat moves), pick up the controller, and the TV turns on.
+- **Unique visual:** A **player profile screen** with a live contribution graph, streak, repos, latest commit, and "Currently building / learning".
+- **Says:** "This part updates itself. I'm still playing."
+- **Reward:** 🏆 **Live Server**.
+
+### EPILOGUE: "Player 2 Wanted"
+- **Heading:** NEXT LEVEL: YOUR TEAM?
+- **Subheading:** I'm open to SDE roles. Here's how to reach me.
+- **Scene:** **Sunrise.** The room turns golden. You open the window, turn round and hold out a second controller.
+- **Says:** "That's my story so far. Want to play the next level together?"
+- **Panel:** "PRESS START TO CONTACT" blinking, plus a **character-select-style contact screen**:
+  - **[✉ Email] [in LinkedIn] [⌥ GitHub] [💾 Download save file (résumé PDF)]**
+  - **[Send a message]** (the existing secure form)
+- **Reward:** 🏆 **Tour Complete 100%**
+
+### After the tour
+1. **Score screen:** Achievements 10/10 · Lore found 3/5 · Side quests 1/2 · Time 4:12 · "Player #1,284".
+2. **Credits roll:** "Designed & built by Vishesh Gupta · Three.js · Cloudflare · Thanks for playing".
+3. **Free-roam:** drag to look around and click anything.
+4. **New Game+:** replay with director's-commentary lines and the deeper "Tell me more" stories turned on.
+
+### Side quests (optional stops, shown as "!" markers)
+
+| Side quest | Where | What |
+|---|---|---|
+| **Read the Manuals** | Book shelf | Certificates and courses viewer |
+| **Arcade Challenge** | Arcade cabinet | Play Guess the Stack and get on the leaderboard |
+| **Timeline** | Wall calendar | Full dated life timeline |
+| **PC Build** | Glass PC tower | Tech stack as PC parts |
+
+---
+
+## 5. How every act is presented (the five-beat pattern)
+
+| Beat | Scroll share | What happens |
+|---|---|---|
+| **① Title card** | 10% | The screen dims and "ACT II · TRAINING ARC" slams in with the subheading, then fades |
+| **② Transition** | 15% | Lighting and time of day change; the camera flies to the zone |
+| **③ Walk and action** | 25% | The character walks the glowing line and does the act's action |
+| **④ Story panel** | 40% | Panel and speech bubble; the unique visual plays |
+| **⑤ Reward** | 10% | Achievement toast, the XP bar fills, LEVEL UP |
+
+**Title card (beat ①):**
+```
+┌──────────────────────────────────────────────────────────────┐
+│ XP ████████░░░░░░░░░░░░  LVL 2/9           ♪  ⏸  ≡ Quests  ⌂ │
+│                                                              │
+│                        ─── ACT II ───                         │
+│                  T R A I N I N G   A R C                      │
+│          "The skills I trained, one unlock at a time"         │
+└──────────────────────────────────────────────────────────────┘
+```
+
+**Story panel (beat ④):**
+```
+┌──────────────────────────────────────────────────────────────┐
+│ XP ███████████░░░░░░░░░  LVL 2/9           ♪  ⏸  ≡ Quests  ⌂ │
+│                         ┌────────────────────┐      ┌───────┐ │
+│                         │"Every good character│      │ mini  │ │
+│                         │ needs a training arc"│      │ map ● │ │
+│                         └─────────▽──────────┘      └───────┘ │
+│  ┌──────────────────────┐       🧍 you   ◉ skill tree          │
+│  │ LEVEL 2              │                 lighting up         │
+│  │ GRINDING THE         │                                     │
+│  │ FUNDAMENTALS         │        ┌──────────────────────────┐ │
+│  │ The skills I trained │        │ 🏆 ACHIEVEMENT UNLOCKED   │ │
+│  │ [DSA][Python][Java]… │        │    Skill Tree Unlocked    │ │
+│  │ [Tell me more] [Next]│        └──────────────────────────┘ │
+│  └──────────────────────┘                                     │
+│                [Recruiter mode]          Scroll ↓ / Space      │
+└──────────────────────────────────────────────────────────────┘
+```
+
+### 5.1 How each act feels separate: the "Cinematic + Gamer" mix (chosen)
+
+It's one room. Each act is set apart by **5 simple layers**:
+
+| Layer | From | What it does |
+|---|---|---|
+| **Colour theme** | A | RGB strips, lamps and the story card take the act's colour |
+| **Spotlight zone** | A | The room dims to about 25%, and only the act's zone is lit like a stage |
+| **Time of day** | A | The window sky moves from sunset to sunrise across the acts |
+| **Game cartridge** | B | Each act has its own cartridge. At the start of the act, a close-up shows it sliding into the console beside the battle station (1–2 s), then it boots |
+| **Monitor screen style** | B | The 3 monitors and the TV switch to the act's screen style |
+
+**Order inside an act** (it fits the five-beat pattern):
+1. Cartridge clicks in, the screen boots and the title card appears.
+2. The room dims, the act's spotlight turns on, and the colour and sky shift.
+3. You walk to the lit zone.
+4. The story panel opens, styled in the act's colour.
+5. Achievement unlocked; the cartridge pops out and goes back on the rack.
+
+| Act | Cartridge label | Colour | Time / sky | Spotlight on | Monitor / TV screen style |
+|---|---|---|---|---|---|
+| **Prologue** | *VISHESH.exe: Start* | 🟣 Purple | 6 PM sunset | Battle station | Game menu ("PRESS START") |
+| **Act I: Origin** | *Level 1: The Curious Kid* | 🟠 Warm orange | 7 PM dusk | Shelf of origins | **8-bit pixel game** (flashback plays here) |
+| **Act II: Skills** | *Level 2: Training Arc* | 🔵 Cyan | 9 PM | Skill tree wall | **Skill-tree / RPG menu** |
+| **Act III: Projects** | *Boss Fight: {project}* (one cartridge per project) | **The project's own colour** | 11 PM–1 AM | Game-cover poster + battle station | **Code editor** that turns into a **boss battle screen** |
+| **Game Over** | *glitched cartridge* | 🔴 Red → white | 1:30 AM | Whole room flickers | **Glitch / "GAME OVER – CONTINUE?"** |
+| **Act IV: Leadership** | *Level 8: Co-op* | 🟡 Gold | Midnight | Trophy case + polaroids | **Multiplayer lobby** (team names as players) |
+| **Act V: Live** | *Level 9: Live Server* | 🟢 Green | 2 AM | Console corner | **Live dashboard** (GitHub) |
+| **Epilogue** | *Player 2: Insert Coin* | ⚪ Sunrise gold-white | 6 AM sunrise | Window, then the whole room lights up | **"PLAYER 2 – PRESS START"** contact screen |
+
+**Cartridge rack:** a wall shelf beside the battle station holds all the cartridges. Played ones get a ✓ glow, and clicking any cartridge jumps to that act. This doubles as a **visual chapter menu**.
+
+---
+
+## 6. Game UI (HUD and menus)
+
+| Element | Where | Behaviour |
+|---|---|---|
+| **Boot screen** | Full screen | Text boot: "VISHESH_OS v2.0 · loading skills.dll ✓ projects.exe ✓", shown while the files load |
+| **Title screen** | Full screen | Game-style logo plus a blinking "Press any key to start" |
+| **Mode select** | Centre | Story / Speedrun / Recruiter, plus an optional "Enter player name" |
+| **Loading tips** | Bottom of the boot and title screens | Random tips |
+| **XP bar** | Top | Overall progress |
+| **Level badge** | Top-left | "LVL 3/9" |
+| **Quest log** | Opens from the right | Acts and side quests with ✓ marks; click to jump |
+| **Mini-map** | Top-right | Room outline, your dot, "!" markers for side quests |
+| **Achievement toast** | Bottom-right | Icon, name and a "ding" |
+| **Level-up flash** | Centre | Short "LEVEL UP" burst |
+| **Speech bubble** | Above your head | Typewriter text |
+| **Story panel** | Left (bottom on phones) | Heading, subheading, details, buttons |
+| **Hover label** | At the cursor | Object name |
+| **Pause menu (Esc)** | Centre | Resume · Quest log · Settings (sound, music, quality, motion) · Recruiter mode · Restart |
+| **Recruiter button** | Always visible | Goes straight to the résumé page |
+| **Score screen, credits** | Full screen | At the end |
+
+---
+
+## 7. Modes
+
+| Mode | What it does | Length |
+|---|---|---|
+| **Story Mode** | The full tour with everything | 4–6 min |
+| **Speedrun** | Auto-plays the main acts with short lines; the visitor just watches | ~60 s |
+| **Recruiter Mode** | A clean, fast, printable page: summary, skills, projects (problem / approach / result), experience, education, contact, résumé download. **No 3D.** | 10 s scan |
+| **Free-roam** | After the tour: look around and click objects | Any |
+| **New Game+** | Replay with commentary and the deep "Tell me more" stories turned on | 6–8 min |
+
+---
+
+## 8. Interaction and controls
+
+| Input | Action |
+|---|---|
+| Scroll / swipe | Move through the story |
+| **Space / →** | Next beat · **←** previous |
+| **W A S D** | Move between stops (game feel) |
+| **Esc** | Pause menu |
+| **Q** | Quest log · **M** mute |
+| Click an object | Explains it or jumps to its act |
+| Click yourself (the character) | Funny reaction line ("Still debugging, one sec…") |
+| Click the cat | Fun fact |
+| Drag (free-roam) | Look around |
+| Ctrl+K | Existing command palette |
+| Konami code ↑↑↓↓←→←→BA | Secret 8-bit room mode |
+| VG logo ×5 / Ctrl+Shift+E | Hidden editor entry (unchanged) |
+
+---
+
+## 9. Sound (all off until the visitor turns it on)
+
+| Sound | When |
+|---|---|
+| **Music per act** | Prologue calm lo-fi → Act I nostalgic chiptune → Act II upbeat training beat → Act III intense boss music → Game Over sad 8-bit → Act IV warm → Act V night lo-fi → Epilogue hopeful sunrise theme |
+| **Sound effects** | Keyboard typing, footsteps, chair spin, achievement ding, level-up jingle, pause blip, menu clicks, arcade sounds, fridge open, cat purr |
+| **Your voice clips** (optional) | "Hey!", "Welcome to my room", "Let's build something": recorded by you |
+
+All sound is generated in the browser or comes from small files hosted on your own site. Nothing is loaded from outside.
+
+---
+
+## 10. Live and dynamic data
+
+| Feature | Source | Where shown |
+|---|---|---|
+| **GitHub stats** | Your existing `/api/github` | Console TV (Act V) |
+| **"Currently" status** | New editor field | Right monitor and the TV |
+| **Visitor counter** | New: Worker + database, one count per visitor per day | Arcade counter, score screen |
+| **Arcade leaderboard** | New: Worker + database | Arcade cabinet |
+| **Now playing (Spotify)** | New: Spotify API through the Worker (your token kept as a secret) | Small display by the headset |
+| **Real-time day/night** (optional setting) | The visitor's clock | Free-roam lighting |
+| **Live clock** | The visitor's clock | RGB clock |
+
+---
+
+## 11. Hidden secrets and easter eggs
+
+| Secret | How to find it | Reward |
+|---|---|---|
+| **5 lore notes** | Hidden around the room (under the desk, behind the plant, inside the fridge…) | Short fun stories about you; "Lore Master" achievement |
+| **Konami code** | Keyboard | The room turns into **8-bit pixel style** |
+| **Cat** | Click 5 times | The cat does a trick and gives a secret achievement |
+| **Energy drink / fridge** | Click | Funny line |
+| **Neon sign** | Click 3 times | Flickers and shows a hint |
+
+---
+
+## 12. Content you will edit in the editor
+
+**Existing fields (already in the editor):**
+- profile, photo, chapters, skills, projects, beyond-code roles, GitHub block, contact, résumé.
+
+**New fields (added in Phase 2):**
+
+| Field | Used for |
+|---|---|
+| Act headings and subheadings | Every title card |
+| Speech lines per act, and funny click lines | Bubbles |
+| Character stats (names and values) | Prologue stats card |
+| Per project: problem, approach, result (numbers), demo link, the "Tell me more" deep story | Boss fight cards |
+| "Game Over" failure story | Interlude |
+| Timeline entries (date and event) | Wall calendar |
+| Certificates (title, issuer, date, image) | Manuals shelf |
+| Event photos with captions | Polaroid wall |
+| PC Build mapping (part → tech) | Glass PC tower |
+| "Currently building / learning" | Monitor and TV |
+| 5 lore notes, cat fun facts, loading tips | Secrets and tips |
+| Voice clips (optional upload) | Sound |
+| Credits text | Credits roll |
+
+---
+
+## 13. Security and privacy (new features)
+
+| Feature | Protection |
+|---|---|
+| **Player name** | Stays **only in the visitor's browser** (localStorage). It is never sent to the server, and it's shown as plain text so no code can be injected. |
+| **Leaderboard** | Names limited to 12 characters with a letters/numbers whitelist and a bad-word filter. Scores are checked on the server (a signed game session, so fake scores are rejected). Rate limited per IP. You can remove entries in the editor. |
+| **Visitor counter** | No personal data stored: only a hashed, daily-rotating ID, the same privacy model as the current analytics. |
+| **Spotify** | Your token is a Worker secret and never reaches the browser. Only song name and artist are sent out, and the result is cached. |
+| **Uploads (photos, certificates, voice)** | Editor only, behind a passkey. Type and size checked; served from your own site. |
+| **Everything else** | Same security headers, CSP (no outside scripts), CSRF checks, hidden editor (no `/admin`), passkeys. |
+
+---
+
+## 14. Phone, accessibility, SEO, performance
+
+| Item | Plan |
+|---|---|
+| **Quality levels** | High / Medium / Low, picked automatically from the frame rate; changeable in settings |
+| **Phone** | Low quality, tap to continue, panel at the bottom, simpler camera shots |
+| **Keyboard** | The whole tour works without a mouse |
+| **Reduced motion** | Fades instead of camera flights; no flicker |
+| **Screen readers** | A full text version of every act, built into the page |
+| **SEO** | The text version plus Recruiter mode page are readable by Google |
+| **Targets** | First screen in under 3 s · desktop at least 45 fps · phone at least 30 fps · avatar under 8 MB · Lighthouse accessibility ≥ 90 |
+
+---
+
+## 15. Code structure
+
+| File | Job |
+|---|---|
+| `index.html` | Boot screen, title screen and HUD markup |
+| `src/game/main.ts` | Start-up, render loop |
+| `src/game/room/*.ts` | Room zones (battle station, shelf, skill tree, posters, trophies, console, arcade, window) |
+| `src/game/textures.ts` | Textures drawn in code |
+| `src/game/lighting.ts` | Time-of-day system (sunset → sunrise) |
+| `src/game/story.ts` | **All acts as data**: beats, scroll ranges, camera shots, lines. Unit-tested. |
+| `src/game/camera.ts` | Camera shots and fly-ins |
+| `src/game/character.ts` | Stand-in now, your avatar plus animations later |
+| `src/game/hud/*.ts` | Boot, title, mode select, XP, quest log, mini-map, toasts, pause, score, credits |
+| `src/game/fx/*.ts` | Pixel flashback, skill tree, boss card, level-up, 8-bit mode |
+| `src/game/interact.ts` | Hover, click, keyboard |
+| `src/game/audio.ts` | Music per act, sound effects, voice |
+| `src/game/secrets.ts` | Lore notes, Konami code, cat |
+| `src/game/quality.ts` | Quality levels |
+| `src/recruiter/*` | Recruiter mode page |
+| `worker/` | New endpoints: `/api/visit`, `/api/leaderboard`, `/api/nowplaying` + validation + database migration |
+| `src/editor/*` | New editor fields from section 12 |
+
+---
+
+## 16. Build phases (you approve each one)
+
+| # | Phase | What gets built | How you check | Done when |
+|---|---|---|---|---|
+| **P1** | **Gaming room** | All zones and objects from section 3, time-of-day lighting, quality levels | Screenshots of each zone plus a local link | Every object in place; ≥ 45 fps |
+| **P2** | **Story engine and content** | Five-beat system, all acts, title cards, story panels, boss cards, Game Over, side quests, new editor fields | Scroll the full story | Every act shows the right heading, panel and reward |
+| **P3** | **Game UI and modes** | Boot, title, mode select, XP, quest log, mini-map, toasts, pause menu, score, credits, Speedrun, Free-roam, New Game+, **Recruiter mode page** | Try every screen and mode | Checklist all ✓ |
+| **P4** | **Wow moments** | Pixel flashback, skill tree lighting, monitor fly-in, trophy glow, live TV profile, sunrise, PC Build, polaroids | Watch each moment | All 8 play smoothly |
+| **P5** | **Interaction, sound, secrets** | Clicks, keyboard, music per act, sound effects, voice, lore notes, Konami 8-bit mode, cat, fridge | Checklist | Everything works |
+| **P6** | **Live features** | Visitor counter, arcade game and leaderboard, Spotify now playing, "Currently" status, plus their security (section 13) | Try each; security tests | Tests pass; abuse is blocked |
+| **P7** | **Your avatar** | Scanned 3D you with animations: gaming, headset off, chair spin, walk, wave, point, pick up, sit on the bean bag, offer the controller | Watch 3D you do the tour | Looks like you; natural movement |
+| **P8** | **Phone, accessibility, SEO** | Section 14 | Test on your phone, keyboard-only, Lighthouse | Targets met |
+| **P9** | **Go live** | Becomes the homepage; old particle site moves to `/classic`; deploy and test live | Open the live link | All live checks pass |
+
+---
+
+## 17. What I need from you
+
+| Item | Needed by |
+|---|---|
+| Approve this plan | Before P1 |
+| Project details: problem, approach, **real result numbers**, demo links | P2 |
+| A failure story for "Game Over" | P2 |
+| Your character stat values; dates for the timeline | P2 |
+| Event photos, certificates (images or PDFs) | P4 |
+| Lore notes, cat facts, funny lines (or I draft them and you approve) | P5 |
+| Spotify developer app (I'll guide you) | P6 |
+| 3D scan plus Mixamo animations (guide at the end) | P7 |
+| Optional: 3 short voice clips | P5 |
+
+**Avatar guide (for P7):**
+1. **Scan:** use KIRI Engine, Polycam or RealityScan.
+   - Stand in an A-pose, in soft light, wearing matte clothes, for about 2 minutes.
+   - A friend does 3 loops around you plus a head loop.
+   - Export as OBJ or FBX.
+2. **Mixamo:** upload the scan and place the markers, then download FBX files at 30 fps (the first *with skin*, the rest without):
+   - Sitting/Typing
+   - Sitting Idle
+   - Stand Up
+   - Walking (In Place)
+   - Waving
+   - Pointing
+   - Talking
+   - Picking Up
+   - Sit on Ground
+   - Victory/Cheer
+
+---
+
+## 18. Risks and fallbacks
+
+| Risk | Fallback |
+|---|---|
+| Too many features make it slow | Quality levels; heavy effects only on High; Recruiter mode always fast |
+| Scan quality is poor | A photo-to-avatar tool, or I fix the hands and hair |
+| Leaderboard spam | Server-checked scores, rate limits, name filter, removal from the editor |
+| Spotify token expires | Shows "Offline" quietly; the token refreshes in the Worker |
+| Visitors find it too long | Speedrun, the quest log to jump, and Recruiter mode |
+| Content not ready | Placeholders marked "[confirm: …]"; nothing invented |
+
+---
+
+## 19. Decisions before Phase 1
+
+1. Approve this whole plan, or tell me what to change.
+2. Should the old particle site stay at `/classic`? (Recommended: yes.)
+3. Funny lines, lore notes and cat facts: should I draft them for you to approve, or will you write them?

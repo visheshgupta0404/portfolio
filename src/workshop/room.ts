@@ -1,7 +1,7 @@
 import {
   BoxGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, IcosahedronGeometry,
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, MeshPhysicalMaterial, Object3D, PlaneGeometry, PointLight,
-  RectAreaLight, Scene, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3, type BufferGeometry, type Texture,
+  RectAreaLight, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3, type BufferGeometry, type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
@@ -18,6 +18,11 @@ export interface Room {
   anchors: Record<string, Object3D>;
   screens: Record<string, MeshStandardMaterial>;
   setGithub(user: string, weeks: number[]): void;
+  /** Objects visitors can hover/click, keyed by the tour stop they lead to. */
+  clickables: { key: string; obj: Object3D; label: string }[];
+  /** Project box lids (open one when the guide stands at it). */
+  lids: Object3D[];
+  codeTex: Texture;
 }
 
 type Mat = MeshStandardMaterial;
@@ -33,6 +38,9 @@ export function buildRoom(scene: Scene, c: Content): Room {
   const g = new Group();
   scene.add(g);
   const anchors: Record<string, Object3D> = {};
+  const clickables: Room['clickables'] = [];
+  const lids: Object3D[] = [];
+  const click = (key: string, obj: Object3D, label: string) => clickables.push({ key, obj, label });
   const anchor = (name: string, x: number, y: number, z: number) => { const o = new Object3D(); o.position.set(x, y, z); g.add(o); anchors[name] = o; };
 
   const add = (geo: BufferGeometry, m: Mat | MeshBasicMaterial | MeshPhysicalMaterial, x: number, y: number, z: number, parent: Object3D = g, shadow = true) => {
@@ -79,7 +87,9 @@ export function buildRoom(scene: Scene, c: Content): Room {
   const tp = add(new PlaneGeometry(0.28, 0.17), std({ color: '#a9aeb7', rough: 0.35, metal: 0.6 }), 0, 0.026, 0.19, laptop, false); tp.rotation.x = -Math.PI / 2;
   const lid = new Group(); lid.position.set(0, 0.025, -0.31); lid.rotation.x = -0.28; laptop.add(lid);
   rbox(0.9, 0.6, 0.02, alu, 0, 0.3, 0, 0.012, lid);
-  const laptopScreen = std({ color: '#000000', emissive: '#ffffff', emissiveMap: T.codeScreen(), ei: 1.1, rough: 0.2 });
+  const codeTex = T.codeScreen();
+  codeTex.wrapT = RepeatWrapping; codeTex.repeat.set(1, 0.92);
+  const laptopScreen = std({ color: '#000000', emissive: '#ffffff', emissiveMap: codeTex, ei: 1.1, rough: 0.2 });
   add(new PlaneGeometry(0.84, 0.53), laptopScreen, 0, 0.31, 0.012, lid, false);
   // mouse, mug, headphones, notebook, photo frame
   rbox(0.07, 0.035, 0.12, std({ color: '#e5e7eb', rough: 0.35 }), -3.25, 0.82, -4.1, 0.03);
@@ -119,6 +129,7 @@ export function buildRoom(scene: Scene, c: Content): Room {
   }
   for (const s of [-1, 1]) rbox(0.05, 0.04, 0.3, blackMetal, s * 0.3, 0.7, 0.02, 0.02, chair);
   anchor('desk', -4, 1.2, -4.2);
+  click('desk', laptop, 'My desk');
 
   // poster above the desk
   rbox(0.62, 0.86, 0.03, std({ color: '#111', rough: 0.4 }), -5.4, 2.55, -4.98, 0.01);
@@ -133,13 +144,15 @@ export function buildRoom(scene: Scene, c: Content): Room {
   const titles = [...c.skills, 'Algorithms', 'Clean Code', 'Systems', 'Networks'];
   const spineCols = ['#1e3a8a', '#7f1d1d', '#14532d', '#713f12', '#4c1d95', '#0f766e', '#831843', '#334155'];
   let bz = -1.65, bi = 0;
+  const bookRow = new Group(); shelf.add(bookRow);
+  click('books', bookRow, 'Fundamentals');
   for (const y of [2.19, 1.49]) {
     bz = -1.65;
     while (bz < 1.6) {
       const th = 0.06 + ((bi * 7) % 5) * 0.012, bh = 0.4 + ((bi * 3) % 4) * 0.045;
       if (y === 1.49 && bz > -1.25 && bz < -0.15) { bz = -0.1; continue; }    // gap for the calculator + ATM toy
       const m = new MeshStandardMaterial({ map: T.spine(titles[bi % titles.length], spineCols[bi % spineCols.length], bi + 3), roughness: 0.7 });
-      const book = add(new BoxGeometry(0.3, bh, th), m, 0.12, y + bh / 2, bz + th / 2, shelf);
+      const book = add(new BoxGeometry(0.3, bh, th), m, 0.12, y + bh / 2, bz + th / 2, bookRow);
       // map only on the spine (+x face): other faces get a plain colour
       book.material = [m, std({ color: spineCols[bi % spineCols.length] }), std({ color: '#efe6d2' }), std({ color: '#efe6d2' }), std({ color: '#efe6d2' }), std({ color: '#efe6d2' })] as unknown as Mat;
       if (bi % 9 === 4) book.rotation.x = 0.18;
@@ -151,9 +164,11 @@ export function buildRoom(scene: Scene, c: Content): Room {
   rbox(0.16, 0.24, 0.03, std({ color: '#3f3f46', rough: 0.6 }), 0, 0.12, 0, 0.01, calc);
   add(new PlaneGeometry(0.12, 0.045), std({ color: '#9fb59a', emissive: '#9fb59a', ei: 0.25, rough: 0.3 }), 0, 0.2, 0.016, calc, false);
   for (let i = 0; i < 16; i++) rbox(0.024, 0.02, 0.012, std({ color: i % 4 === 3 ? '#f97316' : '#d4d4d8', rough: 0.5 }), -0.045 + (i % 4) * 0.03, 0.05 + Math.floor(i / 4) * 0.03, 0.016, 0.004, calc);
+  click('calculator', calc, 'My first calculator app');
   const atm = new Group(); atm.position.set(0.12, 1.5, -0.55); atm.rotation.y = Math.PI / 2; shelf.add(atm);
   rbox(0.2, 0.32, 0.16, std({ color: '#1d4ed8', rough: 0.5 }), 0, 0.16, 0, 0.015, atm);
   add(new PlaneGeometry(0.12, 0.08), std({ color: '#000', emissive: '#7dd3fc', ei: 0.8 }), 0, 0.22, 0.081, atm, false);
+  click('calculator', atm, 'ATM simulator');
   // trophy + plant on the lower shelf
   const gold = std({ color: '#d4a63a', rough: 0.25, metal: 0.9 });
   add(new CylinderGeometry(0.05, 0.07, 0.04, 20), gold, 0.1, 0.795, 0.9, shelf);
@@ -182,22 +197,27 @@ export function buildRoom(scene: Scene, c: Content): Room {
   c.projects.slice(0, 4).forEach((p, i) => {
     const bx = new Group(); bx.position.set(-1.08 + i * 0.72, 0.72, -4.6); bx.rotation.y = (i - 1.5) * 0.06; g.add(bx);
     rbox(0.5, 0.34, 0.38, std({ color: p.color, rough: 0.7 }), 0, 0.17, 0, 0.02, bx);
-    rbox(0.52, 0.06, 0.4, std({ color: new Color(p.color).multiplyScalar(0.7).getStyle(), rough: 0.6 }), 0, 0.36, 0, 0.02, bx);
+    const lid = new Group(); lid.position.set(0, 0.36, -0.2); bx.add(lid); lids.push(lid);
+    rbox(0.52, 0.06, 0.4, std({ color: new Color(p.color).multiplyScalar(0.7).getStyle(), rough: 0.6 }), 0, 0, 0.2, 0.02, lid);
+    const inner = new PointLight(p.color, 0, 1.2, 2); inner.position.set(0, 0.3, 0); bx.add(inner); lid.userData.light = inner;
+    click(`project:${i}`, bx, p.title);
     add(new PlaneGeometry(0.32, 0.16), std({ map: T.boxLabel(p.title, p.color), rough: 0.8 }), 0, 0.17, 0.192, bx, false);
   });
   anchor('projects', 0, 1.4, -4.6);
 
   rbox(1.95, 1.15, 0.07, std({ color: '#0b0c10', rough: 0.3, metal: 0.4 }), 3.7, 2.2, -4.96, 0.03);
   const ghScreen = std({ color: '#000000', emissive: '#ffffff', emissiveMap: T.contribScreen(c.profile.github.split('/').filter(Boolean).pop() ?? 'github', []), ei: 1, rough: 0.2 });
-  add(new PlaneGeometry(1.86, 1.05), ghScreen, 3.7, 2.2, -4.92, g, false);
+  const ghMesh = add(new PlaneGeometry(1.86, 1.05), ghScreen, 3.7, 2.2, -4.92, g, false);
   const ghGlow = new RectAreaLight('#7ee787', 1.6, 1.8, 1); ghGlow.position.set(3.7, 2.2, -4.85); ghGlow.lookAt(3.7, 1.6, 0); g.add(ghGlow);
   anchor('github', 3.7, 2.2, -4.9);
+  click('github', ghMesh, 'Live GitHub');
 
   // ---------- right wall: corkboard + window with the city behind ----------
   const cb = new Group(); cb.position.set(7.0, 1.95, -1.6); cb.rotation.y = -Math.PI / 2; g.add(cb);
   rbox(2.3, 1.48, 0.05, walnut, 0, 0, 0, 0.02, cb);
   add(new PlaneGeometry(2.2, 1.38), std({ map: T.corkboard(c.beyond.items), rough: 0.95 }), 0, 0, 0.03, cb, false);
   anchor('beyond', 6.95, 1.95, -1.6);
+  click('beyond', cb, 'Beyond code');
 
   const win = new Group(); win.position.set(7.1, 2, 2.4); win.rotation.y = -Math.PI / 2; g.add(win);
   const frameM = std({ color: '#e8e4dc', rough: 0.5 });
@@ -218,6 +238,7 @@ export function buildRoom(scene: Scene, c: Content): Room {
   plant(0.9, -0.95, 0.12, 0.35, win);
   const winLight = new RectAreaLight('#8aa6ff', 3.2, 2.3, 1.7); winLight.position.set(6.95, 2, 2.4); winLight.lookAt(0, 1.4, 2.4); g.add(winLight);
   anchor('window', 6.95, 2, 2.4);
+  click('window', win, "What's next");
 
   // big floor plant in the front-left corner
   plant(-6.2, 0, 3.6, 1.1);
@@ -252,7 +273,7 @@ export function buildRoom(scene: Scene, c: Content): Room {
   });
 
   return {
-    group: g, anchors, screens: { laptop: laptopScreen, github: ghScreen },
+    group: g, anchors, screens: { laptop: laptopScreen, github: ghScreen }, clickables, lids, codeTex,
     setGithub(user, weeks) { ghScreen.emissiveMap?.dispose(); ghScreen.emissiveMap = T.contribScreen(user, weeks); ghScreen.needsUpdate = true; },
   };
 }
