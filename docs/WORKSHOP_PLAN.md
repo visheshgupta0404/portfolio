@@ -774,3 +774,5 @@ All sound is generated in the browser or comes from small files hosted on your o
 1. Approve this whole plan, or tell me what to change.
 2. Should the old particle site stay at `/classic`? (Recommended: yes.)
 3. Funny lines, lore notes and cat facts: should I draft them for you to approve, or will you write them?
+
+**Polish 2 (live, version cf987372-bdc6-40a9-935a-3cfdb05fb0e1):** ✅ boot screen · static meshes merged per room + identical materials shared (435 → 335 draw calls, ~29 → 35 fps on Intel UHD) · camera turn capped ~150°/s (worst jump 27° → <10° per frame) · live screen textures skip mipmaps · textures uploaded at boot · avatar checked at build time (no 404). Shader warm-up tried and dropped (broke materials on Intel/ANGLE). Rollback: 8356c95a-b873-418e-958c-2c6c5e82aad2.
