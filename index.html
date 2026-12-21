@@ -1,22 +1,44 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vishesh Gupta · Software Developer</title>
-  <meta name="description" content="Vishesh Gupta, software developer and B.Tech CSE student at BML Munjal University. Full-stack apps and AI tools, tested and deployed.">
-  <meta name="theme-color" content="#05060a">
-  <meta name="referrer" content="strict-origin-when-cross-origin">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <meta name="color-scheme" content="dark light">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VISHESH.exe · The apartment</title>
+  <meta name="description" content="Walk through Vishesh Gupta's apartment: a 3D, scroll-driven portfolio tour of projects, skills and story. Short on time? Open the one-page essentials at /resume." />
+  <meta name="theme-color" content="#0b0d14" />
+  <link rel="icon" href="/favicon.svg" />
 </head>
-<body>
-  <a class="skip" href="#story">Skip to content</a>
-  <canvas id="gl" aria-hidden="true"></canvas>
-  <div id="loader" role="status" aria-busy="true">Loading</div>
-  <nav id="nav" aria-label="Main"></nav>
-  <main id="story"></main>
-  <noscript><p class="noscript">This portfolio needs JavaScript for its animations. Find my work at github.com/visheshgupta0404.</p></noscript>
-  <script type="module" src="/src/main.ts"></script>
+<body class="g at-door">
+  <a class="skip a-skip" href="/resume">Skip to the essentials (no 3D)</a>
+  <canvas id="g-gl" aria-hidden="true"></canvas>
+  <header class="g-hud">
+    <span class="brand a-brand" aria-hidden="true">VG</span>
+    <span id="g-level" class="g-level">LVL 1/9</span>
+    <div class="g-xp" aria-hidden="true"><span id="g-bar"></span></div>
+    <a class="g-btn a-ess" href="/resume" aria-label="Essentials (one page, no 3D)">⚡<span class="a-ess-t"> Essentials</span></a>
+    <button id="a-menu" class="g-btn" type="button" aria-label="Menu (Esc)">☰</button>
+    <button id="g-sound" class="g-btn" type="button" aria-pressed="false">♪ OFF</button>
+  </header>
+  <div id="g-intro" class="g-intro a-intro">
+    <p class="g-press">VISHESH.exe</p><h1></h1><p></p>
+    <div class="a-choose">
+      <button id="a-start" class="a-btn primary" type="button">🚪 Take the tour</button>
+      <button id="a-speed" class="a-btn" type="button">⏩ Speedrun (about a minute)</button>
+      <a class="a-btn" href="/resume">⚡ Recruiter? Skip to the essentials</a>
+    </div>
+    <span>or scroll to open the door ↓</span>
+  </div>
+  <div id="a-lvlup" class="a-lvlup" aria-hidden="true"></div>
+  <main id="a-text" class="sr-only" aria-label="Text version of the tour"></main>
+  <noscript><p class="a-nojs">This tour needs JavaScript. <a href="/resume">Read the one-page essentials instead.</a></p></noscript>
+  <nav id="a-map" class="a-map" aria-label="Apartment map"></nav>
+  <section id="g-title" class="g-title" aria-live="polite"></section>
+  <div id="g-tip" class="g-tip" aria-hidden="true"></div>
+  <div id="g-bubble" class="g-bubble" aria-live="polite"></div>
+  <article id="g-card" class="g-card" aria-live="polite"></article>
+  <div id="g-toast" class="g-toast" role="status"></div>
+  <p class="g-hint">Scroll · Space / ← → · click objects · map ↘</p>
+  <div id="g-scroll" class="g-scroll"></div>
+  <script type="module" src="/src/apt/main.ts"></script>
 </body>
 </html>
