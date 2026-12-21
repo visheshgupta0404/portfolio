@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, CanvasTexture, CatmullRomCurve3, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
+  ACESFilmicToneMapping, CanvasTexture, LinearFilter, CatmullRomCurve3, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
   PCFSoftShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Raycaster, Scene, SpotLight, SRGBColorSpace, TubeGeometry, Vector2, Vector3,
   WebGLRenderer, WebGLRenderTarget, type Material, type Object3D,
 } from 'three';
@@ -17,6 +17,7 @@ import { openTerminal } from '../ui/terminal';
 import { openGame } from '../ui/game';
 import { setupTracking, track } from '../ui/track';
 import { loadAvatar } from './avatar';
+import { materialsIn, mergeStatic, shareMaterials } from './merge';
 import { setupEditorEntry } from '../editor/entry';
 import { buildAptActs, type AptAct } from './acts';
 import { buildShell } from './shell';
@@ -51,7 +52,10 @@ const SAY: Record<string, string> = {
 async function boot() {
   setupTracking();
   setupEditorEntry();   // hidden: 5 taps on VG, Ctrl+Shift+E, or the private path (no /admin)
+  const bootEl = document.getElementById('a-boot');
+  const bootStep = (i: number) => bootEl?.querySelectorAll('li')[i]?.classList.add('done');
   const content = await loadContent();
+  bootStep(0);
   const acts = buildAptActs(content);
   const canvas = document.getElementById('g-gl') as HTMLCanvasElement;
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -71,7 +75,31 @@ async function boot() {
   const camera = new PerspectiveCamera(50, 1, 0.08, 200);
 
   const shell = buildShell(scene);
+  bootStep(1);
+  const shellMats = new Set<Material>(); materialsIn(scene, shellMats);   // walls, floors, sky: fade per panel, never shared
   const F = furnish(shell, content, acts);
+  // Merge static furniture per room (big draw-call cut). Keep anything that moves, fades or is clicked.
+  {
+    const keep = new Set<Object3D>([
+      ...shell.doors.map((d) => d.leaf), ...F.clickables.map((c) => c.obj), ...shell.ceilings,
+      ...F.trophies.map((t) => t.mesh), ...F.carts.map((c) => c.mesh),
+    ]);
+    // Materials that animate, fade or glow on hover keep their own instance.
+    const live = new Set<Material>(shellMats);
+    keep.forEach((o) => materialsIn(o, live));
+    const Fm = F as unknown as Record<string, unknown>;
+    for (const k of ['led', 'rugGlow', 'neon']) if (Fm[k]) live.add(Fm[k] as Material);
+    Object.values(F.screens).forEach((m) => live.add(m));
+    [...F.stationGlow, ...F.skillNodes, ...F.rackLeds].forEach((m) => live.add(m as unknown as Material));
+    F.frames.forEach((f) => live.add(f.mat)); F.signs.forEach((f) => live.add(f.mat)); F.trophies.forEach((t) => live.add(t.glow));
+    const shared = Object.values(shell.rooms).reduce((n, g) => n + shareMaterials(g, live), 0);
+    let b = 0, a2 = 0;
+    const add = (r: { before: number; after: number }) => { b += r.before; a2 += r.after; };
+    for (const g of Object.values(shell.rooms)) add(mergeStatic(g, keep));
+    for (const o of keep) add(mergeStatic(o, new Set([...keep].filter((x) => x !== o))));   // inside each moving/clickable piece
+    if (import.meta.env.DEV) console.info(`shared ${shared} materials · merged ${b} → ${a2} meshes`);
+  }
+  bootStep(2);
 
   // ---------- lights: a fixed small set that moves with the tour ----------
   const hemi = new HemisphereLight('#9aa8d0', '#1a1420', 0.5); scene.add(hemi);
@@ -91,6 +119,7 @@ async function boot() {
   // living-room TV: news ticker until the epilogue
   const tk = document.createElement('canvas'); tk.width = 1024; tk.height = 576;
   const tickTex = new CanvasTexture(tk); tickTex.colorSpace = SRGBColorSpace;
+  tickTex.generateMipmaps = false; tickTex.minFilter = LinearFilter;   // redrawn live: no mipmap rebuilds
   const news = [`NOW: ${content.profile.openTo}`, ...content.projects.filter((p) => p.visible !== false).slice(0, 3).map((p) => `SHIPPED: ${p.title}, ${p.subtitle}`), 'WEATHER: clear skies, 100% chance of code'];
   let latest = '';
   const drawTicker = (t: number) => {
@@ -359,6 +388,7 @@ async function boot() {
   const dist2 = (r: (typeof ROOMS)[number], p: Vector3) => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.z0 - p.z, 0, p.z - r.z1));
 
   let prevT = performance.now(), lastBubble = '';
+  const lookDir = new Vector3();
   const frame = (now: number) => {
     const t = (now - clock0) / 1000;
     // Time-based smoothing: same feel at 30, 60 or 144 fps (k is the per-frame amount at 60 fps).
@@ -476,7 +506,7 @@ async function boot() {
     if (A.key === 'player2' && !early) { if (F.screens.living.map !== scr.living.texture) { F.screens.living.map = scr.living.texture; F.screens.living.needsUpdate = true; } scr.living.draw(A, 1, blink, weeks); }
     else {
       if (F.screens.living.map !== tickTex) { F.screens.living.map = tickTex; F.screens.living.needsUpdate = true; }
-      if (shell.rooms.living.visible && now - lastTick > 60) { lastTick = now; drawTicker(t); }
+      if (shell.rooms.living.visible && now - lastTick > 80) { lastTick = now; drawTicker(t); }
     }
     const skillsIdx = acts.findIndex((a) => a.key === 'skills');
     const skillP = actIdx > skillsIdx ? 1 : actIdx === skillsIdx && stopIdx === actIdx ? holdK * 1.2 : 0;
@@ -582,6 +612,12 @@ async function boot() {
     }
     const ck = sm(part.kind === 'enter' || part.kind === 'door' ? 0.12 : 0.055);
     camPos.lerp(wantPos, ck); camLook.lerp(wantLook, ck);
+    // Cap how fast the view can turn (~150°/s) so walk starts and stop changes never whip the camera round.
+    if (!reduced) {
+      tmp.subVectors(camLook, camPos); const dist = tmp.length() || 1; tmp.divideScalar(dist);
+      const ang = lookDir.lengthSq() > 0.5 ? lookDir.angleTo(tmp) : 0, maxA = 2.6 * dt;
+      if (ang > maxA) { lookDir.lerp(tmp, maxA / ang).normalize(); camLook.copy(camPos).addScaledVector(lookDir, dist); } else lookDir.copy(tmp);
+    }
     camera.position.copy(camPos);
     camera.lookAt(camLook);
     if (!reduced) {
@@ -606,8 +642,25 @@ async function boot() {
     composer.render();
     requestAnimationFrame(frame);
   };
+  // Upload every texture behind the boot screen so rooms don't hitch the first time they're seen.
+  // (Shader warm-up was tried and dropped: compiling with every room visible left materials
+  // undrawable on Intel/ANGLE until they were recompiled.)
+  scene.traverse((o) => {
+    const mats = (o as unknown as { material?: Material | Material[] }).material;
+    for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) {
+      for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap'] as const) {
+        const tex = (m as unknown as Record<string, { isTexture?: boolean } | null>)[k];
+        if (tex?.isTexture) renderer.initTexture(tex as never);
+      }
+    }
+  });
   requestAnimationFrame(frame);
-  (window as unknown as { __apt: unknown }).__apt = { tour, acts, scrollToUnit, DOORS, lights: { spot, accentL, key, hemi }, bloom };
+  // Boot screen: tick the last line after the first frames are on screen, then fade out.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    bootStep(3);
+    setTimeout(() => { bootEl?.classList.add('gone'); setTimeout(() => bootEl?.remove(), 700); }, reduced ? 0 : 350);
+  }));
+  (window as unknown as { __apt: unknown }).__apt = { tour, acts, scrollToUnit, DOORS, lights: { spot, accentL, key, hemi }, bloom, camera, guide, renderer, scene };
 }
 
 boot().catch((e) => {
