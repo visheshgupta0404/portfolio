@@ -119,7 +119,8 @@ async function boot() {
 
   const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new UnrealBloomPass(new Vector2(1, 1), 0.5, 0.6, 0.85));
+  const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.5, 0.6, 0.85);
+  composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
   // ---------- the tour timeline ----------
@@ -182,6 +183,15 @@ async function boot() {
     if (i >= 0) jumpTo(i);
   });
   $('a-start').addEventListener('click', () => scrollToUnit(tour.door + 0.6));
+
+  // ---------- text version (screen readers, search engines, no WebGL) ----------
+  const textV = $('a-text');
+  textV.replaceChildren(el('h2', '', `${content.profile.name}: the story, as text`), ...acts.flatMap((a) => {
+    const sec = document.createElement('section');
+    sec.append(el('h3', '', `${a.act}: ${a.heading}`), el('p', '', a.sub), el('h4', '', a.title), el('p', '', a.body));
+    if (a.tags?.length) sec.append(el('p', '', a.tags.join(' · ')));
+    return [sec];
+  }), (() => { const p = el('p', '', 'Short on time? '); const l = document.createElement('a'); l.href = '/resume'; l.textContent = 'Read the one-page essentials.'; p.append(l); return p; })());
 
   // ---------- modes + pause menu ----------
   // Speedrun: the tour plays itself, a few seconds per stop. Any scroll, key or click hands control back.
@@ -321,9 +331,24 @@ async function boot() {
   const wantPos = new Vector3(), wantLook = new Vector3(), head = new Vector3(), tmp = new Vector3(), tmp2 = new Vector3(), spotAt = new Vector3(-7.4, 1, -6.9);
   const tanS = new Vector3(0, 0, -1), sway = new Vector2(), keyAt = new Vector3(-5.2, 2.9, 4), accAt = new Vector3(-7, 2.6, -4);
   const cA = new Color(), cB = new Color(), cC = new Color(), white = new Color('#ffffff');
+  // ---------- quality levels ----------
+  const QUALITY = [
+    { name: 'high', pr: Math.min(devicePixelRatio, 1.25), bloom: true, shadowEvery: 2 },
+    { name: 'medium', pr: 1, bloom: true, shadowEvery: 4 },
+    { name: 'low', pr: 0.75, bloom: false, shadowEvery: 0 },
+  ];
+  const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
+  let qLevel = phone ? 1 : 0, Q = QUALITY[qLevel], fpsSum = 0, fpsN = 0, lastNow = 0;
+  const setQuality = (i: number) => {
+    qLevel = i; Q = QUALITY[i];
+    bloom.enabled = Q.bloom;
+    renderer.shadowMap.enabled = Q.shadowEvery > 0;
+    if (!pixelOn) { renderer.setPixelRatio(Q.pr); composer.setPixelRatio(Q.pr); resize(); }
+    document.body.dataset.quality = Q.name;
+  };
   let frameNo = 0, bestLvl = 1, pixelUntil = 0, pixelOn = 0, flashedOrigin = false;
   const lvlUp = $('a-lvlup');
-  const basePR = renderer.getPixelRatio();
+  setQuality(qLevel);
   let lastHex = '', lastLvl = '', lastBar = -1, smooth = 0, walked = 0, lastU = 0, facing = Math.PI, curAct = -1, lastClock = 0, lastTick = 0;
   const clock0 = performance.now();
   const visited = new Set<RoomId>();
@@ -476,7 +501,7 @@ async function boot() {
     const wantPixel = now < pixelUntil ? 0.18 : eightBit ? 0.3 : 0;
     if (wantPixel !== pixelOn) {
       pixelOn = wantPixel;
-      renderer.setPixelRatio(wantPixel || basePR); composer.setPixelRatio(wantPixel || basePR); resize();
+      renderer.setPixelRatio(wantPixel || Q.pr); composer.setPixelRatio(wantPixel || Q.pr); resize();
       renderer.domElement.classList.toggle('pixel', !!wantPixel);
     }
     if (catObj) {
@@ -559,7 +584,15 @@ async function boot() {
     const sp = (part.kind === 'enter' ? tmp.copy(head).setY(1.6) : tmp.copy(head).setY(2.05)).project(camera);
     const bx = MathUtils.clamp((sp.x * 0.5 + 0.5) * innerWidth, 140, innerWidth - 140), by = MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight, 120, innerHeight - 60);
     bubble.style.transform = `translate(${bx}px, ${sp.z > 1 ? innerHeight * 0.3 : by}px) translate(-50%, -100%)`;
-    if ((frameNo++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
+    if (Q.shadowEvery && frameNo % Q.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+    frameNo++;
+    // Auto quality: if the last ~3 s averaged under 30 fps, step down one level (never back up mid-visit).
+    if (lastNow) { fpsSum += now - lastNow; fpsN++; }
+    lastNow = now;
+    if (fpsN >= 180) {
+      const fps = 1000 / (fpsSum / fpsN); fpsSum = 0; fpsN = 0;
+      if (fps < 30 && qLevel < QUALITY.length - 1 && !document.hidden && !pixelOn) setQuality(qLevel + 1);
+    }
     composer.render();
     requestAnimationFrame(frame);
   };
@@ -567,4 +600,11 @@ async function boot() {
   (window as unknown as { __apt: unknown }).__apt = { tour, acts, scrollToUnit, DOORS };
 }
 
-boot().catch((e) => console.error(e));
+boot().catch((e) => {
+  console.error(e);
+  // No WebGL (or something broke): never leave a blank page. Point to the essentials.
+  const box = document.createElement('div'); box.className = 'a-fail';
+  const p = document.createElement('p'); p.textContent = "The 3D apartment couldn't start in this browser.";
+  const a = document.createElement('a'); a.href = '/resume'; a.className = 'a-btn primary'; a.textContent = '⚡ Open the one-page essentials';
+  box.append(p, a); document.body.append(box);
+});
