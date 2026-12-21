@@ -234,6 +234,12 @@ async function boot() {
     if (h.key === 'arcade') return openGame(content, () => {});
     if (h.key === 'resume') { window.open(resumeUrl(), '_blank', 'noopener,noreferrer'); return; }
     if (h.key === 'speaker') return speaker();
+    if (h.key === 'drawer' && content.certificates?.length) {
+      return openPanel('Certificate drawer', 'Things I studied for and finished.', content.certificates.map((c) => ({
+        label: `${c.title}${c.issuer ? ` · ${c.issuer}` : ''}${safeUrl(c.url) ? ' ↗' : ''}`,
+        run: () => { const u = safeUrl(c.url); if (u) window.open(u, '_blank', 'noopener,noreferrer'); },
+      })));
+    }
     if (h.key === 'doorbell') { ding(); say('Coming! 🏃'); if (scrollY < 40) setTimeout(() => scrollToUnit(tour.door + 0.6), 900); return; }
     if (h.key.startsWith('trophy:')) { closeUp = Number(h.key.slice(7)); closeUntil = performance.now() + 4200; say(h.label); return; }
     if (h.key.startsWith('frame:') || h.key.startsWith('letter:')) return say(h.label);

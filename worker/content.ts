@@ -16,7 +16,7 @@ const list = (s: string): string[] => {
  */
 export async function readContent(db: D1Database, includeHidden = false): Promise<Content> {
   const vis = includeHidden ? '1 = 1' : 'visible = 1';
-  const [profile, chapters, projects, skills, blocks, activities, settings] = await db.batch([
+  const [profile, chapters, projects, skills, blocks, activities, settings, timeline, testimonials, certificates, story] = await db.batch([
     db.prepare('SELECT name, headline, tagline, location, email, github, linkedin, leetcode, photo, resume, open_to FROM profile WHERE id = 1'),
     db.prepare(`SELECT slug, place, eyebrow, title, meta, body, shape, color, show_skills, visible FROM chapters WHERE ${vis} ORDER BY sort, id`),
     db.prepare(`SELECT slug, title, subtitle, hook, body, tech, github, live, shape, color, visible, details, image FROM projects WHERE ${vis} ORDER BY sort, id`),
@@ -24,7 +24,12 @@ export async function readContent(db: D1Database, includeHidden = false): Promis
     db.prepare("SELECT key, title, body, shape, color, visible FROM blocks WHERE key IN ('github', 'beyond')"),
     db.prepare(`SELECT role, org FROM activities WHERE ${vis} ORDER BY sort, id`),
     db.prepare('SELECT accent, particles, particle_size FROM settings WHERE id = 1'),
+    db.prepare(`SELECT year, title FROM timeline WHERE ${vis} ORDER BY sort, id`),
+    db.prepare(`SELECT quote, who FROM testimonials WHERE ${vis} ORDER BY sort, id`),
+    db.prepare(`SELECT title, issuer, url FROM certificates WHERE ${vis} ORDER BY sort, id`),
+    db.prepare('SELECT gameover_title, gameover_body, gameover_visible FROM story WHERE id = 1'),
   ]);
+  const G = (story.results as unknown as { gameover_title: string; gameover_body: string; gameover_visible: number }[])[0];
   const P = (profile.results as unknown as ProfileRow[])[0];
   const S = (settings.results as unknown as SettingsRow[])[0];
   if (!P || !S) throw new Error('content not seeded');
@@ -51,5 +56,9 @@ export async function readContent(db: D1Database, includeHidden = false): Promis
     github: block('github'),
     beyond: { ...block('beyond'), items: activities.results as unknown as { role: string; org: string }[] },
     settings: { accent: S.accent, particles: S.particles, particleSize: S.particle_size },
+    timeline: timeline.results as unknown as { year: string; title: string }[],
+    testimonials: testimonials.results as unknown as { quote: string; who: string }[],
+    certificates: certificates.results as unknown as { title: string; issuer: string; url: string }[],
+    gameOver: G && G.gameover_body && (includeHidden || G.gameover_visible === 1) ? { title: G.gameover_title, body: G.gameover_body } : null,
   };
 }

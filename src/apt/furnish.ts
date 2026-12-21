@@ -253,7 +253,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   rbox(1.2, 0.9, 0.5, oak, 0, 0.45, 0, cab);
   for (let i = 0; i < 3; i++) { rbox(1.1, 0.24, 0.02, std({ color: '#8d6a45', rough: 0.6 }), 0, 0.17 + i * 0.28, 0.255, cab, 0.01); rbox(0.18, 0.025, 0.03, metal, 0, 0.17 + i * 0.28, 0.275, cab, 0.01); }
   click('drawer', cab, 'Certificate drawer');
-  for (let i = 0; i < 3; i++) plane(0.34, 0.24, std({ map: A.certificate(c.skills[i] ?? 'Certificate'), rough: 0.8 }), 2.05 + i * 0.4, 1.35 + (i % 2) * 0.08, -7.15, 0, S);
+  (c.certificates ?? []).slice(0, 3).forEach((cert, i) => plane(0.34, 0.24, std({ map: A.certificate(cert.title), rough: 0.8 }), 2.05 + i * 0.4, 1.35 + (i % 2) * 0.08, -7.15, 0, S));
   const qb = at(S, -1.9, -1.36, 'n'); qb.position.y = 1.55;
   rbox(1.2, 0.84, 0.03, std({ color: '#c9ced6', metal: 0.6, rough: 0.3 }), 0, 0, 0, qb, 0.01);
   plane(1.1, 0.74, std({ map: T.quest([c.profile.openTo.split(/[·.]/)[0]?.trim() || 'Build this apartment', 'Ship the next project', 'Find my Player 2']), rough: 0.6 }), 0, 0, 0.018, 0, qb);
@@ -332,7 +332,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   rbox(1.7, 0.98, 0.06, black, 0, 0, 0, lobby, 0.015);
   plane(1.6, 0.9, screens.trophy, 0, 0, 0.032, 0, lobby);
   // testimonial letters on the wall shared with the server closet (shown once real quotes are added)
-  const quotes = (c as Content & { testimonials?: { quote: string; who: string }[] }).testimonials ?? [];
+  const quotes = c.testimonials ?? [];
   quotes.slice(0, 3).forEach((q, i) => {
     const fr = at(P, 3.6, 3.2 + i * 1.3, 'e'); fr.position.y = 1.6;
     rbox(0.56, 0.72, 0.03, walnut, 0, 0, 0, fr, 0.01);
@@ -428,7 +428,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   // ============ HALLWAY: timeline frames, height chart, room signs ============
   const H = R.hall;
   const proj = projects.map((p) => ({ year: 'BUILD', title: p.title }));
-  const tl = (c as Content & { timeline?: { year: string; title: string }[] }).timeline;
+  const tl = c.timeline;
   const timeline = tl?.length ? tl.slice(0, 6) : [
     { year: 'START', title: c.chapters.find((x) => x.slug === 'curious')?.title ?? 'The curious kid' },
     { year: '2024', title: 'B.Tech CSE at BML Munjal University' },

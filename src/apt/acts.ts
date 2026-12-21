@@ -47,11 +47,11 @@ export function buildAptActs(c: Content): AptAct[] {
     at: [4.75 + i * 1.65, -5.2], look: `poster:${i}`, pose: i === 0 ? 'point' : 'talk', bubble: i === 0 ? 'Welcome to the lab. These are my boss fights: real problems I took on.' : p.subtitle,
     eyebrow: `Boss ${i + 1} / ${projects.length}`, title: p.title, body: p.hook, tags: p.tech.slice(0, 5),
   }));
-  acts.push({
+  if (c.gameOver?.body) acts.push({
     key: 'gameover', room: 'lab', screenId: 'lab', act: 'INTERLUDE', cart: 'Glitched', heading: 'GAME OVER… CONTINUE?', sub: 'Something that failed, and what it taught me',
     color: '#ff2d55', sky: 'midnight', spot: 'labscreen', screen: 'glitch', level: 7, achievement: 'Respawned',
     at: [8.2, -3.0], look: 'labscreen', pose: 'talk', bubble: 'Not every run is a win. This one taught me the most.',
-    eyebrow: 'Interlude', title: 'Game Over… Continue?', body: '[confirm: your story of something that failed, and what it taught you. Write it in the editor.]',
+    eyebrow: 'Interlude', title: c.gameOver.title || 'Game Over… Continue?', body: c.gameOver.body,
   });
   if (c.beyond?.visible !== false) acts.push({
     key: 'coop', room: 'trophy', screenId: 'trophy', act: 'ACT IV', cart: 'Level 8 Co-op', heading: 'LEVEL 8: CO-OP, LEADING TEAMS', sub: 'What I do beyond code: leadership, events, campus life',

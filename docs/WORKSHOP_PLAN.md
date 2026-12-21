@@ -189,6 +189,8 @@ Priority: ⭐ = in version 1 · 👍 / 🎁 = version 2 (added after go-live).
 ### 0.9b Progress (autopilot)
 - [x] **P1a + P1b + P1c done** (`apt.html`, `src/apt/`): 6 rooms + hallway with door/window openings, swinging doors, sky dome + city through every window; every room furnished (rooms per 0.4); front-door walk-in → hallway → gaming room; guide walks room to room through doors; dollhouse wall fade; draw-only-nearby rooms; mini-map with jump + visited ticks; room signs; hallway timeline frames light up; height chart; doorbell; name plate; doormat; TV news ticker; résumé on coffee table; smart speaker; trophy close-up; PC opens the terminal; arcade plays Guess the Stack. 34–48 fps on the dev server. Tests for routing + timeline.
   - Open: Game Over story (placeholder), testimonials (hidden until added), certificates (drawer says "being sorted").
+- [x] **P2 done**: editor "Story" tab (Game Over story + show tick, hallway timeline, testimonials, certificates). Migration `0005_story.sql` (new tables only). The Game Over act appears only once written and ticked; testimonials start hidden; the study wall shows real certificates only; the drawer lists them. Worker tests added.
+  - Waiting on you: write the Game Over story, timeline years, testimonials (with permission), certificates.
 
 ### 0.10 Decisions for you
 1. Is the **floor plan and route** OK, or do you want to swap any rooms?
