@@ -6,6 +6,9 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { HalfFloatType, PMREMGenerator, WebGLRenderTarget } from 'three';
 import { loadContent } from '../data/source';
 import type { Content } from '../data/types';
 import { buildRoom } from './room';
@@ -44,7 +47,7 @@ async function boot() {
   const accent = content.settings.accent;
   const canvas = document.getElementById('ws-gl') as HTMLCanvasElement;
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
@@ -52,15 +55,30 @@ async function boot() {
 
   const scene = new Scene();
   scene.background = new Color('#05060a');
-  scene.fog = new Fog('#05060a', 14, 26);
+  scene.fog = new Fog('#05060a', 16, 30);
+  // soft reflections on wood, metal and glass from a neutral studio environment, kept dim for a night room
+  const pmrem = new PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.18;
   const camera = new PerspectiveCamera(42, 1, 0.1, 60);
-  const room = buildRoom(scene, accent);
+  const room = buildRoom(scene, content);
+  fetch('/api/github', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null))
+    .then((d) => { if (d?.user && Array.isArray(d.weeks)) room.setGithub(String(d.user), d.weeks.map(Number)); }).catch(() => {});
   const guide = new Guide(accent);
   scene.add(guide.root);
 
-  const composer = new EffectComposer(renderer);
+  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });   // MSAA keeps edges smooth with post effects
+  const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.55, 0.6, 0.82);
+  const desktop = innerWidth >= 800 && !reduced && new URLSearchParams(location.search).has('ao');
+  let ao: GTAOPass | null = null;
+  if (desktop) {                                          // ambient occlusion: soft contact shadows where things meet
+    ao = new GTAOPass(scene, camera, 1, 1);
+    ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.2, thickness: 1, scale: 1.1 });
+    ao.blendIntensity = 0.85;
+    composer.addPass(ao);
+  }
+  const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.45, 0.55, 0.85);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -100,6 +118,7 @@ async function boot() {
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
     composer.setSize(innerWidth, innerHeight);
+    ao?.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   };
@@ -180,7 +199,7 @@ async function boot() {
     // speech bubble follows the guide's head on screen
     const sp = head.clone().setY(2.05).project(camera);
     bubble.style.transform = `translate(${(sp.x * 0.5 + 0.5) * innerWidth}px, ${(-sp.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
-    room.screens.laptop.emissiveIntensity = 0.75 + Math.sin(t * 9) * 0.05;
+    room.screens.laptop.emissiveIntensity = 1.05 + Math.sin(t * 9) * 0.04;
     composer.render();
     requestAnimationFrame(frame);
   };
