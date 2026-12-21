@@ -1,6 +1,195 @@
-# "VISHESH.exe": the gaming room portfolio (plan v3)
+# "VISHESH.exe": the apartment portfolio (plan v4)
 
-Status: **draft, waiting for your approval.** Nothing gets built until you approve, and every phase is approved separately.
+Status:
+- **Phase 1 (one gaming room) is built** as `game.html`.
+- **Apartment version (this section): draft, waiting for your approval.**
+- The apartment replaces the single room in section 3. Everything else below (story, game UI, modes, sound, live data, secrets, security) stays the same; it just happens across rooms.
+
+---
+
+## 0. The apartment: "Vishesh's Place"
+
+### 0.1 The idea
+Visitors **walk into your apartment through the front door**. You're in your gaming room, gaming. You get up and give them a **tour of your home, where each room is a chapter of your life**. The tour loops round the whole apartment and ends back in the living room, at the big window, at sunrise.
+
+### 0.2 Floor plan (top view)
+
+Size: **21 m wide × 14.5 m deep.** 6 rooms of 7 × 6 m, plus a hallway 2.5 m wide. Ceilings 3.2 m (real-apartment height).
+
+```
+         x = -10.5            x = -3.5             x = 3.5            x = 10.5
+ z=-7.25 ┌───────────────────┬───────────────────┬───────────────────┐
+         │ 🎮 GAMING ROOM     │ 📚 STUDY           │ 👾 PROJECT LAB     │
+         │                   ◄►                  ◄►                   │
+         │ ② Prologue         │ ③ Act I  Origin    │ ⑤ Act III Bosses×4 │
+         │   (you're gaming)  │ ④ Act II Skills    │ ⑥ Game Over        │
+         ├──────door─────────┴───────door────────┴───────door────────┤ z=-1.25
+         │ ═══════════ HALLWAY · timeline photo wall · journey line ══ │
+         ├──────door─────────┬───────door────────┬───────door────────┤ z= 1.25
+         │ 🛋 LIVING ROOM     │ 🖥 SERVER CLOSET   │ 🏆 TROPHY LOUNGE   │
+         │ ① Enter            │ ⑧ Act V Live       │ ⑦ Act IV Co-op     │
+         │ ⑨ Epilogue (window)│                    │                    │
+ z= 7.25 └────FRONT DOOR─────┴───────────────────┴───────────────────┘
+   ◄► = connecting door between neighbouring rooms
+```
+
+### 0.3 The tour route (one loop, no dead ends)
+
+```
+ ① Living room (front door opens) → hallway (timeline photos) → ② Gaming room
+ → ◄► ③④ Study → ◄► ⑤⑥ Project lab → hallway → ⑦ Trophy lounge
+ → hallway → ⑧ Server closet → hallway → ⑨ Living room big window (sunrise)
+```
+
+### 0.3b Where the visit starts: main entrance only
+
+Every visit starts **outside the front door**. There is no "skip to the gaming room" option.
+1. The door shows your name and "PRESS START".
+2. The visitor scrolls, the door opens, and they walk into the living room (cat, sunset window).
+3. "In here!" comes from down the hall.
+4. The visitor goes along the hallway timeline into the gaming room for the Prologue.
+
+The tour ends at the living-room window at sunrise. The mini-map and Recruiter mode remain available during the tour.
+
+### 0.4 Room by room
+
+| Room | Look and mood | Story part | Key objects | "Screen" in this room |
+|---|---|---|---|---|
+| **🛋 Living room** (entrance + finale) | Warm, cosy; big floor-to-ceiling window onto the city | ① **Welcome**: the front door opens, your name title appears. ⑨ **Epilogue**: "Player 2 wanted" at sunrise | Front door with a "VISHESH.exe" doormat, couch, coffee table with résumé "save file", bean bag + **cat**, plants, coat rack, the big window | Wall TV shows **"PLAYER 2: PRESS START"** in the Epilogue |
+| **🚪 Hallway** | Long, gallery lights over frames | **Timeline** (between acts): framed photos with dates, school → BMU 2024 → projects → now | Photo frames with dates, shoe rack, ceiling spotlights, room name signs over each door | none |
+| **🎮 Gaming room** (built ✓, resized) | RGB, neon, purple | ② **Prologue**: you're gaming, you pause, spin your chair and wave | Battle station (3 monitors), gaming chair, glass PC, neon sign, console + **cartridge rack (chapter menu)**, arcade cabinet, mini fridge, clock, calendar | Main monitor: **game menu, "PRESS START"** |
+| **📚 Study** | Warm wood, desk lamp, orange → cyan | ③ **Act I Origin**: childhood desk with the old calculator and ATM model. ④ **Act II Skills**: skill-tree wall lights up | Old kid's desk, **CRT monitor**, calculator, ATM, bookshelf (certificate "manuals"), diploma, skill-tree pegboard, whiteboard "current quest" | CRT shows the **8-bit flashback**; laptop shows the **RPG skill menu** |
+| **👾 Project lab** | Dark, techy; each project's colour | ⑤ **Act III Boss fights**: one station per project. ⑥ **Game Over** glitch | **4 project stations** (desk + screen + game-cover poster each), a big wall screen, tools, cables, a whiteboard of architectures | Wall screen: **boss battle** (health bar drains), then **GAME OVER** glitch |
+| **🏆 Trophy lounge** | Gold, spotlit, a bit fancy | ⑦ **Act IV Co-op / Leadership** | Glass trophy case, **polaroid wall**, club banners, armchairs, a round table | TV: **multiplayer lobby** (your teams as players) |
+| **🖥 Server closet** | Dark, green blinking lights, cool air | ⑧ **Act V Live Server** | 2 server racks with blinking LEDs, cables, a monitor wall, a small fan | Monitor wall: **live GitHub dashboard** |
+
+### 0.5 How the rooms feel separate (and connected)
+
+| Layer | What it does |
+|---|---|
+| **Real rooms** | Different furniture, wall colour, floor (wood / carpet / tiles) and lighting per room |
+| **Room colour** | Each room's RGB / lamp colour matches its act (kept from the A + B mix) |
+| **Time of day** | Every window in the apartment shows the same sky: sunset at the start → night → sunrise at the end |
+| **Room name signs** | A small sign over each door lights up as you arrive: "STUDY · ACT I" |
+| **Title cards** | The same big act heading + subheading as now |
+| **Doors** | Doors swing open as the guide reaches them |
+| **Cartridge rack** | Stays in the gaming room as the **chapter menu**; the title card shows the act's cartridge |
+| **Journey line** | One glowing line on the floor through every room and the hallway |
+
+### 0.6 Camera and seeing inside rooms
+- **Follow camera:** behind your shoulder while walking, with a wider shot when you stop.
+- **"Dollhouse" walls:** any wall between the camera and you **fades out automatically**, so you never lose sight of the guide, even in small rooms.
+- **Doorway moments:** the camera slows as you pass through each doorway, so you feel you're entering a new room.
+
+### 0.7 Mini-map
+A small top-view apartment map sits in the corner of the screen:
+- a **"You are here"** dot;
+- a ✓ on each visited room;
+- **click a room to jump there**.
+
+### 0.8 Speed (keeps it as fast as one room)
+- **Only the current room, the hallway and the next room are drawn**; the rest are hidden.
+- Shadows come only from the sun through the current room's windows.
+- On phones, rooms switch with a quick fade instead of a walk.
+
+### 0.8b Recruiter fast lane (skip the story, see the main things)
+
+The story tour is for people who want the full experience. **Recruiters can skip it all with one click.**
+
+**Where the button is:**
+
+| Place | Button |
+|---|---|
+| **Front door screen** (first thing anyone sees) | Big **[🚪 Take the tour]** next to a clear **[⚡ Recruiter? Skip to the essentials]** |
+| **Top bar, always visible during the tour** | **[⚡ Essentials]** |
+| **Pause menu (Esc)** | "Recruiter mode" |
+| Direct link | `/resume` (shareable on your résumé, emails, LinkedIn) |
+
+This doesn't bring back the "skip to gaming room" option. Everyone who takes the tour still starts at the front door. The fast lane leaves the 3D apartment entirely.
+
+**What the Essentials page shows** (one clean, fast page with **no 3D**, ready in under 1 second, printable):
+
+| Section | Content |
+|---|---|
+| **Header** | Name, role, "Open to SDE roles", location / remote, availability (immediate), **[Download résumé PDF]**, Email, LinkedIn, GitHub |
+| **30-second summary** | 3–4 lines about you |
+| **Skills** | Grouped: Languages · Web · Databases · AI/ML · Tools, with a **filter** by skill |
+| **Projects** | Each one: problem → approach → result (numbers) → stack → [Demo] [Code]; filter by tech |
+| **Experience and leadership** | Roles, clubs, events |
+| **Education** | BML Munjal University · B.Tech CSE · 2024–2028 · CGPA |
+| **Achievements and certificates** | List with links |
+| **Live GitHub** | Small contribution graph |
+| **Contact** | The existing secure form plus direct links |
+| **Back to the tour** | "Want the full story? **Enter the apartment →**" |
+
+- Content comes from the **same editor**, so it is never out of date.
+- It's the best page for SEO.
+
+### 0.8c Add-ons (all added)
+
+Priority: ⭐ = in version 1 · 👍 / 🎁 = version 2 (added after go-live).
+
+| Area | Add-on | Priority |
+|---|---|---|
+| **Entrance** | Doorbell (click → it rings, "Coming!") | ⭐ |
+| | Name plate "Vishesh Gupta · Flat 404 (Not Found)" | ⭐ |
+| | Welcome mat "Welcome, Player 2" | 👍 |
+| | Smart-lock keypad shows loading as "ACCESS GRANTED" | 👍 |
+| | Shoe rack: "Please take your bugs off at the door" | 🎁 |
+| **Living room** | Résumé on the coffee table (open / download "save file") | ⭐ |
+| | TV news ticker: latest commit, latest project, "open to SDE roles" | ⭐ |
+| | Record player (play/stop music, vinyl spins) | 👍 |
+| | Guestbook corkboard (visitor notes, approved by you first) | 👍 |
+| | Personal photo frame | 🎁 |
+| **Hallway** | Timeline frames light up as you pass; hover for the year's story | ⭐ |
+| | Height-chart doorframe: "2020 first app · 2024 BMU · 2026 now" | ⭐ |
+| | "You are here" floor sticker | 👍 |
+| **Gaming room** | Playable PC: click the monitor → mini desktop with your **terminal** | ⭐ |
+| | Headset glows when sound is on | 👍 |
+| | Stream-overlay mode with compliment chat | 🎁 |
+| **Study** | Certificate drawer (slides open, browse certificates) | ⭐ |
+| | Open notebook with "how I learned" notes, page flip | 👍 |
+| | Sticky-note wall of small learnings | 🎁 |
+| | Desk lamp switch | 🎁 |
+| **Project lab** | Live demo (screen recording / GIF) on each station | ⭐ |
+| | Floating architecture hologram per project | 👍 |
+| | Printed best-code snippet on the wall | 👍 |
+| | "Bug jar": click → hardest bug I fixed | 🎁 |
+| **Trophy lounge** | Testimonial letters (professors / teammates) | ⭐ |
+| | Trophy close-up: click → rotates with its story | ⭐ |
+| | Waving club banners | 👍 |
+| **Server closet** | Uptime board: "Portfolio ONLINE", visitors today | 👍 |
+| | Racks labelled with your tech stack | 👍 |
+| | Rack LEDs blink your name in Morse | 🎁 |
+| **Whole apartment** | Smart speaker guide: click → "Where are the projects?" (pre-written answers, no AI cost) | ⭐ |
+| | Footstep sounds per floor type | 👍 |
+| | Rain at night, clearing by sunrise | 👍 |
+| | Light switches by each door | 🎁 |
+| | 5 hidden keys unlock a **secret room** | 🎁 |
+| | Day/night toggle in free-roam | 🎁 |
+| | Visitor-trail heatmap on the mini-map (private, aggregate) | 🎁 |
+
+**Things you'll need to give me for these:**
+- testimonial quotes (with the person's OK);
+- project demo recordings;
+- certificates;
+- timeline dates;
+- personal photos (optional).
+
+### 0.9 Apartment build phases (these replace the old P1; every later phase stays)
+
+| # | Phase | What gets built | How you check | Done when |
+|---|---|---|---|---|
+| **P1a** | **Apartment shell** | Walls, floors, ceilings, all doors and windows, hallway, room lighting, dollhouse wall-fade, mini-map, draw-only-nearby-rooms | Fly-through screenshots of every room plus the local link | Every room and door is in place; ≥ 30 fps on your laptop |
+| **P1b** | **Furnish the rooms** | Move the built gaming-room items into the right rooms; build the new rooms' furniture (living room, study, project lab, trophy lounge, server closet, hallway timeline) | Screenshot of each room | Every object in section 0.4 is present |
+| **P1c** | **Tour through the apartment** | Route through the doors, camera, door animations, room signs, title cards, per-room screens, sky through every window | Scroll the full loop | Every act happens in its room; the loop ends at the living-room window |
+
+**Total phases now: 11.** P1a, P1b and P1c, then the same P2–P9 as before (story content, game UI and modes, wow moments, interaction/sound/secrets, live features, your avatar, phone/SEO, go live).
+
+### 0.10 Decisions for you
+1. Is the **floor plan and route** OK, or do you want to swap any rooms?
+2. Add the **balcony** (credits roll and city view) now, or later?
+3. Keep the **cartridge rack as the chapter menu** in the gaming room? (Recommended: yes.)
 
 Contents:
 1. The concept
