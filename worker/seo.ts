@@ -60,6 +60,6 @@ export async function sitemap(req: Request, env: Env): Promise<Response> {
   const origin = new URL(req.url).origin;
   const row = await env.DB.prepare("SELECT MAX(updated_at) AS t FROM (SELECT updated_at FROM projects WHERE visible = 1 UNION ALL SELECT updated_at FROM profile UNION ALL SELECT updated_at FROM chapters WHERE visible = 1)").first<{ t: string | null }>().catch(() => null);
   const last = (row?.t ?? new Date().toISOString()).slice(0, 10);
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${escapeAttr(origin)}/</loc><lastmod>${last}</lastmod><changefreq>weekly</changefreq></url>\n</urlset>\n`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${escapeAttr(origin)}/</loc><lastmod>${last}</lastmod><changefreq>weekly</changefreq></url>\n  <url><loc>${escapeAttr(origin)}/resume</loc><lastmod>${last}</lastmod><changefreq>weekly</changefreq></url>\n</urlset>\n`;
   return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 }

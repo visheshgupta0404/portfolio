@@ -73,6 +73,7 @@ export interface Content {
   testimonials?: Testimonial[];
   certificates?: Certificate[];
   gameOver?: GameOver | null;
+  education?: string;
   chapters: Chapter[];
   projects: Project[];
   skills: string[];
