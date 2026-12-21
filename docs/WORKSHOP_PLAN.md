@@ -193,6 +193,8 @@ Priority: ⭐ = in version 1 · 👍 / 🎁 = version 2 (added after go-live).
   - Waiting on you: write the Game Over story, timeline years, testimonials (with permission), certificates.
 - [x] **P3 done**: `/resume` Essentials page (Worker-rendered from the database, no 3D, printable, skill filter, strict CSP, all text escaped, in the sitemap). Education line in the editor's Story tab. In the tour: pause menu (Esc / ☰), quest log (Q), Speedrun mode (plays itself; any scroll or key hands control back).
   - Later (v2): New Game+ commentary, credits roll, player name. Speedrun's auto-advance still needs one uninterrupted watch-through (P8 check).
+- [x] **P4 done**: LEVEL UP burst on each new level; 8-bit pixel flashback as the origin story opens. Already in from P1: skill tree lighting, trophy glow, live TV dashboard, Game Over glitch, sunrise epilogue, polaroids. Both new moments are off for reduced motion.
+  - Later (v2): monitor fly-in, PC Build (part → tech).
 
 ### 0.10 Decisions for you
 1. Is the **floor plan and route** OK, or do you want to swap any rooms?

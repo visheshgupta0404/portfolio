@@ -67,3 +67,7 @@ dialog.term[open] { display: flex; }
 .term-in { flex: 1; background: none; border: 0; color: var(--fg); font: inherit; outline: none; }
 @media (max-width: 700px) { .a-map { width: 150px; right: 10px; bottom: auto; top: 58px; } .g-toast { bottom: 20px; } .a-ess { display: none; } }
 body.speedrun #g-level::after { content: ' · ⏩ SPEEDRUN'; color: #fbbf24; }
+.a-lvlup { position: fixed; left: 50%; top: 30%; z-index: 30; transform: translate(-50%, -50%) scale(.6); opacity: 0; pointer-events: none; font: 900 clamp(28px, 6vw, 64px)/1 "Press Start 2P", ui-monospace, monospace; letter-spacing: .06em; color: #fde68a; text-shadow: 0 0 18px rgba(251,191,36,.9), 0 4px 0 #b45309; }
+.a-lvlup.on { animation: a-lvlup 1.4s ease-out forwards; }
+@keyframes a-lvlup { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 70% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .a-lvlup { display: none; } }
