@@ -6,7 +6,7 @@ import { adminRoute } from './admin';
 import { hasSession, sameOrigin } from './session';
 import { githubStats } from './github';
 import { contact } from './contact';
-import { record } from './stats';
+import { record, visitorTotal } from './stats';
 import { readJson } from './auth';
 import { allow, clientKey } from './session';
 import { robots, seoPage, sitemap } from './seo';
@@ -76,6 +76,11 @@ export default {
       return stats ? json(stats, 200, { 'Cache-Control': 'public, max-age=600' }) : error(503, 'github unavailable');
     }
     if (path === '/api/contact') return req.method === 'POST' ? contact(req, env, ctx) : error(405, 'method not allowed', { Allow: 'POST' });
+    if (path === '/api/visitors') {
+      if (!read) return error(405, 'method not allowed', { Allow: 'GET, HEAD' });
+      if (!(await allow(env, `vis:${await clientKey(req)}`, 30, 60))) return error(429, 'slow down', { 'Retry-After': '60' });
+      return json({ total: await visitorTotal(env) }, 200, { 'Cache-Control': 'public, max-age=300' });
+    }
     if (path === '/api/event') {
       if (req.method !== 'POST') return error(405, 'method not allowed', { Allow: 'POST' });
       // Fire-and-forget counter: always 204, capped per visitor so it cannot be used to flood the database.

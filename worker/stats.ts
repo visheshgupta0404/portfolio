@@ -40,6 +40,12 @@ export async function record(req: Request, env: Env, body: { name?: unknown; lab
   await bump(env, 'event', label ? `${name}:${label}` : name);
 }
 
+/** Public all-time unique-visitor count (sum of daily unique counts; no personal data). */
+export async function visitorTotal(env: Env): Promise<number> {
+  const r = await env.DB.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM stats WHERE kind = 'visitor'").first<{ n: number }>();
+  return r?.n ?? 0;
+}
+
 export async function summary(env: Env, days = 30) {
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   const rows = (await env.DB.prepare('SELECT day, kind, name, count FROM stats WHERE day >= ? ORDER BY day').bind(since).all<{ day: string; kind: string; name: string; count: number }>()).results;

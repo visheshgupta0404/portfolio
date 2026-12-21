@@ -83,3 +83,19 @@ describe('/resume Essentials page', () => {
     expect((await call('/resume', { method: 'POST' })).status).toBe(405);
   });
 });
+
+describe('live features', () => {
+  it('visitor counter returns a number and is rate limited', async () => {
+    const r = await call('/api/visitors', { headers: { 'CF-Connecting-IP': '10.8.0.1' } });
+    expect(r.status).toBe(200);
+    expect(typeof ((await r.json()) as { total: number }).total).toBe('number');
+    let last = 200;
+    for (let i = 0; i < 35; i++) last = (await call('/api/visitors', { headers: { 'CF-Connecting-IP': '10.8.0.2' } })).status;
+    expect(last).toBe(429);
+  });
+  it('"Currently" line is editable and public', async () => {
+    const ck = await signIn();
+    expect((await call('/api/admin/story', as(ck, 'PUT', { currently: 'Building a 3D portfolio' }))).status).toBe(200);
+    expect((await content()).currently).toBe('Building a 3D portfolio');
+  });
+});

@@ -56,6 +56,7 @@ const FORMS: Record<string, F[]> = {
     { key: 'url', label: 'Link or uploaded PDF', kind: 'path', hint: 'https://… or a /files/… link from Files' }],
   story: [{ key: 'gameover_title', label: 'Title', kind: 'text', max: 120 }, { key: 'gameover_body', label: 'Something that failed, and what it taught you', kind: 'area', max: 800 },
     { key: 'gameover_visible', label: 'Show the Game Over interlude in the tour', kind: 'bool' },
+    { key: 'currently', label: 'Currently building / learning', kind: 'text', max: 160, hint: 'Shown in the server closet. Leave empty to hide.' },
     { key: 'education', label: 'Education line (Essentials page)', kind: 'text', max: 300, hint: 'e.g. University · Degree · years · CGPA' }],
   blocks: [
     { key: 'title', label: 'Title', kind: 'text', max: 120 }, { key: 'body', label: 'Text', kind: 'area', max: 600 },

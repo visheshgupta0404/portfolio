@@ -74,6 +74,7 @@ export interface Content {
   certificates?: Certificate[];
   gameOver?: GameOver | null;
   education?: string;
+  currently?: string;
   chapters: Chapter[];
   projects: Project[];
   skills: string[];
