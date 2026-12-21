@@ -9,7 +9,9 @@ interface F { key: string; label: string; kind: Kind; max?: number; min?: number
 type Row = Record<string, unknown> & { id?: number; key?: string };
 interface Data {
   profile: Row; settings: Row; chapters: Row[]; projects: Row[]; skills: Row[]; activities: Row[]; blocks: Row[];
+  timeline: Row[]; testimonials: Row[]; certificates: Row[]; story: Row;
 }
+type ListKind = 'chapters' | 'projects' | 'skills' | 'activities' | 'timeline' | 'testimonials' | 'certificates';
 
 const SHAPES = ['sphere', 'torus', 'wave', 'cube', 'spark', 'exploded', 'network', 'check', 'checklist',
   'rings', 'radar', 'orbs3', 'teams', 'fireworks', 'code', 'helix', 'globe', 'github:commits'];
@@ -48,6 +50,12 @@ const FORMS: Record<string, F[]> = {
   ],
   skills: [{ key: 'name', label: 'Skill', kind: 'text', max: 30 }],
   activities: [{ key: 'role', label: 'Role', kind: 'text', max: 80 }, { key: 'org', label: 'Organisation', kind: 'text', max: 120 }],
+  timeline: [{ key: 'year', label: 'Year or label (e.g. 2024, NOW)', kind: 'text', max: 12 }, { key: 'title', label: 'What happened', kind: 'text', max: 120 }],
+  testimonials: [{ key: 'quote', label: 'Quote (only with their permission)', kind: 'area', max: 400 }, { key: 'who', label: 'Who said it (name · role)', kind: 'text', max: 80 }],
+  certificates: [{ key: 'title', label: 'Certificate', kind: 'text', max: 120 }, { key: 'issuer', label: 'Issued by', kind: 'text', max: 80 },
+    { key: 'url', label: 'Link or uploaded PDF', kind: 'path', hint: 'https://… or a /files/… link from Files' }],
+  story: [{ key: 'gameover_title', label: 'Title', kind: 'text', max: 120 }, { key: 'gameover_body', label: 'Something that failed, and what it taught you', kind: 'area', max: 800 },
+    { key: 'gameover_visible', label: 'Show the Game Over interlude in the tour', kind: 'bool' }],
   blocks: [
     { key: 'title', label: 'Title', kind: 'text', max: 120 }, { key: 'body', label: 'Text', kind: 'area', max: 600 },
     { key: 'shape', label: 'Particle shape', kind: 'shape' }, { key: 'color', label: 'Colour', kind: 'color' },
@@ -165,6 +173,16 @@ function singleTab(kind: 'profile' | 'settings') {
   body.replaceChildren(form(kind, data[kind], async (c) => { data[kind] = await api<Row>(`/api/admin/${kind}`, { method: 'PUT', body: c }); }));
 }
 
+function storyTab() {
+  body.replaceChildren(
+    h('section', { class: 'ed-card' }, h('h3', {}, 'Game Over… Continue? (the interlude in the project lab)'),
+      h('p', { class: 'ed-hint' }, 'Hidden from the tour until you write it and tick “Show”.'),
+      form('story', data.story, async (c) => { data.story = await api<Row>('/api/admin/story', { method: 'PUT', body: c }); })),
+    listTab('timeline', 'Hallway timeline (up to 6 frames)', LABEL.timeline, false),
+    listTab('testimonials', 'Testimonials (trophy lounge)', LABEL.testimonials, false),
+    listTab('certificates', 'Certificates (study drawer)', LABEL.certificates, false));
+}
+
 function blocksTab() {
   body.replaceChildren(...data.blocks.map((b) =>
     h('section', { class: 'ed-card' }, h('h3', {}, b.key === 'github' ? 'On GitHub right now' : 'Beyond code'),
@@ -175,10 +193,11 @@ function blocksTab() {
 
 const LABEL: Record<string, (r: Row) => string> = {
   chapters: (r) => String(r.title), projects: (r) => String(r.title), skills: (r) => String(r.name), activities: (r) => `${r.role} · ${r.org}`,
+  timeline: (r) => `${r.year} · ${r.title}`, testimonials: (r) => `${r.who}: “${String(r.quote).slice(0, 50)}…”`, certificates: (r) => String(r.title),
 };
 
 /** A sortable list with visible toggles, edit, delete and add. */
-function listTab(kind: 'chapters' | 'projects' | 'skills' | 'activities', title: string, label = LABEL[kind], replace = true): HTMLElement {
+function listTab(kind: ListKind, title: string, label = LABEL[kind], replace = true): HTMLElement {
   const rows = data[kind];
   const list = h('ol', { class: 'ed-list' });
   const saveOrder = async () => {
@@ -241,14 +260,18 @@ function listTab(kind: 'chapters' | 'projects' | 'skills' | 'activities', title:
 
   const add = h('button', { type: 'button', class: 'btn' }, `Add ${kind === 'activities' ? 'item' : kind.slice(0, -1)}`);
   add.addEventListener('click', async () => {
-    const name = prompt(kind === 'activities' ? 'Role (e.g. Operations Lead)' : kind === 'skills' ? 'Skill name' : 'Title');
+    const name = prompt(kind === 'activities' ? 'Role (e.g. Operations Lead)' : kind === 'skills' ? 'Skill name' : kind === 'timeline' ? 'Year or label (e.g. 2024)'
+      : kind === 'testimonials' ? 'Quote (only with their permission)' : kind === 'certificates' ? 'Certificate name' : 'Title');
     if (!name) return;
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || `item-${Date.now()}`;
     const init: Record<string, unknown> =
       kind === 'skills' ? { name } :
       kind === 'activities' ? { role: name, org: prompt('Organisation') || 'Organisation' } :
+      kind === 'timeline' ? { year: name.slice(0, 12), title: prompt('What happened?') || 'Milestone' } :
+      kind === 'testimonials' ? { quote: name.slice(0, 400), who: prompt('Who said it? (name · role)') || 'Someone', visible: false } :
+      kind === 'certificates' ? { title: name.slice(0, 120) } :
       { title: name, slug, visible: false };
-    try { rows.push(await api<Row>(`/api/admin/${kind}`, { method: 'POST', body: init })); draw(); say(kind === 'skills' || kind === 'activities' ? 'Added.' : 'Added as hidden. Fill it in, then tick it to show.'); }
+    try { rows.push(await api<Row>(`/api/admin/${kind}`, { method: 'POST', body: init })); draw(); say(['skills', 'activities', 'timeline', 'certificates'].includes(kind) ? 'Added.' : 'Added as hidden. Fill it in, then tick it to show.'); }
     catch (e) { say(errText(e), true); }
   });
   const section = h('section', {}, h('div', { class: 'ed-head' }, h('h3', {}, title), add), list,
@@ -329,7 +352,7 @@ async function securityTab() {
   await draw();
 }
 
-const UNDO_TABLES = new Set(['profile', 'settings', 'blocks', 'chapters', 'projects', 'skills', 'activities']);
+const UNDO_TABLES = new Set(['profile', 'settings', 'blocks', 'chapters', 'projects', 'skills', 'activities', 'timeline', 'testimonials', 'certificates', 'story']);
 
 async function logTab() {
   const rows = await api<{ id: number; at: string; table_name: string; action: string; row_id: string | null }[]>('/api/admin/audit');
@@ -443,6 +466,7 @@ const TABS: [string, string, () => void | Promise<void>][] = [
   ['projects', 'Projects', () => { listTab('projects', 'Projects'); }],
   ['skills', 'Skills', () => { listTab('skills', 'Skills'); }],
   ['beyond', 'Sections', blocksTab],
+  ['story', 'Story', storyTab],
   ['settings', 'Settings', () => singleTab('settings')],
   ['import', 'GitHub', importTab],
   ['files', 'Files', filesTab],

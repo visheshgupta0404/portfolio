@@ -27,12 +27,17 @@ export const TABLES = {
   skills: { name: t(30, 1), visible: { k: 'bool' } },
   activities: { role: t(80, 1), org: t(120, 1), visible: { k: 'bool' } },
   blocks: { title: t(120), body: t(600), shape: { k: 'shape' }, color: { k: 'color' }, visible: { k: 'bool' } },
+  timeline: { year: t(12, 1), title: t(120, 1), visible: { k: 'bool' } },
+  testimonials: { quote: t(400, 1), who: t(80, 1), visible: { k: 'bool' } },
+  certificates: { title: t(120, 1), issuer: t(80), url: { k: 'url', path: true }, visible: { k: 'bool' } },
+  story: { gameover_title: t(120), gameover_body: t(800), gameover_visible: { k: 'bool' } },
 } satisfies Record<string, Record<string, Field>>;
 
 export type Table = keyof typeof TABLES;
 /** Columns that must be present when creating a row. */
 export const REQUIRED: Partial<Record<Table, string[]>> = {
   chapters: ['slug', 'title'], projects: ['slug', 'title'], skills: ['name'], activities: ['role', 'org'],
+  timeline: ['year', 'title'], testimonials: ['quote', 'who'], certificates: ['title'],
 };
 
 export function safeLink(v: string, path = false): boolean {

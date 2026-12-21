@@ -61,8 +61,18 @@ export interface Settings {
   particleSize: number;
 }
 
+export interface TimelineEntry { year: string; title: string }
+export interface Testimonial { quote: string; who: string }
+export interface Certificate { title: string; issuer: string; url: string }
+export interface GameOver { title: string; body: string }
+
 export interface Content {
   profile: Profile;
+  /** Apartment story extras (optional: older content.json files don't have them). */
+  timeline?: TimelineEntry[];
+  testimonials?: Testimonial[];
+  certificates?: Certificate[];
+  gameOver?: GameOver | null;
   chapters: Chapter[];
   projects: Project[];
   skills: string[];

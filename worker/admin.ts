@@ -8,7 +8,7 @@ import { readJson, passkeyRoute } from './auth';
 import { audit } from './session';
 import { validate, type Table } from './validate';
 
-const LISTS = ['chapters', 'projects', 'skills', 'activities'] as const;
+const LISTS = ['chapters', 'projects', 'skills', 'activities', 'timeline', 'testimonials', 'certificates'] as const;
 type ListTable = (typeof LISTS)[number];
 const MAX_UPLOAD = 5 * 1024 * 1024;
 
@@ -71,7 +71,7 @@ async function upload(req: Request, env: Env): Promise<Response> {
   return json({ url: `/files/${key}`, key, type: kind.type }, 201);
 }
 
-const UNDOABLE = new Set(['profile', 'settings', 'blocks', 'chapters', 'projects', 'skills', 'activities']);
+const UNDOABLE = new Set(['profile', 'settings', 'blocks', 'chapters', 'projects', 'skills', 'activities', 'timeline', 'testimonials', 'certificates', 'story']);
 
 /** Reverses one audited change: an insert is deleted, an update or delete gets its old row back. */
 async function undo(env: Env, auditId: number): Promise<Response> {
@@ -107,12 +107,13 @@ export async function adminRoute(req: Request, env: Env, path: string): Promise<
   if (path.startsWith('/api/admin/passkeys')) return passkeyRoute(req, env, path);
 
   if (path === '/api/admin/data' && m === 'GET') {
-    const q = (t: string) => env.DB.prepare(`SELECT * FROM ${t} ORDER BY ${t === 'blocks' ? 'key' : t === 'profile' || t === 'settings' ? 'id' : 'sort, id'}`);
-    const [profile, settings, chapters, projects, skills, activities, blocks] = await env.DB.batch(
-      ['profile', 'settings', 'chapters', 'projects', 'skills', 'activities', 'blocks'].map(q));
+    const q = (t: string) => env.DB.prepare(`SELECT * FROM ${t} ORDER BY ${t === 'blocks' ? 'key' : t === 'profile' || t === 'settings' || t === 'story' ? 'id' : 'sort, id'}`);
+    const [profile, settings, chapters, projects, skills, activities, blocks, timeline, testimonials, certificates, story] = await env.DB.batch(
+      ['profile', 'settings', 'chapters', 'projects', 'skills', 'activities', 'blocks', 'timeline', 'testimonials', 'certificates', 'story'].map(q));
     return json({
       profile: profile.results[0], settings: settings.results[0], chapters: chapters.results, projects: projects.results,
       skills: skills.results, activities: activities.results, blocks: blocks.results,
+      timeline: timeline.results, testimonials: testimonials.results, certificates: certificates.results, story: story.results[0],
     }, 200, { 'Cache-Control': 'no-store' });
   }
   if (path === '/api/admin/export' && m === 'GET') {
@@ -204,14 +205,14 @@ export async function adminRoute(req: Request, env: Env, path: string): Promise<
 
   try {
     // Single-row tables
-    if ((path === '/api/admin/profile' || path === '/api/admin/settings') && m === 'PUT') {
+    if ((path === '/api/admin/profile' || path === '/api/admin/settings' || path === '/api/admin/story') && m === 'PUT') {
       res = await update(env, path.slice(11) as Table, 'id', 1, await readJson(req));
     }
     const block = path.match(/^\/api\/admin\/blocks\/(github|beyond)$/);
     if (block && m === 'PUT') res = await update(env, 'blocks', 'key', block[1], await readJson(req));
 
     // List tables
-    const list = path.match(/^\/api\/admin\/(chapters|projects|skills|activities)(?:\/(\d{1,9}|reorder))?$/);
+    const list = path.match(/^\/api\/admin\/(chapters|projects|skills|activities|timeline|testimonials|certificates)(?:\/(\d{1,9}|reorder))?$/);
     if (list) {
       const table = list[1] as ListTable;
       const id = list[2];
