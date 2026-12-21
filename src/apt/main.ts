@@ -16,6 +16,7 @@ import type { Sky } from '../game/acts';
 import { openTerminal } from '../ui/terminal';
 import { openGame } from '../ui/game';
 import { setupTracking, track } from '../ui/track';
+import { loadAvatar } from './avatar';
 import { buildAptActs, type AptAct } from './acts';
 import { buildShell } from './shell';
 import { furnish } from './furnish';
@@ -112,6 +113,8 @@ async function boot() {
 
   const guide = new Guide(content.settings.accent);
   scene.add(guide.root);
+  let avatarPose: ((p: Pose) => void) | null = null;
+  void loadAvatar(guide).then((f) => { avatarPose = f; });
   const audio = createAudio();
 
   const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
@@ -375,6 +378,7 @@ async function boot() {
     if (now < sayUntil && part.kind !== 'door' && part.kind !== 'enter') { pose = wavePose(t); facing = Math.atan2(camPos.x - guide.root.position.x, camPos.z - guide.root.position.z); }
     guide.root.rotation.y += Math.atan2(Math.sin(facing - guide.root.rotation.y), Math.cos(facing - guide.root.rotation.y)) * (reduced ? 1 : 0.15);
     guide.apply(pose);
+    avatarPose?.(pose);
     head.copy(guide.root.position).setY(1.45);
 
     // ---------- act theme ----------
