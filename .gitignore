@@ -9,3 +9,4 @@ coverage/
 .claude/
 .wrangler/
 .dev.vars
+__pycache__/

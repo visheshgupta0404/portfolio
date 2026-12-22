@@ -8,13 +8,15 @@ export interface Pose {
   pelvisY: number; spine: number; headX: number; headY: number;
   lShX: number; lShZ: number; lEl: number; rShX: number; rShZ: number; rEl: number; rElZ: number;
   lHip: number; lKnee: number; rHip: number; rKnee: number;
+  /** Extras only the sculpted character uses: forearm twist, pointing finger, finger curl, mouth talking. */
+  lTw: number; rTw: number; point: number; curl: number; talk: number;
 }
 
-export const STAND: Pose = { pelvisY: 0.95, spine: 0, headX: 0, headY: 0, lShX: 0, lShZ: 0.08, lEl: -0.15, rShX: 0, rShZ: -0.08, rEl: -0.15, rElZ: 0, lHip: 0, lKnee: 0, rHip: 0, rKnee: 0 };
+export const STAND: Pose = { pelvisY: 0.95, spine: 0, headX: 0, headY: 0, lShX: 0, lShZ: 0.08, lEl: -0.15, rShX: 0, rShZ: -0.08, rEl: -0.15, rElZ: 0, lHip: 0, lKnee: 0, rHip: 0, rKnee: 0, lTw: 0, rTw: 0, point: 0, curl: 0.25, talk: 0 };
 
 export function sitPose(t: number): Pose {
   const tap = Math.sin(t * 14) * 0.05, tap2 = Math.sin(t * 13 + 1.3) * 0.05;
-  return { ...STAND, pelvisY: 0.53, spine: 0.12, headX: 0.18, lShX: -0.75 + tap, lShZ: 0.12, lEl: -0.95, rShX: -0.75 + tap2, rShZ: -0.12, rEl: -0.95, lHip: -1.57, lKnee: 1.57, rHip: -1.57, rKnee: 1.57 };
+  return { ...STAND, pelvisY: 0.53, spine: 0.12, headX: 0.18, lShX: -0.75 + tap, lShZ: 0.12, lEl: -0.95, rShX: -0.75 + tap2, rShZ: -0.12, rEl: -0.95, lHip: -1.57, lKnee: 1.57, rHip: -1.57, rKnee: 1.57, lTw: -1.45, rTw: 1.45, curl: 0.45 + Math.sin(t * 17) * 0.12 };
 }
 
 export function walkPose(phase: number): Pose {
@@ -26,9 +28,9 @@ export function walkPose(phase: number): Pose {
   };
 }
 
-export const wavePose = (t: number): Pose => ({ ...STAND, headX: -0.05, rShZ: -2.55, rShX: -0.2, rEl: 0, rElZ: -0.35 + Math.sin(t * 7) * 0.45 });
-export const pointPose = (t: number): Pose => ({ ...STAND, spine: 0.04, headX: 0.02, rShX: -1.4, rShZ: -0.15, rEl: -0.1, lShZ: 0.12 + Math.sin(t * 1.5) * 0.03 });
-export const talkPose = (t: number): Pose => ({ ...STAND, lShX: -0.35 + Math.sin(t * 2.2) * 0.12, lEl: -1.1, rShX: -0.4 + Math.sin(t * 1.8 + 1) * 0.15, rEl: -1.2, headY: Math.sin(t * 0.9) * 0.12 });
+export const wavePose = (t: number): Pose => ({ ...STAND, headX: -0.05, rShZ: -2.55, rShX: -0.2, rEl: 0, rElZ: -0.35 + Math.sin(t * 7) * 0.45, rTw: -1.5, curl: -0.05, talk: 0.7 });
+export const pointPose = (t: number): Pose => ({ ...STAND, spine: 0.04, headX: 0.02, rShX: -1.4, rShZ: -0.15, rEl: -0.1, lShZ: 0.12 + Math.sin(t * 1.5) * 0.03, rTw: 1.2, point: 1, talk: 1 });
+export const talkPose = (t: number): Pose => ({ ...STAND, lShX: -0.35 + Math.sin(t * 2.2) * 0.12, lEl: -1.1, rShX: -0.4 + Math.sin(t * 1.8 + 1) * 0.15, rEl: -1.2, headY: Math.sin(t * 0.9) * 0.12, lTw: 1.0, rTw: -1.0, curl: 0.15, talk: 1 });
 
 export function mixPose(a: Pose, b: Pose, k: number): Pose {
   const o = { ...a };
