@@ -5,13 +5,18 @@ import { UNIT_S } from './rail';
  * Moves the tour position. Three ways, one motion model (a spring with a walking-speed limit), so
  * switching between them is never visible:
  *  - manual: follows the page scroll. If you stop between two rooms it walks on to the next stop.
- *  - glide:  walks to one place (buttons, keys, the next step).
+ *  - glide:  walks to one place (into the next room).
+ *  - direct: goes straight to a step or exhibit in this room, never through the ones in between.
  *  - play:   plays the whole tour like a video, waiting at each step long enough to read it.
  */
 export interface PlayerHooks {
   /** Seconds to wait on step s of stop i while playing. */
   dwell(i: number, s: number): number;
   onPlay(on: boolean): void;
+  /** The position has just moved to x inside the room: blend the picture over from where it was. */
+  direct(x: number): void;
+  /** Are these two stops in the same room? */
+  sameRoom(i: number, j: number): boolean;
   /** Dip to black, run the callback while black, come back. */
   cut(run: () => void): void;
   reduced: boolean;
@@ -38,19 +43,28 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
   const jump = (to: number) => { x = target = to; v = 0; gliding = false; resting = true; wait = read(); toScroll(); };
   addEventListener('resize', () => requestAnimationFrame(toScroll));
   const glide = (to: number) => { if (hooks.reduced) return jump(to); target = to; gliding = true; resting = false; };
-  /** Go to a step: walk there if it is close, cut like a video edit if it is rooms away. */
-  const go = (i: number, s = 0) => {
-    const to = rail.stepX(i, s), p = cur(), here = p.kind === 'door' ? -1 : p.act;
+  const direct = (to: number) => { hooks.direct(to); jump(to); };
+  /**
+   * Go to a step. In this room: straight there. The next room: walk. Further away: cut, like a video edit.
+   * `stroll` is for the self-playing tour, which goes through everything in order at walking pace.
+   */
+  const go = (i: number, s = 0, stroll = false) => {
+    const to = rail.stepX(i, s), p = cur(), here = p.kind === 'door' ? -1 : p.act, last = here >= 0 ? rail.segs[here].steps - 1 : 0;
     wait = 0;
-    if (Math.abs(i - here) <= 1 || hooks.reduced) glide(to); else { gliding = false; wait = 99; hooks.cut(() => jump(to)); }
+    if (hooks.reduced) return jump(to);
+    if (stroll && i - here <= 1 && i >= here) return glide(to);
+    if (here >= 0 && hooks.sameRoom(here, i) && (p.kind === 'hold' || rail.segs[here].sameRoom)) return direct(to);
+    if (i === here || (i === here + 1 && (here < 0 || (p.kind === 'hold' && rail.stepAt(x) === last)))) return glide(to);
+    if (i === here + 1 && p.kind === 'hold') { direct(rail.segs[i].start); return glide(to); }   // skip the steps not asked for
+    gliding = false; wait = 99; hooks.cut(() => jump(to));
   };
   /** Next step, or on to the next stop. */
-  const next = () => {
+  const next = (stroll = false) => {
     const p = cur();
     if (p.kind === 'door') return go(0);
-    if (p.kind === 'walk') return go(p.act);
+    if (p.kind === 'walk') return glide(rail.stepX(p.act, 0));
     const s = rail.stepAt(x);
-    if (s < rail.segs[p.act].steps - 1) go(p.act, s + 1); else if (p.act < rail.segs.length - 1) go(p.act + 1);
+    if (s < rail.segs[p.act].steps - 1) go(p.act, s + 1, stroll); else if (p.act < rail.segs.length - 1) go(p.act + 1, 0, stroll);
   };
   const prev = () => {
     const p = cur();
@@ -64,7 +78,7 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
     if (p.kind === 'hold' && p.act === rail.segs.length - 1 && rail.stepAt(x) === rail.segs[p.act].steps - 1) { hooks.cut(() => { jump(0); begin(); }); return; }
     begin();
   };
-  const begin = () => { playing = true; wait = 0; hooks.onPlay(true); if (cur().kind !== 'hold') next(); else wait = 0.8; };
+  const begin = () => { playing = true; wait = 0; hooks.onPlay(true); if (cur().kind !== 'hold') next(true); else wait = 0.8; };
 
   const tick = (dt: number) => {
     if (!gliding && !playing && !resting) {
@@ -81,8 +95,8 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
     if (hooks.reduced) { x = target; v = 0; }
     else {
       // Speed limit: a walking pace; more if you scrolled far ahead, so it always catches up.
-      const far = Math.abs(target - x), lim = (rate * (gliding || playing ? 1.15 : 1.9 + Math.max(0, far - 2) * 1.4)) / UNIT_S;
-      const w = gliding || playing ? 2.6 : 5.5, acc = gliding || playing ? 1.1 * rate : 7;
+      const far = Math.abs(target - x), lim = (rate * (playing ? 1.15 : gliding ? 1.6 : 1.9 + Math.max(0, far - 2) * 1.4)) / UNIT_S;
+      const w = gliding || playing ? 2.6 : 5.5, acc = playing ? 1.1 * rate : gliding ? 1.8 : 7;   // a walk you asked for is brisker than the self-playing tour
       for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 120) {
         const h = Math.min(left, 1 / 120);
         let a = (target - x) * w * w - 2 * w * v;
@@ -98,7 +112,7 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
       wait -= dt;
       if (wait <= 0) {
         const p = cur();
-        if (p.kind === 'hold' && p.act === rail.segs.length - 1 && rail.stepAt(x) >= rail.segs[p.act].steps - 1) pause(); else next();
+        if (p.kind === 'hold' && p.act === rail.segs.length - 1 && rail.stepAt(x) >= rail.segs[p.act].steps - 1) pause(); else next(true);
       }
     }
     return x;

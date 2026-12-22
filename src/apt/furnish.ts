@@ -9,8 +9,9 @@ import { codeScreen, whiteboard, woodFloor } from '../workshop/textures';
 import * as A from './textures';
 import { DOORS, ROOMS, type RoomId } from './layout';
 import { meetingLink, type AptAct } from './acts';
-import { capOf, groupSkills, shownProjects, techOf, uses } from './stack';
+import { capOf, groupSkills, shownExperience, shownProjects, shownWork, station, techOf, uses } from './stack';
 import type { Shell } from './shell';
+import { iconOf, iconOfUrl } from '../data/icons';
 
 type Mat = MeshStandardMaterial;
 const std = (o: { color?: string; map?: Texture; rough?: number; metal?: number; emissive?: string; ei?: number; transparent?: boolean; opacity?: number }): Mat =>
@@ -41,6 +42,8 @@ export interface Furniture {
   stationGlow: Mat[];
   /** The four project wall screens; the one being shown is bright, the others wait dimmed. */
   wallScreens: MeshBasicMaterial[];
+  /** The big work-experience screen in the project room, if there is one. */
+  workScreen: MeshBasicMaterial | null;
   doorbell: Object3D;
   clock: { tex: CanvasTexture; draw(): void };
   /** Timeline entries shown on the hallway frames (also used by the Essentials page). */
@@ -80,7 +83,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const accent = c.settings.accent || '#7c3aed';
   const scr = () => new MeshBasicMaterial({ color: new Color(1.1, 1.1, 1.1) });
   const screens = { gaming: scr(), lab: scr(), trophy: scr(), server: scr() };
-  const projects = shownProjects(c);
+  const projects = shownProjects(c), work = shownExperience(c), allWork = shownWork(c);
   const plant = (parent: Object3D, x: number, z: number, s = 1) => {
     add(new CylinderGeometry(0.16 * s, 0.12 * s, 0.32 * s, 16), std({ color: '#c2683d', rough: 0.8 }), x, 0.16 * s, z, parent);
     for (let i = 0; i < 5; i++) add(new SphereGeometry((0.2 + (i % 2) * 0.05) * s, 12, 10), std({ color: i % 2 ? '#2f7a3a' : '#3c8f46', rough: 0.9 }), x + Math.cos(i * 1.3) * 0.12 * s, (0.5 + i * 0.12) * s, z + Math.sin(i * 1.3) * 0.12 * s, parent);
@@ -251,11 +254,11 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
       const [letters, col] = capOf(name, kn);
       const kg = new Group(); kg.position.set(-BW / 2 + LABEL + pitch * (i + 0.5), rowY(r), 0.05); sk.add(kg);
       rbox(size, size, 0.09, std({ color: new Color(col).multiplyScalar(0.45).getStyle(), rough: 0.7 }), 0, 0, 0, kg, 0.035);
-      const map = A.keycap(letters, name, col), km = new MeshBasicMaterial({ map, color: new Color(0.6, 0.6, 0.6) });   // unlit, so the letters stay readable under the spotlight
+      const map = A.keycap(letters, name, col, iconOf(name)), km = new MeshBasicMaterial({ map, color: new Color(0.6, 0.6, 0.6) });   // unlit, so the logos stay true to colour under the spotlight
       plane(size * 0.86, size * 0.86, km, 0, 0, 0.0465, 0, kg);
-      const used = projects.map((x, j) => (uses(x, name) ? j : -1)).filter((j) => j >= 0);
+      const used = allWork.map((x, j) => (uses(x, name) ? j : -1)).filter((j) => j >= 0);
       keysOut.push({ mat: km, mesh: kg, z: 0.05, used });
-      click(`skill:${kn++}`, kg, used.length ? `${name}: used in ${used.map((j) => projects[j].title).join(', ')}` : name);
+      click(`skill:${kn++}`, kg, used.length ? `${name}: used in ${used.map((j) => allWork[j].title).join(', ')}` : name);
     });
   });
   anchor('skills', 3.35, 1.7, -4.72, S);
@@ -276,48 +279,64 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   // ============ PROJECT ROOM (x 3.5…10.5, z −7.25…−1.25) ============
   const L = R.lab;
   const stationGlow: Mat[] = [], wallScreens: MeshBasicMaterial[] = [];
+  /** A wall screen showing the real app (cropped to 16:10); cover art until, or unless, the picture loads. */
+  const appScreen = (p: (typeof projects)[number], cover: number) => {
+    const m = new MeshBasicMaterial({ color: new Color(0.3, 0.3, 0.3), map: T.gameCover(p.title, p.subtitle, p.color || accent, p.tech[0] ?? 'project', cover) });
+    if (p.image) new TextureLoader().load(p.image, (t) => {
+      const im = t.image as HTMLImageElement, k = im.width / im.height / 1.6;   // fill the screen, crop the rest from the bottom / right
+      t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
+      if (k > 1) t.repeat.set(1 / k, 1); else { t.repeat.set(1, k); t.offset.set(0, 1 - k); }
+      m.map?.dispose(); m.map = t; m.needsUpdate = true;
+    }, undefined, () => { /* keep the cover art */ });
+    return m;
+  };
+  const titlePlate = (text: string, col: string, w: number, x: number, y: number, z: number, f: number, parent: Object3D) => plane(w, w / 6, new MeshBasicMaterial({ transparent: true, color: new Color(0.74, 0.74, 0.74), map: T.tex(768, 128, (q, tw, h) => {
+    q.clearRect(0, 0, tw, h); q.fillStyle = col; q.fillRect(0, h - 10, tw, 6);
+    q.fillStyle = '#fff'; q.font = '800 66px Inter, "Segoe UI", sans-serif'; q.textAlign = 'left'; q.fillText(text, 6, 84, tw - 12);
+  }) }), x, y, z, f, parent);
   projects.forEach((p, i) => {
-    const x = 4.75 + i * 1.65, col = p.color || accent;
-    rbox(1.4, 0.05, 0.7, std({ color: '#d9dde3', rough: 0.4, metal: 0.2 }), x, 0.76, -6.8, L);
-    for (const s of [-1, 1]) box(0.04, 0.74, 0.6, metal, x + s * 0.66, 0.37, -6.8, L);
+    const { x, k } = station(i, projects.length), col = p.color || accent;
+    rbox(1.4 * k, 0.05, 0.7, std({ color: '#d9dde3', rough: 0.4, metal: 0.2 }), x, 0.76, -6.8, L);
+    for (const s of [-1, 1]) box(0.04, 0.74, 0.6, metal, x + s * 0.66 * k, 0.37, -6.8, L);
     const sg = std({ color: '#000000', emissive: col, ei: 1.2 }); stationGlow.push(sg);
-    box(1.36, 0.02, 0.02, sg, x, 0.73, -6.44, L, false);
+    box(1.36 * k, 0.02, 0.02, sg, x, 0.73, -6.44, L, false);
     const mon = at(L, x, -6.95); mon.position.y = 1.1;
     rbox(0.66, 0.4, 0.03, black, 0, 0, 0, mon, 0.01);
     const pm = std({ map: T.gameCover(p.title, p.subtitle, col, p.tech[0] ?? 'project', i + 3), rough: 0.5, emissive: '#ffffff', ei: 0.35 });
     pm.emissiveMap = pm.map;
     plane(0.26, 0.36, pm, 0, 0, 0.017, 0, mon);
     // the real app, on a big wall screen (16:10), with a name plate above it
-    const SW = 1.5, SH = SW * 0.625;
+    const SW = 1.5 * k, SH = SW * 0.625, sm = appScreen(p, i + 3);
     rbox(SW + 0.05, SH + 0.05, 0.05, black, x, 1.95, -7.15, L, 0.012);
-    const sm = new MeshBasicMaterial({ color: new Color(0.3, 0.3, 0.3), map: T.gameCover(p.title, p.subtitle, col, p.tech[0] ?? 'project', i + 3) });
-    if (p.image) new TextureLoader().load(p.image, (t) => {
-      const im = t.image as HTMLImageElement, k = im.width / im.height / 1.6;   // fill the screen, crop the rest from the bottom / right
-      t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
-      if (k > 1) t.repeat.set(1 / k, 1); else { t.repeat.set(1, k); t.offset.set(0, 1 - k); }
-      sm.map?.dispose(); sm.map = t; sm.needsUpdate = true;
-    }, undefined, () => { /* keep the cover art */ });
     const screen = plane(SW, SH, sm, x, 1.95, -7.12, 0, L);
     wallScreens.push(sm);
-    const plate = T.tex(768, 128, (q, w, h) => {
-      q.clearRect(0, 0, w, h); q.fillStyle = col; q.fillRect(0, h - 10, w, 6);
-      q.fillStyle = '#fff'; q.font = '800 66px Inter, "Segoe UI", sans-serif'; q.textAlign = 'left'; q.fillText(p.title, 6, 84);
-    });
-    plane(SW, 0.25, new MeshBasicMaterial({ map: plate, transparent: true, color: new Color(0.85, 0.85, 0.85) }), x, 2.62, -7.15, 0, L);
+    titlePlate(p.title, col, SW, x, 1.95 + SH / 2 + 0.2 * k, -7.15, 0, L);
     click(`project:${i}`, screen, `${p.title}: open the full case study`);
     anchor(`poster:${i}`, x, 1.9, -7.1, L);
-    add(new CylinderGeometry(0.03, 0.03, 0.1, 12), std({ color: '#f5f5f5', rough: 0.4 }), x + 0.45, 0.84, -6.65, L);
+    add(new CylinderGeometry(0.03, 0.03, 0.1, 12), std({ color: '#f5f5f5', rough: 0.4 }), x + 0.45 * k, 0.84, -6.65, L);
   });
-  const labScr = at(L, 10.38, -4.0, 'w'); labScr.position.y = 1.7;
-  rbox(2.5, 1.45, 0.05, black, 0, 0, 0, labScr, 0.02);
-  const labScreen = plane(2.4, 1.35, screens.lab, 0, 0, 0.03, 0, labScr);
-  click('labscreen', labScreen, 'Game Over… Continue?');
-  anchor('labscreen', 10.3, 1.6, -4.0, L);
-  const wb = at(L, 3.6, -4.6, 'e'); wb.position.y = 1.6;
-  rbox(2.0, 1.1, 0.03, std({ color: '#c9ced6', metal: 0.6, rough: 0.3 }), 0, 0, 0, wb, 0.01);
-  plane(1.9, 1.0, std({ map: whiteboard(projects.map((p) => p.title)), rough: 0.6 }), 0, 0, 0.018, 0, wb);
+  // straight ahead as you walk in: work experience
+  let workScreen: MeshBasicMaterial | null = null;
+  if (work) {
+    const xs = at(L, 10.42, -3.9, 'w'); xs.position.y = 1.62;
+    rbox(2.48, 1.58, 0.05, black, 0, 0, -0.01, xs, 0.015);
+    workScreen = appScreen(work, 2);
+    click('experience', plane(2.4, 1.5, workScreen, 0, 0, 0.02, 0, xs), `${work.title}: open the full story`);
+    titlePlate(`Experience: ${work.title}`, work.color || accent, 2.4, 0, 0.99, 0.02, 0, xs);
+    anchor('experience', 10.3, 1.7, -3.9, L);
+  }
+  // the wall beside the study door: the Game Over screen when that story is on, else the project whiteboard
+  const wb = at(L, 3.6, -4.4, 'e'); wb.position.y = 1.6;
+  if (c.gameOver?.body) {
+    rbox(2.5, 1.45, 0.05, black, 0, 0, 0, wb, 0.02);
+    click('labscreen', plane(2.4, 1.35, screens.lab, 0, 0, 0.03, 0, wb), 'Game Over… Continue?');
+    anchor('labscreen', 3.7, 1.6, -4.4, L);
+  } else {
+    rbox(2.0, 1.1, 0.03, std({ color: '#c9ced6', metal: 0.6, rough: 0.3 }), 0, 0, 0, wb, 0.01);
+    plane(1.9, 1.0, std({ map: whiteboard(projects.map((p) => p.title)), rough: 0.6 }), 0, 0, 0.018, 0, wb);
+  }
   // the bug jar (a fun bonus): glowing "bugs" in a glass jar
-  const jar = at(L, 9.9, -5.9);
+  const jar = at(L, 8.9, -1.6, 'n');
   rbox(0.6, 0.78, 0.5, black, 0, 0.39, 0, jar);
   add(new CylinderGeometry(0.12, 0.12, 0.28, 20), glass, 0, 0.92, 0, jar);
   for (let i = 0; i < 5; i++) add(new SphereGeometry(0.018, 8, 6), new MeshBasicMaterial({ color: new Color('#a3ff6a').multiplyScalar(2) }), Math.cos(i * 2) * 0.06, 0.85 + i * 0.03, Math.sin(i * 2) * 0.06, jar, false);
@@ -328,19 +347,14 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   // ============ LEADERSHIP ROOM (x 3.5…10.5, z 1.25…7.25) ============
   const P = R.trophy;
   rug(P, 6.2, 4.0, 3.4, 2.4, std({ map: T.rugBase(), rough: 1, color: '#d8b46a' }));
-  const tc = at(P, 7, 6.9, 'n');
-  rbox(1.5, 2.1, 0.06, walnut, 0, 1.05, -0.24, tc, 0.01);
-  for (const s of [-1, 1]) rbox(0.06, 2.1, 0.5, walnut, s * 0.72, 1.05, -0.02, tc, 0.01);
-  for (const y of [0.06, 2.07]) rbox(1.5, 0.08, 0.5, walnut, 0, y, -0.02, tc, 0.01);
-  box(1.36, 1.9, 0.02, std({ color: '#0f1016', rough: 0.9 }), 0, 1.08, -0.2, tc);
-  plane(1.38, 1.92, glass, 0, 1.08, 0.255, 0, tc);
-  for (const y of [0.55, 1.15, 1.75]) box(1.34, 0.02, 0.4, glass, 0, y - 0.05, 0.02, tc, false);
   const items = c.beyond.items.slice(0, 6);
-  const trophies: Furniture['trophies'] = [];
+  const LW = 2.6, LH = LW * 0.65, tc = at(P, 7, 7.2, 'n'); tc.position.y = 1.62;
+  rbox(LW + 0.08, LH + 0.08, 0.06, walnut, 0, 0, 0, tc, 0.015);
+  plane(LW, LH, new MeshBasicMaterial({ map: A.rosterBoard('Teams I help run', items), color: new Color(0.76, 0.76, 0.76) }), 0, 0, 0.034, 0, tc);
+  const trophies: Furniture['trophies'] = [], rosterH = (LH * (832 - 150)) / 832 / Math.max(items.length, 4);
   items.forEach((it, i) => {
-    const shelfY = [0.55, 0.55, 1.15, 1.15, 1.75, 1.75][i], x = i % 2 ? 0.33 : -0.33;
     const tg = gold.clone(); tg.emissive = new Color('#ffcc55'); tg.emissiveIntensity = 0;
-    const tr = new Group(); tr.position.set(x, shelfY, 0.05); tc.add(tr);
+    const tr = new Group(); tr.position.set(-LW / 2 + 0.22, LH / 2 - (LH * 146) / 832 - rosterH * (i + 1) + 0.045, 0.1); tr.scale.setScalar(Math.min(0.8, rosterH / 0.34)); tc.add(tr);
     add(new CylinderGeometry(0.07, 0.09, 0.05, 20), black, 0, 0, 0, tr);
     add(new CylinderGeometry(0.015, 0.015, 0.1, 10), tg, 0, 0.07, 0, tr);
     add(new CylinderGeometry(0.09, 0.04, 0.14, 20), tg, 0, 0.19, 0, tr);
@@ -348,17 +362,8 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     trophies.push({ mesh: tr, glow: tg, home: tr.position.clone() });
     click(`trophy:${i}`, tr, `${it.role} · ${it.org}`);
   });
-  click('coop', tc, 'Trophy case');
-  anchor('trophies', 7, 1.2, 6.9, P);
-  const str = add(new CylinderGeometry(0.004, 0.004, 2.4, 6), std({ color: '#ddd' }), 7, 2.75, 7.15, P, false); str.rotation.z = Math.PI / 2;
-  items.slice(0, 5).forEach((it, i) => {
-    const p = plane(0.34, 0.4, std({ map: T.polaroid(it.org, ['#f59e0b', '#22d3ee', '#ff4fd8', '#22c55e', '#a78bfa'][i % 5], i + 9), rough: 0.8 }), 6.1 + i * 0.45, 2.5, 7.14, Math.PI, P);
-    p.rotation.z = (i % 2 ? 1 : -1) * 0.06;
-  });
-  items.slice(0, 2).forEach((it, i) => plane(0.5, 1.25, std({ map: A.banner(it.org.split(/[,·–—-]/)[0].trim(), ['#7c3aed', '#0ea5e9'][i]), transparent: true, rough: 0.9 }), 4.4 + i * 0.75, 2.1, 7.14, Math.PI, P));
-  const lobby = at(P, 9.35, 7.12, 'n'); lobby.position.y = 1.6;
-  rbox(1.7, 0.98, 0.06, black, 0, 0, 0, lobby, 0.015);
-  plane(1.6, 0.9, screens.trophy, 0, 0, 0.032, 0, lobby);
+  click('coop', tc, 'Teams I help run');
+  anchor('trophies', 7, 1.5, 6.9, P);
   // testimonial letters on the wall shared with the GitHub room (shown once real quotes are added)
   const quotes = c.testimonials ?? [];
   quotes.slice(0, 3).forEach((q, i) => {
@@ -437,16 +442,16 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   tag('My résumé', RZ, RW); tag('Find me here', TZ, 1.06);
   const handle = (u: string) => u.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
   const tiles = ([
-    ['@', 'Email', c.profile.email, '#ffd28a', `mailto:${c.profile.email}`],
-    ['in', 'LinkedIn', handle(c.profile.linkedin), '#5aa9ff', c.profile.linkedin],
-    ['GH', 'GitHub', handle(c.profile.github), '#7ee2a0', c.profile.github],
-    ['LC', 'LeetCode', handle(c.profile.leetcode ?? ''), '#ffb14a', c.profile.leetcode ?? ''],
-    ['30', 'Book a meeting', 'Pick a time by email', '#c9a7ff', meetingLink(c)],
-  ] as const).filter((x) => x[4]);
-  tiles.forEach(([letters, label, detail, col, url], i) => {
+    ['Email', c.profile.email, `mailto:${c.profile.email}`],
+    ['LinkedIn', handle(c.profile.linkedin), c.profile.linkedin],
+    ['GitHub', handle(c.profile.github), c.profile.github],
+    ['LeetCode', handle(c.profile.leetcode ?? ''), c.profile.leetcode ?? ''],
+    ['Book a meeting', 'Pick a time by email', meetingLink(c)],
+  ] as const).filter((x) => x[2]);
+  tiles.forEach(([label, detail, url], i) => {
     const tg = at(Lv, -3.6, TZ, 'w'); tg.position.y = 1.52 + RH / 2 - 0.127 - i * 0.311;
     rbox(1.08, 0.274, 0.04, black, 0, 0, -0.01, tg, 0.01);
-    const map = A.linkTile(letters, label, detail, col), tm = new MeshBasicMaterial({ map, color: new Color(0.72, 0.72, 0.72) });   // unlit: stays readable, never glows
+    const map = A.linkTile(label, detail, iconOfUrl(url) ?? '/icons/web.svg'), tm = new MeshBasicMaterial({ map, color: new Color(0.72, 0.72, 0.72) });   // unlit: stays readable, never glows
     plane(1.06, 0.254, tm, 0, 0, 0.012, 0, tg);
     click(`link:${url}`, tg, label);
   });
@@ -475,6 +480,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const bell = new Group(); bell.position.set(-4.45, 1.3, 7.34); outside.add(bell);
   rbox(0.08, 0.13, 0.025, white, 0, 0, 0, bell, 0.01);
   add(new CylinderGeometry(0.018, 0.018, 0.02, 16), new MeshBasicMaterial({ color: new Color('#ffd9a0').multiplyScalar(1.6) }), 0, 0.02, 0.015, bell, false).rotation.x = Math.PI / 2;
+  const touch = new Mesh(new PlaneGeometry(0.34, 0.4), new MeshBasicMaterial()); touch.position.z = 0.03; touch.visible = false; touch.userData.hit = true; bell.add(touch);   // easy to hit, also with a finger
   click('doorbell', bell, 'Ring the doorbell');
   const mat = plane(1.0, 0.62, std({ map: A.doormat(), rough: 1 }), -5.2, 0.008, 7.85, 0, outside); mat.rotation.x = -Math.PI / 2;
   click('mat', mat, 'Welcome mat');
@@ -525,7 +531,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   });
 
   return {
-    anchors, clickables, led, rugGlow, neon, screens, codeTex, carts, slot, stack: { keys: keysOut, head: drawHead }, trophies, frames, signs, rackLeds, stationGlow, wallScreens,
+    anchors, clickables, led, rugGlow, neon, screens, codeTex, carts, slot, stack: { keys: keysOut, head: drawHead }, trophies, frames, signs, rackLeds, stationGlow, wallScreens, workScreen,
     doorbell: bell, clock: { tex: clockTex, draw: drawClock }, timeline,
   };
 }

@@ -1,5 +1,6 @@
 /**
  * Hidden ways to open the editor's sign-in box (no visible link, no /admin):
+ *  - the secret ring: press the front doorbell 5 times (calls the function this returns)
  *  - tap the "VG" logo 5 times quickly
  *  - Ctrl + Shift + E
  *  - the private path (a Worker secret) which redirects to /#editor
@@ -35,4 +36,5 @@ export function setupEditorEntry() {
   };
   addEventListener('hashchange', fromHash);
   fromHash();
+  return open;
 }

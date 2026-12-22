@@ -1,5 +1,6 @@
 import type { Texture } from 'three';
 import { tex, wrap } from '../game/textures';
+import { drawLogo } from './logos';
 
 /** Floor surfaces that aren't the shared wood floor. */
 export const floorTex = (kind: 'dark' | 'oak' | 'tile' | 'carpet' | 'steel'): Texture => tex(1024, 1024, (g, w, h, r) => {
@@ -125,16 +126,21 @@ export const certificate = (title: string): Texture => tex(512, 360, (g, w, h) =
   g.fillStyle = '#222'; g.font = '600 26px Inter, "Segoe UI", sans-serif'; wrap(g, title, 50, 150, w - 100, 32, 3);
 });
 
-/** One key of the tech-stack wall. */
-export const keycap = (letters: string, name: string, color: string): Texture => tex(256, 256, (g, w, h) => {
-  g.fillStyle = color; g.fillRect(0, 0, w, h);
-  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.28)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.22)');
-  g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#0a0d14'; g.textAlign = 'center';
-  g.font = '800 104px Inter, "Segoe UI", sans-serif'; g.fillText(letters, w / 2, 142, w - 30);
-  let size = 40; do { g.font = `700 ${size}px Inter, "Segoe UI", sans-serif`; size -= 2; } while (size > 24 && g.measureText(name).width > w - 24);
-  g.fillText(name, w / 2, 212, w - 20);
-});
+/** One key of the tech-stack wall: the tool's real logo on a light cap, its name below. Letters if there is no logo. */
+export function keycap(letters: string, name: string, color: string, icon: string | null): Texture {
+  const face = (g: CanvasRenderingContext2D) => {
+    g.fillStyle = '#f3f5fa'; g.fillRect(0, 0, 256, 256);
+    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(120,130,155,.35)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = color; g.fillRect(0, 246, 256, 10);
+    g.fillStyle = '#0d111b'; g.textAlign = 'center';
+    let size = 42; do { g.font = `700 ${size}px Inter, "Segoe UI", sans-serif`; size -= 2; } while (size > 24 && g.measureText(name).width > 236);
+    g.fillText(name, 128, 222, 240);
+  };
+  const t = tex(256, 256, (g) => { face(g); g.font = '800 96px Inter, "Segoe UI", sans-serif'; g.fillText(letters, 128, 132, 226); });
+  if (icon) drawLogo(t, icon, 128, 98, 136, face);
+  return t;
+}
 
 /** Back plate of the tech-stack wall, with a label for each row. Row centres are given from 0 (top) to 1. */
 export const stackPlate = (rows: { name: string; y: number }[], aspect: number): Texture => tex(1280, Math.round(1280 / aspect), (g, w, h) => {
@@ -145,13 +151,31 @@ export const stackPlate = (rows: { name: string; y: number }[], aspect: number):
   g.textBaseline = 'alphabetic';
 });
 
-/** A clickable link plaque on the contact wall. */
-export const linkTile = (letters: string, label: string, detail: string, color: string): Texture => tex(768, 184, (g, w, h) => {
-  g.fillStyle = '#141822'; g.fillRect(0, 0, w, h);
-  g.fillStyle = color; g.fillRect(0, 0, h, h);
-  g.fillStyle = '#0a0d14'; g.textAlign = 'center'; g.font = '800 84px Inter, "Segoe UI", sans-serif'; g.fillText(letters, h / 2, 122, h - 24);
-  g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = '800 60px Inter, "Segoe UI", sans-serif'; g.fillText(label, h + 34, 86, w - h - 60);
-  g.fillStyle = '#b9c4d6'; g.font = '500 36px Inter, "Segoe UI", sans-serif'; g.fillText(detail, h + 34, 140, w - h - 60);
+/** A clickable link plaque on the contact wall, with the site's own logo. */
+export function linkTile(label: string, detail: string, icon: string): Texture {
+  const t = tex(768, 184, (g, w, h) => {
+    g.fillStyle = '#141822'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f6f7fb'; g.beginPath(); g.roundRect(14, 14, h - 28, h - 28, 26); g.fill();
+    g.fillStyle = '#fff'; g.font = '800 60px Inter, "Segoe UI", sans-serif'; g.fillText(label, h + 26, 86, w - h - 50);
+    g.fillStyle = '#b9c4d6'; g.font = '500 36px Inter, "Segoe UI", sans-serif'; g.fillText(detail, h + 26, 140, w - h - 50);
+  });
+  drawLogo(t, icon, 92, 92, 108);
+  return t;
+}
+
+/** The Leadership room's board: a heading and one row per role. The left column stays free for the trophies. */
+export const rosterBoard = (heading: string, rows: { role: string; org: string }[]): Texture => tex(1280, 832, (g, w, h) => {
+  g.fillStyle = '#14100a'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#fff'; g.font = '800 66px Inter, "Segoe UI", sans-serif'; g.fillText(heading, 44, 94, w - 88);
+  g.fillStyle = '#facc15'; g.fillRect(44, 122, w - 88, 7);
+  const rh = (h - 150) / Math.max(rows.length, 4);
+  rows.forEach((r, i) => {
+    const y = 146 + i * rh;
+    g.fillStyle = i % 2 ? '#1d1810' : '#241d12'; g.beginPath(); g.roundRect(30, y, w - 60, rh - 10, 18); g.fill();
+    const mid = y + (rh - 10) / 2;
+    g.fillStyle = '#fff'; g.font = '800 50px Inter, "Segoe UI", sans-serif'; g.fillText(r.org, 190, mid - 4, w - 240);
+    g.fillStyle = '#ffd98a'; g.font = '600 38px Inter, "Segoe UI", sans-serif'; g.fillText(r.role, 190, mid + 42, w - 240);
+  });
 });
 
 /** The résumé as a page, drawn from the site's own content. Used until the picture of the real PDF loads. */

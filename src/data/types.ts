@@ -37,6 +37,8 @@ export interface Project {
   shape: string;
   color: string;
   visible: boolean;
+  /** Work experience rather than a project: shown first in the project room, and in its own part of the one-page summary. */
+  experience?: boolean;
   /** Deep-dive page text: "## Heading" lines and blank-line-separated paragraphs. */
   details?: string;
   /** Same-site image path for the deep-dive page. */

@@ -99,14 +99,14 @@
         "React",
         "Cloudflare Workers",
         "OCR",
-        "130+ tests"
+        "100+ tests"
       ],
       "github": "https://github.com/visheshgupta0404/scholarship-keep",
       "live": "https://scholarship-keep.visheshg990.workers.dev",
       "shape": "checklist",
       "color": "#ffc46b",
       "visible": true,
-      "details": "## The problem\nScholarship renewal rules hide inside long PDFs and blurry scans. Miss one condition, one document or one date, and a student can lose the scholarship.\n\n## What I built\nAn app that turns those documents into a clear checklist in English and Hindi. Every step links to the exact line it came from, so nobody has to trust the AI blindly.\n\nI built it solo for the Edvinci AI Hackathon 2026.\n\n## How it works\n1. Upload: a PDF, a scan or a photo\n2. Read: OCR pulls out the text and flags words it isn't sure about\n3. Understand: AI turns rules into conditions, actions and dates\n4. Verify: each step must match a real quote from the source\n5. Act: a checklist, calendar dates and a printable plan\n\n## The result\n- 130+ | automated tests\n- 2 | languages: English and Hindi\n- Live | public app, submitted to the hackathon\n\nIt explains the rules. It never decides who is eligible, and the app says so.\n\n## Under the hood\n![A requirement shown next to the exact quote in the source PDF](/projects/scholarship-keep-source.webp)\n\n- If a quote can't be matched to the document, the answer is held back or marked \"needs review\".\n- Upload a revised notice and it shows what changed, before and after, without silently replacing your plan.\n- Simple view shows one action at a time, with read-aloud where the device has a voice for it.\n- API keys stay on the server, in a Cloudflare Worker.",
+      "details": "## The problem\nScholarship renewal rules hide inside long PDFs and blurry scans. Miss one condition, one document or one date, and a student can lose the scholarship.\n\n## What I built\nAn app that turns those documents into a clear checklist in English and Hindi. Every step links to the exact line it came from, so nobody has to trust the AI blindly.\n\nI built it solo for the Edvinci AI Hackathon 2026.\n\n## How it works\n1. Upload: a PDF, a scan or a photo\n2. Read: OCR pulls out the text and flags words it isn't sure about\n3. Understand: AI turns rules into conditions, actions and dates\n4. Verify: each step must match a real quote from the source\n5. Act: a checklist, calendar dates and a printable plan\n\n## The result\n- 100+ | automated tests\n- 2 | languages: English and Hindi\n- Live | public app, submitted to the hackathon\n\nIt explains the rules. It never decides who is eligible, and the app says so.\n\n## Under the hood\n![A requirement shown next to the exact quote in the source PDF](/projects/scholarship-keep-source.webp)\n\n- If a quote can't be matched to the document, the answer is held back or marked \"needs review\".\n- Upload a revised notice and it shows what changed, before and after, without silently replacing your plan.\n- Simple view shows one action at a time, with read-aloud where the device has a voice for it.\n- API keys stay on the server, in a Cloudflare Worker.",
       "image": "/projects/scholarship-keep.webp"
     },
     {
@@ -130,6 +130,28 @@
       "visible": true,
       "details": "## The problem\nWhen friends move to different cities, it's the ordinary evenings you miss. Counting \"3, 2, 1, play\" on a call never stays in sync for long.\n\n## What I built\nPrivate rooms where up to 6 people watch and listen to YouTube together, with a shared playlist and live chat. You join with a link, and it installs like an app on Android and iPhone.\n\nA solo full-stack project.\n\n## How it works\n1. Room: a private invite link, up to 6 people\n2. Shared state: play, pause and seek are saved once for everyone\n3. Realtime: Supabase streams each change to every device\n4. Compare: each device checks its player against the room\n5. Correct: more than a second off, and it fixes itself\n\n## The result\n- 1 sec | drift allowed before a device corrects itself\n- 60 | automated tests, including database permissions\n- Live | installable app on Cloudflare Pages\n\n## Under the hood\n- The hard part was telling a real seek apart from normal drift, so the room never fights a user who jumped on purpose.\n- Row-level security protects every table, and tests check those permissions on an in-memory Postgres.\n- The YouTube search key stays on the server, with per-guest and daily limits.\n- Sign-up is protected by Cloudflare Turnstile.",
       "image": "/projects/syncora.webp"
+    },
+    {
+      "slug": "questos",
+      "title": "QuestOS",
+      "subtitle": "Play the game. Clear the chaos.",
+      "hook": "Cleaning up an inbox and old files is boring, so it never gets done.",
+      "body": "A web app that finds old promotional emails and duplicate files, shows a clean-up plan, and changes Gmail only after you approve, with one-click undo.",
+      "tech": [
+        "Next.js",
+        "React",
+        "TypeScript",
+        "Supabase",
+        "Gmail API",
+        "34 tests"
+      ],
+      "github": "https://github.com/visheshgupta0404/QuestOS",
+      "live": "https://questos-eight-chi.vercel.app",
+      "shape": "cube",
+      "color": "#ff9f6b",
+      "visible": true,
+      "details": "## The problem\nOld promotional emails and duplicate files pile up, because cleaning them is boring. And letting an app loose on your inbox is scary: what if it removes something you need?\n\n## What I built\nA web app that turns clean-up into 60-second quests. It finds old promotions and duplicate files, shows the exact plan, and changes Gmail only after you approve.\n\nA solo full-stack project.\n\n## How it works\n1. Scan: finds old promotions or exact duplicate files\n2. Play: archive, label or keep, in a 60-second game\n3. Approve: you see the exact plan first\n4. Verify: each change is read back to confirm it happened\n5. Undo: one click restores what QuestOS changed\n\n## The result\n- 34 | unit tests, plus browser tests, on every push\n- 1 click | to undo a clean-up\n- Live | public demo with sample emails\n\nReal Gmail works in a local setup. Opening it to everyone needs Google's review first.\n\n## Under the hood\n![The QuestOS dashboard with its two quests](/projects/questos-dashboard.webp)\n\n- Deleting mail is not possible by design. QuestOS can only archive or label.\n- The AI only receives anonymous counts, never email content, senders or file names.\n- Google sign-in uses OAuth. Tokens stay in an encrypted cookie, and every database query is limited to the signed-in user.\n- Files are compared in your browser and never uploaded.",
+      "image": "/projects/questos.webp"
     },
     {
       "slug": "roleradar",
@@ -170,6 +192,27 @@
       "shape": "orbs3",
       "color": "#ff8fb1",
       "visible": false
+    },
+    {
+      "slug": "retralytix",
+      "title": "RetraLytix",
+      "subtitle": "Practice School II, BMU · May – Jul 2026",
+      "hook": "Research papers get withdrawn every year, but raw counts make it hard to compare countries, journals and publishers fairly.",
+      "body": "Worked in a student team on a web portal that lets researchers explore 66,000+ withdrawn (retracted) papers from 174 countries. I added fair retraction rates per 1,000 published papers, and made repeat dashboard requests about three times faster.",
+      "tech": [
+        "React",
+        "Flask",
+        "PostgreSQL",
+        "OpenAlex API"
+      ],
+      "github": "",
+      "live": "https://retralytix.vercel.app",
+      "shape": "globe",
+      "color": "#5aa9ff",
+      "visible": true,
+      "experience": true,
+      "details": "## My role\nStudent developer on RetraLytix, a university project at BML Munjal University. I worked in a student team, with Dr. Kiran Sharma as mentor.\n\nPractice School II, May to July 2026.\n\n## What it does\nA web portal where researchers explore withdrawn (retracted) papers by country, journal, publisher and institution.\n\n- 66,000+ | withdrawn papers\n- 174 | countries\n\n## What I did\n1. Fair rates: retractions per 1,000 published papers, using publication counts from OpenAlex, so large and small countries compare fairly\n2. Longer caching: results are kept for 30 minutes instead of 5\n3. Preloading: common data is ready before anyone asks for it\n\n## The result\n- 0.3 s | repeat dashboard requests, down from 1.0 s\n- Live | open for anyone to explore\n\n## A closer look\n![Retractions over time on the RetraLytix dashboard](/projects/retralytix-time.webp)\n\n- The data comes from Retraction Watch and OpenAlex.\n- Built with React, Flask and PostgreSQL.",
+      "image": "/projects/retralytix.webp"
     }
   ],
   "skills": [
@@ -228,5 +271,6 @@
     "accent": "#7cc4ff",
     "particles": 45000,
     "particleSize": 1.35
-  }
+  },
+  "education": "B.Tech in Computer Science and Engineering · BML Munjal University · 2024 – 2028 · CGPA 8.56"
 }

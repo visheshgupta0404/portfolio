@@ -23,7 +23,7 @@ export const TABLES = {
     show_skills: { k: 'bool' }, visible: { k: 'bool' } },
   projects: { slug: { k: 'slug' }, title: t(60, 1), subtitle: t(120), hook: t(300), body: t(2000), tech: { k: 'list', items: 16, len: 40 },
     github: { k: 'url' }, live: { k: 'url' }, shape: { k: 'shape' }, color: { k: 'color' }, featured: { k: 'bool' }, visible: { k: 'bool' },
-    details: t(6000), image: { k: 'path' } },
+    details: t(6000), image: { k: 'path' }, experience: { k: 'bool' } },
   skills: { name: t(30, 1), visible: { k: 'bool' } },
   activities: { role: t(80, 1), org: t(120, 1), visible: { k: 'bool' } },
   blocks: { title: t(120), body: t(600), shape: { k: 'shape' }, color: { k: 'color' }, visible: { k: 'bool' } },

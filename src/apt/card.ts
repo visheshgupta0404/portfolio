@@ -1,6 +1,8 @@
 import { safeUrl } from '../data/source';
 import type { AptAct, StepBlock } from './acts';
 import type { Calendar } from '../data/types';
+import { iconOf, iconOfUrl } from '../data/icons';
+import { techOf } from './stack';
 import { dayOf, monthLabels } from '../data/calendar';
 
 type Kid = Node | string | null | false;
@@ -9,10 +11,17 @@ export function h(tag: string, cls: string, ...kids: Kid[]): HTMLElement {
   for (const k of kids) if (k) e.append(k);
   return e;
 }
+/** A small logo on a light tile, so dark logos stay visible on the dark panel. */
+function logo(src: string): HTMLElement { const i = document.createElement('img'); i.src = src; i.alt = ''; i.width = i.height = 14; i.decoding = 'async'; return h('span', 'c-logo', i); }
+/** A tool name with its logo. */
+const chip = (t: string) => { const src = iconOf(t); return h('span', 'c-chip', src && logo(src), t); };
 export function link(label: string, url: string, cls: string): HTMLAnchorElement | null {
   const u = safeUrl(url);
   if (!u) return null;
-  const a = document.createElement('a'); a.className = cls; a.href = u; a.textContent = label;
+  const a = document.createElement('a'); a.className = cls; a.href = u;
+  const src = cls.includes('c-btn') ? iconOfUrl(u) : null;
+  if (src) a.append(logo(src));
+  a.append(label);
   if (/^\/files\/.+\.pdf$/.test(u)) a.download = u.slice(7);   // save it instead of opening it
   if (u.startsWith('https:')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
   return a;
@@ -40,7 +49,7 @@ export function renderBlocks(blocks: StepBlock[]): HTMLElement[] {
       case 'ul': return [h('ul', 'c-ul', ...b.items.map((x) => h('li', '', x)))];
       case 'flow': return [h('ol', 'c-flow', ...b.items.map((x) => h('li', '', h('strong', '', x.name), h('span', '', x.text))))];
       case 'stats': return [h('dl', 'c-stats', ...b.items.map((x) => h('div', '', h('dt', '', x.value), h('dd', '', x.label))))];
-      case 'groups': return [h('div', 'c-groups', ...b.items.map((g) => h('div', '', h('strong', '', g.name), h('div', 'c-chips', ...g.tags.map((t) => h('span', 'c-chip', t))))))];
+      case 'groups': return [h('div', 'c-groups', ...b.items.map((g) => h('div', '', h('strong', '', g.name), h('div', 'c-chips', ...g.tags.map(chip)))))];
       case 'pairs': return [h('ul', `c-pairs${b.items.some((x) => x.url) ? ' tall' : ''}`, ...b.items.map((x) => h('li', '', (x.url && link(x.name, x.url, 'c-a')) || h('strong', '', x.name), h('span', '', x.text))))];
       case 'heat': return [heat(b.cal)];
       case 'links': return [h('div', 'c-links', ...b.items.map((x) => link(x.label, x.url, `c-btn${x.primary ? ' primary' : ''}`)))];
@@ -55,7 +64,7 @@ export function renderBlocks(blocks: StepBlock[]): HTMLElement[] {
 }
 
 /** The explanation panel at a stop. All steps share one box, so its size never jumps between them. */
-export function createCard(host: HTMLElement, onStep: (s: number) => void, onFull: (a: AptAct) => void, onNext: () => void) {
+export function createCard(host: HTMLElement, onStep: (s: number) => void, onFull: (a: AptAct) => void, onNext: () => void, projects: { list: { i: number; key: string; title: string; n: number }[]; go: (i: number) => void }) {
   let act: AptAct | null = null, tabs: HTMLButtonElement[] = [], panes: HTMLElement[] = [], step = -1;
   const nextBtn = h('button', 'c-next') as HTMLButtonElement; nextBtn.type = 'button'; nextBtn.addEventListener('click', onNext);
   const setStep = (s: number) => {
@@ -75,8 +84,17 @@ export function createCard(host: HTMLElement, onStep: (s: number) => void, onFul
     const full = a.project?.sections.length ? h('button', 'c-btn', 'Full case study') as HTMLButtonElement : null;
     if (full) { full.type = 'button'; full.addEventListener('click', () => onFull(a)); }
     const foot = [full, ...a.links.map((l) => link(l.label, l.url, `c-btn${l.primary ? ' primary' : ''}`))].filter(Boolean) as HTMLElement[];
+    // one tap to any other project, without passing the ones in between
+    const others = a.project && projects.list.length > 1 ? h('nav', 'c-switch', ...projects.list.map((q) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = q.n ? String(q.n) : 'Work'; b.title = q.title; b.setAttribute('aria-label', q.n ? `Project ${q.n}: ${q.title}` : `Experience: ${q.title}`);
+      if (q.key === a.key) b.setAttribute('aria-current', 'true'); else b.addEventListener('click', () => projects.go(q.i));
+      return b;
+    })) : null;
+    others?.setAttribute('aria-label', 'Go to another project');
+    const tech = a.project ? h('div', 'c-tech', ...techOf({ tech: a.project.tech }).flatMap((t) => { const s = iconOf(t); if (!s) return []; const l = logo(s); l.title = t; return [l]; })) : null;
+    tech?.setAttribute('aria-hidden', 'true');   // the names are in the full case study
     host.replaceChildren(
-      h('p', 'c-eyebrow', a.eyebrow), h('h2', 'c-title', a.title), ...(a.project ? [h('p', 'c-sub', a.project.subtitle)] : []),
+      h('div', 'c-top', h('p', 'c-eyebrow', a.eyebrow), others), h('h2', 'c-title', a.title), ...(a.project ? [h('div', 'c-subrow', h('p', 'c-sub', a.project.subtitle), tech)] : []),
       ...(tabs.length ? [h('nav', 'c-tabs', ...tabs)] : []), h('div', 'c-panes', ...panes), ...(foot.length ? [h('div', 'c-links c-foot', ...foot)] : []), nextBtn,
     );
     host.querySelector('.c-tabs')?.setAttribute('aria-label', 'Steps');
@@ -107,7 +125,7 @@ export function openCaseStudy(a: AptAct) {
     h('p', 'c-eyebrow', a.eyebrow), h('h2', 'c-title', a.title), h('p', 'c-sub', a.project.subtitle),
     h('div', 'c-links', ...links), ...shot,
     ...a.project.sections.map((s) => h('section', '', h('h3', '', s.title), ...renderBlocks(s.blocks))),
-    h('section', '', h('h3', '', 'Built with'), h('div', 'c-chips', ...a.project.tech.map((t) => h('span', 'c-chip', t))))));
+    h('section', '', h('h3', '', 'Built with'), h('div', 'c-chips', ...a.project.tech.map(chip)))));
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   document.body.append(d); d.showModal(); d.scrollTop = 0;

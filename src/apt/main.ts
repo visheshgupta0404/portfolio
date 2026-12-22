@@ -21,15 +21,17 @@ import { materialsIn, mergeStatic, shareMaterials } from './merge';
 import { setupEditorEntry } from '../editor/entry';
 import { buildAptActs, githubSteps, type AptAct } from './acts';
 import { createGithubBoard } from './board';
-import { shownProjects } from './stack';
+import { shownWork } from './stack';
 import { buildShell } from './shell';
 import { furnish } from './furnish';
 import { DOORS, ROOMS, doorPoints, roomAt, room as roomDef, type RoomId } from './layout';
 import { buildRail, roomName, type Sample, type TourPart } from './rail';
 import { createPlayer } from './player';
 import { createCard, openCaseStudy } from './card';
+import { loadIcons } from './logos';
 import { wordCount, type Block } from '../data/casestudy';
 import type { GithubStats } from '../data/types';
+import { iconOf, iconOfUrl } from '../data/icons';
 import { createMinimap } from './minimap';
 import { openPanel } from './panel';
 import '../game/game.css';
@@ -57,11 +59,12 @@ const SAY: Record<string, string> = {
 
 async function boot() {
   setupTracking();
-  setupEditorEntry();   // hidden: 5 taps on VG, Ctrl+Shift+E, or the private path (no /admin)
+  const ownersDoor = setupEditorEntry();   // hidden: ring the doorbell 5 times, 5 taps on VG, Ctrl+Shift+E, or the private path (no /admin)
   const bootEl = document.getElementById('a-boot');
   const bootStep = (i: number) => bootEl?.querySelectorAll('li')[i]?.classList.add('done');
   const content = await loadContent();
   bootStep(0);
+  void loadIcons([...content.skills.map(iconOf), ...[`mailto:${content.profile.email}`, content.profile.linkedin, content.profile.github, content.profile.leetcode ?? ''].map(iconOfUrl)]);
   const acts = buildAptActs(content);
   const canvas = document.getElementById('g-gl') as HTMLCanvasElement;
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -190,10 +193,12 @@ async function boot() {
   const player = createPlayer(rail, {
     dwell, reduced,
     onPlay: (on) => { document.body.classList.toggle('playing', on); pauseBtn.hidden = !on; },
-    cut: (run) => { dip.classList.add('on'); setTimeout(() => { run(); setTimeout(() => dip.classList.remove('on'), 90); }, reduced ? 0 : 260); },
+    sameRoom: (i, j) => acts[i].room === acts[j].room,
+    direct: (to) => startMove(to),
+    cut: (run) => { dip.classList.add('on'); setTimeout(() => { mv.on = false; run(); setTimeout(() => dip.classList.remove('on'), 90); }, reduced ? 0 : 260); },
   });
   const jumpTo = (i: number) => (i < 0 ? player.top() : player.go(i, 0));
-  const cardUi = createCard(card, (s) => { player.pause(); if (curAct >= 0) player.go(curAct, s); }, (a) => { player.pause(); track('project', a.project ? content.projects.filter((p) => p.visible !== false)[a.project.index]?.slug ?? '' : ''); openCaseStudy(a); }, () => { player.pause(); player.next(); });
+  const cardUi = createCard(card, (s) => { player.pause(); if (curAct >= 0) player.go(curAct, s); }, (a) => { player.pause(); track('project', a.project?.slug ?? ''); openCaseStudy(a); }, () => { player.pause(); player.next(); }, { list: acts.flatMap((a, i) => (a.project ? [{ i, key: a.key, title: a.title, n: a.project.index + 1 }] : [])), go: (i) => { player.pause(); jumpTo(i); } });
   onGithub = () => cardUi.refresh();
   const map = createMinimap($('a-map'), (r: RoomId) => {
     const i = acts.findIndex((a) => a.room === r);
@@ -202,7 +207,7 @@ async function boot() {
   const minutes = Math.max(1, Math.round((rail.segs.reduce((n, s, i) => n + s.walk * 1.6 + acts[i].steps.reduce((m, _, k) => m + dwell(i, k) + 1.2, 0), 0)) / 60));
   $('a-mins').textContent = `${minutes} min`;
   $('a-start').addEventListener('click', () => player.play(1));
-  const firstProject = acts.findIndex((a) => a.project);
+  const firstProject = acts.findIndex((a) => a.project && a.project.index >= 0);
   const projBtn = $('a-projects'); projBtn.hidden = firstProject < 0; projBtn.addEventListener('click', () => jumpTo(firstProject));
 
   // ---------- text version (screen readers, search engines, no WebGL) ----------
@@ -236,7 +241,7 @@ async function boot() {
   // ---------- hover + click ----------
   const ray = new Raycaster(), ndc = new Vector2(9, 9), tip = $('g-tip');
   const targets = [...F.clickables, { key: 'guide', obj: guide.root as Object3D, label: 'Say hi' }];
-  let hovered: (typeof targets)[number] | null = null, hoverDirty = false, sayUntil = 0, sayLine = '';
+  let hovered: (typeof targets)[number] | null = null, hoverDirty = false, hoverNext = 0, sayUntil = 0, sayLine = '';
   const say = (line: string) => { sayUntil = performance.now() + 2800; sayLine = line; };
   const glow = (o: Object3D, on: boolean) => o.traverse((m) => {
     const mats = (m as unknown as { material?: Material | Material[] }).material;
@@ -248,11 +253,13 @@ async function boot() {
     }
   });
   const shown = (o: Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
-  addEventListener('pointermove', (e) => { ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); hoverDirty = true; tip.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`; }, { passive: true });
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); hoverDirty = true; tip.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`; }, { passive: true });
   const pick = () => {
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(targets.map((x) => x.obj), true);
+    const wall = ray.intersectObjects(shell.solids, false).find((w) => ((w.object as Mesh).material as Material).opacity > 0.5)?.distance ?? Infinity;
     for (const h of hits) {
+      if (h.distance > wall + 0.05) return null;   // behind a wall or a closed door
       if (!shown(h.object) && !(h.object as Mesh).userData.hit) continue;
       let o: Object3D | null = h.object;
       while (o) { const f = targets.find((x) => x.obj === o); if (f) return shown(f.obj.parent) ? f : null; o = o.parent; }
@@ -260,7 +267,7 @@ async function boot() {
     return null;
   };
   let headSeen = true, closeUp = -1, closeUntil = 0, pressed = -1, pressedAt = 0;
-  let dingCtx: AudioContext | null = null;
+  let dingCtx: AudioContext | null = null, rings: number[] = [], welcome = 0;
   const ding = () => {
     if (!soundOn()) return;
     dingCtx ??= new AudioContext();
@@ -272,8 +279,8 @@ async function boot() {
     }
   };
   const ACT_OF: Record<string, string> = { desk: 'prologue', skills: 'skills', coop: 'coop', live: 'live', player2: 'player2', labscreen: 'gameover' };
-  const speaker = () => openPanel('Smart speaker', 'Ask me where to go.', acts.filter((a, i) => i === 0 || a.act !== acts[i - 1].act).map((a) => ({
-    label: { prologue: 'Who are you?', skills: 'What can you do?', 'project:0': 'Show me the projects', gameover: 'Ever failed?', coop: 'Beyond code?', live: 'What are you building now?', player2: 'How do I reach you?' }[a.key] ?? a.title,
+  const speaker = () => openPanel('Smart speaker', 'Ask me where to go.', acts.filter((a, i) => i === 0 || a.key === 'project:0' || a.act !== acts[i - 1].act).map((a) => ({
+    label: { prologue: 'Who are you?', skills: 'What can you do?', experience: 'Where have you worked?', 'project:0': 'Show me the projects', gameover: 'Ever failed?', coop: 'Beyond code?', live: 'What are you building now?', player2: 'How do I reach you?' }[a.key] ?? a.title,
     run: () => jumpTo(acts.indexOf(a)),
   })));
   // ---------- secrets ----------
@@ -309,14 +316,17 @@ async function boot() {
   };
   addEventListener('click', (e) => {
     if ((e.target as Element).closest('button,a,dialog,.g-card,.a-map,.a-panel')) return;
+    const touch = (e as PointerEvent).pointerType === 'touch';
+    ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     const h = pick();
+    if (touch) ndc.set(9, 9);   // a finger does not hover
     if (!h) return;
     track('apt-click', h.key.split(':')[0], true);
     if (h.key === 'cat' && ++catClicks >= 5) { catClicks = 0; catUntil = performance.now() + 1800; say('🐈 *does a backflip*'); secret('Cat Whisperer'); return; }
     if (h.key === 'fridge') { say(FRIDGE[fridgeN++ % FRIDGE.length]); if (fridgeN === FRIDGE.length) secret('Fridge Raider'); return; }
     if (SAY[h.key]) return say(SAY[h.key]);
     player.pause();
-    if (h.key.startsWith('project:')) { const i = acts.findIndex((a) => a.key === h.key); if (i >= 0) { if (i === curAct) openCaseStudy(acts[i]); else jumpTo(i); } return; }
+    if (h.key.startsWith('project:') || h.key === 'experience') { const i = acts.findIndex((a) => a.key === h.key); if (i >= 0) { if (i === curAct) openCaseStudy(acts[i]); else jumpTo(i); } return; }
     if (h.key === 'chair') return jumpTo(0);
     if (h.key === 'desk') return openTerminal(content, { game: () => openGame(content, () => {}), theme: () => {}, go: () => {}, morph: () => {} });
     if (h.key === 'arcade') return openGame(content, () => {});
@@ -330,7 +340,11 @@ async function boot() {
         run: () => { const u = safeUrl(c.url); if (u) window.open(u, '_blank', 'noopener,noreferrer'); },
       })));
     }
-    if (h.key === 'doorbell') { ding(); say('Coming! 🏃'); if (scrollY < 40) setTimeout(() => player.go(0), 900); return; }
+    if (h.key === 'doorbell') {
+      const t = performance.now(); rings = [...rings.filter((r) => t - r < 9000), t]; ding(); clearTimeout(welcome);
+      if (rings.length >= 5) { rings = []; say('Welcome home.'); void ownersDoor(); return; }   // the owner's secret ring
+      say('Coming! 🏃'); if (scrollY < 40) welcome = window.setTimeout(() => player.go(0), rings.length > 1 ? 3000 : 1700); return;
+    }
     if (h.key.startsWith('trophy:')) { closeUp = Number(h.key.slice(7)); closeUntil = performance.now() + 4200; say(h.label); return; }
     if (h.key.startsWith('frame:') || h.key.startsWith('letter:')) return say(h.label);
     const k = h.key.startsWith('act:') ? acts[Number(h.key.slice(4))]?.key : ACT_OF[h.key] ?? h.key;
@@ -363,6 +377,20 @@ async function boot() {
   const head = new Vector3(), tmp = new Vector3(), tmp2 = new Vector3(), spotAt = new Vector3(-7.4, 1, -6.9);
   const sway = new Vector2(), keyAt = new Vector3(-5.2, 2.9, 4), accAt = new Vector3(-7, 2.6, -4);
   const cA = new Color(), cB = new Color(), cC = new Color(), white = new Color('#ffffff');
+  // ---------- straight to a step or exhibit in this room ----------
+  // The tour position jumps at once (so the panel answers at once) and the picture glides over in one smooth move.
+  const POSE = ['x', 'y', 'z', 'yaw', 'pitch', 'stage'] as const;
+  const mv = { on: false, t0: 0, T: 1, act: 0, host: new Vector3(), hostT: 1, off: { ...S }, vel: { ...S } };
+  const seen: Sample = { ...S }, speed: Sample = { ...S };   // what was on screen last frame, and how fast it was moving
+  const startMove = (to: number) => {
+    rail.sample(to, S2);
+    for (const c of POSE) { mv.off[c] = c === 'yaw' ? Math.atan2(Math.sin(seen.yaw - S2.yaw), Math.cos(seen.yaw - S2.yaw)) : seen[c] - S2[c]; mv.vel[c] = speed[c]; }
+    const d = Math.hypot(mv.off.x, mv.off.z);
+    mv.T = MathUtils.clamp(0.4 + d * 0.15 + Math.abs(mv.off.yaw) * 0.3, 0.45, 1.3);
+    mv.on = true; mv.t0 = performance.now(); mv.act = Math.max(0, curAct); mv.host.copy(guide.root.position);
+    const p = rail.at(to); mv.hostT = p.kind === 'hold' ? MathUtils.clamp(Math.hypot(acts[p.act].at[0] - mv.host.x, acts[p.act].at[1] - mv.host.z) / 2.4, 0.6, 2.2) : 0;
+    lastX = to;
+  };
   // ---------- quality levels ----------
   const QUALITY = [
     { name: 'high', pr: Math.min(devicePixelRatio, 1.25), bloom: true, shadowEvery: 4 },
@@ -383,7 +411,7 @@ async function boot() {
   let lastHex = '', lastX = 0, facing = Math.PI, curAct = -1, lastClock = 0, arrivedAt = 0, arrived = -1;
   const clock0 = performance.now();
   const visited = new Set<RoomId>();
-  const stackProjects = shownProjects(content).map((p, i) => ({ p, i })).filter(({ i }) => F.stack.keys.some((q) => q.used.includes(i)));
+  const stackProjects = shownWork(content).map((p, i) => ({ p, i })).filter(({ i }) => F.stack.keys.some((q) => q.used.includes(i)));
   const dist2 = (r: (typeof ROOMS)[number], p: Vector3) => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.z0 - p.z, 0, p.z - r.z1));
   const ss = MathUtils.smoothstep;
   /** How far the picture moves over so the exhibit sits in the space the panel leaves free. */
@@ -416,17 +444,24 @@ async function boot() {
     const part: TourPart = rail.at(x);
     const moved = Math.abs(x - lastX), dir = x >= lastX ? 1 : -1; lastX = x;
     rail.sample(x, S);
+    const mvS = (now - mv.t0) / 1000, mk = mv.on ? Math.min(1, mvS / mv.T) : 1;
+    if (mv.on) {
+      const h = (2 * mk - 3) * mk * mk + 1, v = ((mk - 2) * mk + 1) * mk * mv.T;   // starts at the speed the picture already had, ends still
+      for (const c of POSE) S[c] += mv.off[c] * h + mv.vel[c] * v;
+      if (mvS > Math.max(mv.T, mv.hostT)) mv.on = false;
+    }
+    if (dt > 0) for (const c of POSE) { const w = S[c] - seen[c]; speed[c] = moved > 0.5 || Math.abs(w) > 1 ? 0 : (c === 'yaw' ? Math.atan2(Math.sin(w), Math.cos(w)) : w) / dt; seen[c] = S[c]; }
     camPos.set(S.x, S.y, S.z);
 
     // ---------- where we are ----------
     const early = part.kind === 'door' || (part.kind === 'walk' && part.act === 0);
-    const actIdx = part.kind === 'door' ? 0 : part.act, A = acts[actIdx], P = acts[Math.max(0, actIdx - 1)], seg = rail.segs[actIdx];
+    const actIdx = part.kind === 'door' ? 0 : part.act, A = acts[actIdx], moving = mv.on && part.kind === 'hold', P = acts[moving ? mv.act : Math.max(0, actIdx - 1)], seg = rail.segs[actIdx];
     const holding = part.kind === 'hold', holdK = holding ? part.k : 0;
     // The panel opens as you arrive, not after.
     const stopIdx = holding || (part.kind === 'walk' && part.k > 0.88) ? actIdx : -1;
     const step = holding ? rail.stepAt(x) : 0;
     curAct = part.kind === 'door' ? -1 : actIdx;
-    const blendK = part.kind === 'walk' && actIdx > 0 ? ss(part.k, 0.25, 0.8) : 1;
+    const blendK = part.kind === 'walk' && actIdx > 0 ? ss(part.k, 0.25, 0.8) : moving ? ss(mk, 0, 0.9) : 1;
 
     // ---------- the host: always waiting at the next stop, never in the way ----------
     let pose: Pose = STAND;
@@ -458,7 +493,16 @@ async function boot() {
         pose = mixPose(arriving, walkPose(u * d * 3.4), mid);
       }
     } else if (part.kind === 'walk') pose = present(part.k < (seg.swap < 0 ? 0.5 : seg.swap) ? actIdx - 1 : actIdx);   // changes rooms while out of sight
-    else pose = present(actIdx);
+    else {
+      pose = present(actIdx);
+      const to = guide.root.position, d = Math.hypot(to.x - mv.host.x, to.z - mv.host.z), u = mv.hostT ? ss(mvS / mv.hostT, 0, 1) : 1;
+      if (moving && u < 1 && d > 0.3) {   // he hurries over to the exhibit you picked
+        const mid = Math.min(1, Math.min(u, 1 - u) * 6), heading = Math.atan2(to.x - mv.host.x, to.z - mv.host.z);
+        guide.root.position.lerpVectors(mv.host, spotOf(actIdx, tmp2), u);
+        facing += Math.atan2(Math.sin(heading - facing), Math.cos(heading - facing)) * mid;
+        pose = mixPose(pose, walkPose(u * d * 3.4), mid);
+      }
+    }
     if (now < sayUntil && !early) { pose = wavePose(t); facing = toCam(); }
     const turnBy = Math.atan2(Math.sin(facing - guide.root.rotation.y), Math.cos(facing - guide.root.rotation.y));
     guide.root.rotation.y += turnBy * (moved > 0.5 ? 1 : sm(0.15));
@@ -527,6 +571,7 @@ async function boot() {
       if (shell.rooms[a.room].visible) scr[id].draw(a, hp, blink, null);
     }
     F.wallScreens.forEach((m, i) => { const on = A.project?.index === i && blendK > 0.4 ? 0.82 : 0.34; m.color.setScalar(m.color.r + (on - m.color.r) * sm(0.07)); });
+    if (F.workScreen) { const on = A.key === 'experience' && blendK > 0.4 ? 0.8 : 0.34; F.workScreen.color.setScalar(F.workScreen.color.r + (on - F.workScreen.color.r) * sm(0.07)); }
     // tech-stack wall: keys light up one by one, then project by project, so you see what was used where
     if (shell.rooms.study.visible) {
       const here = A.key === 'skills' && stopIdx === actIdx, since = (now - arrivedAt) / 1000;
@@ -557,7 +602,7 @@ async function boot() {
 
     // ---------- HUD ----------
     const next = acts[actIdx + 1];
-    cardUi.show(stopIdx >= 0 ? A : null, step, step < A.steps.length - 1 ? `Scroll for: ${A.steps[step + 1].label}` : next ? `Scroll to walk to: ${next.room === A.room ? next.stop : roomName(next.room)}` : '');
+    cardUi.show(stopIdx >= 0 ? A : null, step, step < A.steps.length - 1 ? `Next: ${A.steps[step + 1].label}` : next ? (next.room === A.room ? `Next: ${next.stop}` : `Next room: ${roomName(next.room)}`) : '');
     if (holding) visitedActs.add(actIdx);
     if (stopIdx !== arrived) { arrived = stopIdx; arrivedAt = now; }
     showTitle(part.kind === 'walk' && !seg.sameRoom && part.k > 0.04 && part.k < 0.8 ? actIdx : -1);
@@ -584,8 +629,8 @@ async function boot() {
     audio.setTyping(part.kind === 'walk' && early && part.k < 0.66); audio.tick(now);
     if (camRoom) visited.add(camRoom);
     map.update(camPos, camRoom, visited);
-    if (hoverDirty) {
-      hoverDirty = false;
+    if (hoverDirty || (now > hoverNext && Math.abs(ndc.x) < 2)) {   // the room moves under a resting pointer too
+      hoverDirty = false; hoverNext = now + 350;
       const h = pick();
       if (h !== hovered) {
         if (hovered) glow(hovered.obj, false);
@@ -614,6 +659,8 @@ async function boot() {
     headSeen = innerWidth >= 760 || (sp.z < 1 && Math.abs(sp.x) < 0.95);   // on a phone he is often outside the picture
     const hx = (sp.x * 0.5 + 0.5) * innerWidth, wantX = A.bubbleLeft && innerWidth >= 760 ? hx - bubble.offsetWidth - 14 : hx + 14;
     const bx = MathUtils.clamp(wantX, 12, innerWidth - 262), by = wantX > bx + 40 && innerWidth >= 760 ? 104 : MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight - 6, 130, innerHeight - 60);
+    // never half-hidden behind the panel
+    if (stopIdx >= 0 && innerWidth >= 760 && now >= sayUntil && bx < card.offsetLeft + card.offsetWidth + 6 && by + 60 > card.offsetTop) bubble.classList.remove('on');
     const bt = `translate(${Math.round(bx)}px, ${Math.round(sp.z > 1 ? innerHeight * 0.3 : by)}px) translate(0, -100%)`;
     if (bt !== lastBubble) { lastBubble = bt; bubble.style.transform = bt; }
     // Redrawing the sun's shadows is the most expensive thing here, and the sun never moves. Do it only

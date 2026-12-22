@@ -190,6 +190,19 @@ describe('editor writes', () => {
     expect((await up(new Uint8Array(5 * 1024 * 1024 + 10), 'big.pdf')).status).toBe(413);
   });
 
+  it("saves the picture of a PDF's first page next to that PDF, and only there", async () => {
+    const pdf = new TextEncoder().encode('%PDF-1.4 test'), webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 4, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20]);
+    const up = async (bytes: Uint8Array, name: string, pageOf = '') => {
+      const fd = new FormData();
+      fd.append('file', new Blob([bytes]), name); if (pageOf) fd.append('pageOf', pageOf);
+      return (await (await call('/api/admin/files', { method: 'POST', headers: { Cookie: cookie, Origin: ORIGIN, 'X-PF': '1' }, body: fd })).json()) as { key: string };
+    };
+    const { key } = await up(pdf, 'cv.pdf');
+    expect((await up(webp, 'cv.webp', key)).key).toBe(key.replace('.pdf', '.webp'));
+    // an unknown PDF, a path trick, or a file that is not a picture never picks its own name
+    for (const [b, of] of [[webp, 'missing.pdf'], [webp, '../x.pdf'], [webp, 'visitors.json'], [pdf, key]] as const) expect((await up(b, 'cv.webp', of)).key).toMatch(/^cv-[a-z0-9]+\.(webp|pdf)$/);
+  });
+
   it('passkey registration requires a session', async () => {
     expect((await post('/api/admin/passkeys/options', {})).status).toBe(401);
     const res = await call('/api/admin/passkeys/options', as(cookie, 'POST', {}));

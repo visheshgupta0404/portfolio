@@ -1,10 +1,10 @@
-import type { Calendar, Content, GithubStats } from '../data/types';
+import type { Calendar, Content, GithubStats, Project } from '../data/types';
 import type { Act } from '../game/acts';
 import { parseDetails, type Block, type Section } from '../data/casestudy';
 import type { RoomId } from './layout';
 import { roomName, type V3 } from './rail';
 import { calendarStats } from '../data/calendar';
-import { groupSkills, shownProjects, techOf } from './stack';
+import { groupSkills, shownExperience, shownProjects, shownWork, station, techOf } from './stack';
 
 /** What one explanation step can hold, on top of the case-study blocks. */
 export type StepBlock = Block
@@ -33,8 +33,8 @@ export interface AptAct extends Act {
   camPhone?: V3;
   steps: Step[];
   links: { label: string; url: string; primary?: boolean }[];
-  /** Project stops only: everything, for the full case study. */
-  project?: { index: number; image: string; sections: Section[]; tech: string[]; subtitle: string };
+  /** Project and experience stops: everything, for the full case study. `index` is the wall screen (-1: the experience screen). */
+  project?: { index: number; slug: string; image: string; sections: Section[]; tech: string[]; subtitle: string };
 }
 
 /** Fills the GitHub room's two steps with live data. */
@@ -62,8 +62,8 @@ export function buildAptActs(c: Content): AptAct[] {
   const p = (s: string): StepBlock => ({ t: 'p', text: s });
   const name = c.profile.name.split(' ')[0];
   const acts: AptAct[] = [];
-  const projects = shownProjects(c);
-  const count = ['no', 'one', 'two', 'three', 'four'][projects.length];
+  const projects = shownProjects(c), work = shownExperience(c);
+  const count = ['no', 'one', 'two', 'three', 'four', 'five'][projects.length];
 
   acts.push({
     key: 'prologue', room: 'gaming', screenId: 'gaming', act: 'START', cart: 'VISHESH.exe Start', heading: 'About me room', sub: 'Meet your host', roomLine: 'Come in and say hi',
@@ -76,7 +76,7 @@ export function buildAptActs(c: Content): AptAct[] {
       ...(ch('curious')?.body?.length ? [{ label: 'How I started', blocks: ch('curious')!.body.slice(0, 2).map(p) }] : []),
       { label: 'The rooms', blocks: [{ t: 'pairs', items: [
         { name: roomName('study'), text: 'my tech stack, and where I used it' },
-        { name: roomName('lab'), text: `${count} projects, each explained step by step` },
+        { name: roomName('lab'), text: `${work ? 'my work experience, and ' : ''}${count} projects step by step` },
         ...(c.beyond?.visible !== false ? [{ name: roomName('trophy'), text: 'teams and events I help run' }] : []),
         ...(c.github?.visible !== false ? [{ name: roomName('server'), text: 'my live contribution graph' }] : []),
         { name: roomName('living'), text: 'my résumé, links and email' },
@@ -87,35 +87,48 @@ export function buildAptActs(c: Content): AptAct[] {
   acts.push({
     key: 'skills', room: 'study', act: 'STUDY ROOM', cart: 'Level 1 Tech Stack', heading: 'Study room', sub: 'My tech stack', roomLine: 'My tech stack, and where I used it',
     color: '#22d3ee', sky: 'dusk', spot: 'skills', screen: 'rpg', level: 3, achievement: 'Skill Tree Unlocked', stop: 'Tech stack',
-    at: [2.6, -6.6], look: 'camera', bubbleLeft: true, pose: 'point', bubble: 'Every key here is something I build with.',
-    cam: [-0.45, 1.62, -4.65], lookAt: [3.4, 1.6, -4.95], lookPhone: [3.4, 1.6, -4.72], camPhone: [-2.7, 1.62, -4.4],
+    at: [2.55, -6.35], look: 'camera', bubbleLeft: true, pose: 'point', bubble: 'Every key here is something I build with.',
+    cam: [-0.45, 1.62, -4.65], lookAt: [3.4, 1.6, -4.95], lookPhone: [3.4, 1.6, -4.72], camPhone: [-2.4, 1.62, -4.4],
     eyebrow: 'My tech stack', title: 'What I build with', body: (fun?.body ?? []).slice(0, 2).join(' '), tags: c.skills.slice(0, 10), links: [],
     steps: [
       { label: 'Tech stack', blocks: [{ t: 'groups', items: groupSkills(c.skills) }] },
-      ...(projects.length ? [{ label: 'Where I used it', blocks: [{ t: 'pairs' as const, items: projects.map((x) => ({ name: x.title, text: techOf(x).join(', ') })) }] }] : []),
+      ...(projects.length ? [{ label: 'Where I used it', blocks: [{ t: 'pairs' as const, items: shownWork(c).map((x) => ({ name: x.title, text: techOf(x).join(', ') })) }] }] : []),
       ...(fun ? [{ label: 'How I learned', blocks: [...(fun.meta ? [p(fun.meta)] : []), ...fun.body.map(p)] }] : []),
     ],
   });
-  projects.forEach((x, i) => {
-    const sections = parseDetails(x.details);
-    const X = 4.75 + i * 1.65;
-    const links = [...(x.live ? [{ label: 'Open the live app', url: x.live, primary: true }] : []), ...(x.github ? [{ label: 'Code on GitHub', url: x.github }] : [])];
+  const roomLine = `${work ? 'My experience, then ' : ''}${work ? count : `${count[0].toUpperCase()}${count.slice(1)}`} projects, one by one`;
+  const linksOf = (x: Project) => [...(x.live ? [{ label: 'Live app', url: x.live, primary: true }] : []), ...(x.github ? [{ label: 'Code', url: x.github }] : [])];
+  if (work) {
+    const sections = parseDetails(work.details);
     acts.push({
-      key: `project:${i}`, room: 'lab', screenId: 'lab', act: 'PROJECT ROOM', cart: `Boss Fight ${x.title}`, heading: i === 0 ? 'Project room' : x.title, sub: `Project ${i + 1} of ${projects.length}`,
-      roomLine: `${count[0].toUpperCase()}${count.slice(1)} projects, explained one by one`,
+      key: 'experience', room: 'lab', act: 'PROJECT ROOM', cart: `Campaign ${work.title}`, heading: 'Project room', sub: 'Experience', roomLine,
+      color: work.color || '#5aa9ff', sky: 'night', spot: 'experience', screen: 'boss', level: 4, achievement: 'Real World Unlocked', stop: 'Experience',
+      at: [10.0, -2.5], look: 'camera', pose: 'talk', bubble: '',
+      cam: [6.8, 1.68, -3.9], lookAt: [10.3, 1.76, -3.9], camPhone: [6.2, 1.68, -3.9],
+      eyebrow: 'Experience', title: work.title, body: work.hook, tags: work.tech.slice(0, 6), links: linksOf(work),
+      steps: sections.length ? sections.slice(0, 4).map((s) => ({ label: s.title, blocks: s.blocks })) : [{ label: 'What I did', blocks: [p(work.hook), p(work.body)] }],
+      project: { index: -1, slug: work.slug, image: work.image ?? '', sections, tech: work.tech, subtitle: work.subtitle },
+    });
+  }
+  projects.forEach((x, i) => {
+    const sections = parseDetails(x.details), links = linksOf(x);
+    const { x: X, k, z: Z } = station(i, projects.length);
+    acts.push({
+      key: `project:${i}`, room: 'lab', act: 'PROJECT ROOM', cart: `Boss Fight ${x.title}`, heading: i === 0 && !work ? 'Project room' : x.title, sub: `Project ${i + 1} of ${projects.length}`,
+      roomLine,
       color: x.color || '#ef4444', sky: i < 2 ? 'late' : 'midnight', spot: `poster:${i}`, screen: 'boss', level: 4 + Math.min(i, 2), achievement: `Boss Defeated: ${x.title}`, stop: x.title,
-      at: i === 3 ? [X - 0.72, -6.15] : [X + 0.95, -6.1], look: `poster:${i}`, pose: i % 2 ? 'talk' : 'point', bubble: i === 0 ? 'My projects live here. Each one fixes a real problem.' : x.subtitle,
-      cam: [X, 1.72, -3.95], lookAt: [X, 1.82, -7.1],
+      at: [X + 1.0 * k, -6.45], look: `poster:${i}`, pose: i % 2 ? 'talk' : 'point', bubble: i === 0 ? 'My projects live here. Each one fixes a real problem.' : x.subtitle,
+      cam: [X, 1.72, Z], lookAt: [X, 1.82, -7.1],
       eyebrow: `Project ${i + 1} of ${projects.length}`, title: x.title, body: x.hook, tags: x.tech.slice(0, 6), links,
       steps: sections.length ? sections.slice(0, 4).map((s) => ({ label: s.title, blocks: s.blocks })) : [{ label: 'The problem', blocks: [p(x.hook)] }, { label: 'What I built', blocks: [p(x.body)] }],
-      project: { index: i, image: x.image ?? '', sections, tech: x.tech, subtitle: x.subtitle },
+      project: { index: i, slug: x.slug, image: x.image ?? '', sections, tech: x.tech, subtitle: x.subtitle },
     });
   });
   if (c.gameOver?.body) acts.push({
     key: 'gameover', room: 'lab', screenId: 'lab', act: 'PROJECT ROOM', cart: 'Glitched', heading: 'Game over', sub: 'What failed, and what it taught me', roomLine: 'What failed, and what it taught me',
     color: '#ff2d55', sky: 'midnight', spot: 'labscreen', screen: 'glitch', level: 7, achievement: 'Respawned', stop: 'Game over',
-    at: [9.3, -2.55], look: 'camera', pose: 'talk', bubble: 'Not every run is a win. This one taught me the most.',
-    cam: [7.3, 1.62, -4.0], lookAt: [10.3, 1.65, -4.0],
+    at: [4.4, -5.9], look: 'camera', pose: 'talk', bubble: 'Not every run is a win. This one taught me the most.',
+    cam: [6.6, 1.62, -4.4], lookAt: [3.6, 1.65, -4.4],
     eyebrow: 'What failed', title: c.gameOver.title || 'Game over. Continue?', body: c.gameOver.body, links: [],
     steps: [{ label: 'The story', blocks: c.gameOver.body.split(/\n{2,}/).map(p) }],
   });
@@ -123,7 +136,7 @@ export function buildAptActs(c: Content): AptAct[] {
     key: 'coop', room: 'trophy', screenId: 'trophy', act: 'LEADERSHIP ROOM', cart: 'Level 8 Co-op', heading: 'Leadership room', sub: 'Leading teams', roomLine: 'Teams and events I help run',
     color: '#facc15', sky: 'midnight', spot: 'trophies', screen: 'lobby', level: 8, achievement: 'Team Player', stop: 'Leadership',
     at: [5.95, 5.85], look: 'camera', pose: 'talk', bubble: 'Building alone is fun. Teams ship bigger things.',
-    cam: [7.25, 1.62, 3.3], lookAt: [7.1, 1.5, 6.95],
+    cam: [7.25, 1.62, 3.3], lookAt: [7.1, 1.5, 6.95], camPhone: [7.1, 1.62, 2.75], lookPhone: [7, 1.5, 6.95],
     eyebrow: 'Leading teams', title: c.beyond.title, body: c.beyond.body, tags: c.beyond.items.slice(0, 5).map((x) => x.org), links: [],
     steps: [{ label: 'Why', blocks: [p(c.beyond.body)] }, ...(c.beyond.items.length ? [{ label: 'What I run', blocks: [{ t: 'pairs' as const, items: c.beyond.items.slice(0, 6).map((x) => ({ name: x.role, text: x.org })) }] }] : [])],
   });
@@ -140,7 +153,7 @@ export function buildAptActs(c: Content): AptAct[] {
     key: 'player2', room: 'living', act: 'CONTACT ROOM', cart: 'Player 2 Insert Coin', heading: 'Contact room', sub: 'Résumé and links', roomLine: 'My résumé, and every way to reach me',
     color: '#ffd28a', sky: 'sunrise', spot: 'contact', screen: 'player2', level: 9, achievement: 'Tour Complete 100%', stop: 'Résumé and contact',
     at: [-4.45, 6.2], look: 'camera', pose: 'wave', bubble: 'Take my résumé, or click any plaque to reach me.',
-    cam: [-7.05, 1.62, 4.35], lookAt: [-3.6, 1.55, 4.8], lookPhone: [-3.6, 1.55, 4.6], camPhone: [-7.5, 1.62, 4.5],
+    cam: [-7.05, 1.62, 4.35], lookAt: [-3.6, 1.55, 4.8], lookPhone: [-3.6, 1.55, 4.6], camPhone: [-7.95, 1.62, 4.5],
     eyebrow: 'How to reach me', title: end?.title ?? "Let's build something.", body: c.profile.openTo, links: [],
     steps: [{ label: 'Contact', blocks: [...(end?.body ?? []).slice(0, 1).map(p), p(c.profile.openTo), { t: 'links', items: [
       c.profile.resume ? { label: 'Download résumé (PDF)', url: c.profile.resume, primary: true } : { label: 'One-page résumé', url: '/resume', primary: true },

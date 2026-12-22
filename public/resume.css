@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 Inter, "Segoe UI", system-ui, sans-serif; }
 a { color: #b9a3ff; }
-.top { display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between; align-items: flex-end; padding: 48px clamp(20px, 6vw, 80px) 28px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #151026, var(--bg)); }
+.top { display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between; align-items: flex-end; padding: 48px max(clamp(20px, 6vw, 40px), calc(50vw - 410px)) 28px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #151026, var(--bg)); }
 h1 { margin: 0; font-size: clamp(34px, 5vw, 56px); line-height: 1.05; letter-spacing: -.02em; }
 .role { margin: 6px 0 0; font-size: 18px; color: #d6dbe6; }
 .open { margin: 10px 0 0; display: inline-block; padding: 4px 12px; border-radius: 999px; background: rgba(139,92,246,.18); border: 1px solid rgba(139,92,246,.5); font-size: 14px; }
@@ -16,7 +16,8 @@ h2 { margin: 0 0 12px; font-size: 13px; letter-spacing: .2em; text-transform: up
 h3 { margin: 0 0 6px; font-size: 20px; }
 .sub { font-weight: 500; color: var(--muted); font-size: 15px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: none; color: #c3cad8; font: 13px Inter, sans-serif; cursor: pointer; }
+.chip img { width: 18px; height: 18px; padding: 2px; border-radius: 4px; background: #f6f7fb; }
+.chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 8px; border-radius: 999px; border: 1px solid var(--line); background: none; color: #c3cad8; font: 13px Inter, sans-serif; cursor: pointer; }
 .chip[aria-pressed="true"] { border-color: var(--accent); color: #fff; background: rgba(139,92,246,.2); }
 .project { padding: 16px 0; border-top: 1px dashed var(--line); }
 .project:first-of-type { border-top: 0; }
