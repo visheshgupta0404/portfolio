@@ -18,7 +18,7 @@ export async function startWorker() {
   const dir = mkdtempSync(join(tmpdir(), 'pf-d1-'));
   const proxy = await getPlatformProxy<Env>({ configPath: 'wrangler.jsonc', persist: { path: dir }, remoteBindings: false });
   const env: Env = { ...proxy.env, ...TEST, ASSETS: { fetch: async () => new Response('static') } as unknown as Fetcher };
-  for (const f of ['migrations/0001_schema.sql', 'migrations/0002_auth.sql', 'migrations/0003_extras.sql', 'migrations/0004_ops.sql', 'migrations/0005_story.sql', 'scripts/seed.sql']) {
+  for (const f of ['migrations/0001_schema.sql', 'migrations/0002_auth.sql', 'migrations/0003_extras.sql', 'migrations/0004_ops.sql', 'migrations/0005_story.sql', 'scripts/seed.sql', 'migrations/0006_case_studies.sql']) {
     await env.DB.batch(statements(f).map((s) => env.DB.prepare(s)));
   }
   const call = (path: string, init: RequestInit = {}) =>

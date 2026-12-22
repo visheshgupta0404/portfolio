@@ -1,6 +1,6 @@
 import {
   BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry,
-  RepeatWrapping, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, type BufferGeometry, type Material, type Texture,
+  RepeatWrapping, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3, type BufferGeometry, type Material, type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Content } from '../data/types';
@@ -37,6 +37,8 @@ export interface Furniture {
   signs: { mat: MeshBasicMaterial; room: RoomId }[];
   rackLeds: MeshBasicMaterial[];
   stationGlow: Mat[];
+  /** The four project wall screens; the one being shown is bright, the others wait dimmed. */
+  wallScreens: MeshBasicMaterial[];
   doorbell: Object3D;
   clock: { tex: CanvasTexture; draw(): void };
   /** Timeline entries shown on the hallway frames (also used by the Essentials page). */
@@ -262,7 +264,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
 
   // ============ PROJECT LAB (x 3.5…10.5, z −7.25…−1.25) ============
   const L = R.lab;
-  const stationGlow: Mat[] = [];
+  const stationGlow: Mat[] = [], wallScreens: MeshBasicMaterial[] = [];
   projects.forEach((p, i) => {
     const x = 4.75 + i * 1.65, col = p.color || accent;
     rbox(1.4, 0.05, 0.7, std({ color: '#d9dde3', rough: 0.4, metal: 0.2 }), x, 0.76, -6.8, L);
@@ -274,10 +276,25 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     const pm = std({ map: T.gameCover(p.title, p.subtitle, col, p.tech[0] ?? 'project', i + 3), rough: 0.5, emissive: '#ffffff', ei: 0.35 });
     pm.emissiveMap = pm.map;
     plane(0.26, 0.36, pm, 0, 0, 0.017, 0, mon);
-    rbox(0.98, 1.34, 0.04, black, x, 2.25, -7.15, L, 0.01);
-    const poster = plane(0.92, 1.28, (() => { const m = pm.clone(); m.emissiveIntensity = 0.12; return m; })(), x, 2.25, -7.12, 0, L);
-    click(`project:${i}`, poster, p.title);
-    anchor(`poster:${i}`, x, 2.0, -7.1, L);
+    // the real app, on a big wall screen (16:10), with a name plate above it
+    const SW = 1.5, SH = SW * 0.625;
+    rbox(SW + 0.05, SH + 0.05, 0.05, black, x, 1.95, -7.15, L, 0.012);
+    const sm = new MeshBasicMaterial({ color: new Color(0.3, 0.3, 0.3), map: T.gameCover(p.title, p.subtitle, col, p.tech[0] ?? 'project', i + 3) });
+    if (p.image) new TextureLoader().load(p.image, (t) => {
+      const im = t.image as HTMLImageElement, k = im.width / im.height / 1.6;   // fill the screen, crop the rest from the bottom / right
+      t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
+      if (k > 1) t.repeat.set(1 / k, 1); else { t.repeat.set(1, k); t.offset.set(0, 1 - k); }
+      sm.map?.dispose(); sm.map = t; sm.needsUpdate = true;
+    }, undefined, () => { /* keep the cover art */ });
+    const screen = plane(SW, SH, sm, x, 1.95, -7.12, 0, L);
+    wallScreens.push(sm);
+    const plate = T.tex(768, 128, (q, w, h) => {
+      q.clearRect(0, 0, w, h); q.fillStyle = col; q.fillRect(0, h - 10, w, 6);
+      q.fillStyle = '#fff'; q.font = '800 66px Inter, "Segoe UI", sans-serif'; q.textAlign = 'left'; q.fillText(p.title, 6, 84);
+    });
+    plane(SW, 0.25, new MeshBasicMaterial({ map: plate, transparent: true, color: new Color(0.85, 0.85, 0.85) }), x, 2.62, -7.15, 0, L);
+    click(`project:${i}`, screen, `${p.title}: open the full case study`);
+    anchor(`poster:${i}`, x, 1.9, -7.1, L);
     add(new CylinderGeometry(0.03, 0.03, 0.1, 12), std({ color: '#f5f5f5', rough: 0.4 }), x + 0.45, 0.84, -6.65, L);
   });
   const labScr = at(L, 10.38, -4.0, 'w'); labScr.position.y = 1.7;
@@ -471,7 +488,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   });
 
   return {
-    anchors, clickables, led, rugGlow, neon, screens, codeTex, carts, slot, skillNodes, trophies, frames, signs, rackLeds, stationGlow,
+    anchors, clickables, led, rugGlow, neon, screens, codeTex, carts, slot, skillNodes, trophies, frames, signs, rackLeds, stationGlow, wallScreens,
     doorbell: bell, clock: { tex: clockTex, draw: drawClock }, timeline,
   };
 }

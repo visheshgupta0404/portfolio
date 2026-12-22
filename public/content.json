@@ -84,7 +84,9 @@
       "live": "",
       "shape": "check",
       "color": "#6ee7a8",
-      "visible": true
+      "visible": true,
+      "details": "## The problem\nWhen a service breaks at 3 AM, the fix usually lives in someone's head or an old chat thread. So the engineer on call starts from zero, and often repeats the steps that made things worse last time.\n\n## What we built\nAn AI on-call teammate that remembers. It recalls what worked in past incidents (and what made them worse), suggests one fix, and waits for a human to approve it.\n\nBuilt as a team of three with Vedansh Mathur and Vishal Verma.\n\n## How it works\n1. Triage: finds out what broke\n2. Recall: looks up lessons from past incidents\n3. Fixer: suggests a fix from an allowed list\n4. Human: approves it, or hands it to a senior\n5. Scribe: saves the lesson for next time\n\n## The result\n- 3 → 1 | tries to fix the same outage, memory off vs on\n- 5 of 5 | runs fixed on the first try with memory on\n- 35 | automated tests, run on every push\n\nMeasured on a repeatable demo outage, not on production traffic.\n\n## Under the hood\n![Memory off took 3 tries and went to a senior; memory on fixed it in 1 try](/projects/fixonce-memory.webp)\n\n- Human in control: the AI can only pick from an allowed list of actions, and nothing runs without approval.\n- Privacy: emails, IPs, secrets, card and phone numbers are masked in logs before any agent reads them.\n- When the same incident keeps coming back, a fifth agent flags it and suggests a permanent fix.\n- Works offline: without API keys, built-in rules and a stand-in memory run the full demo.",
+      "image": "/projects/fixonce.webp"
     },
     {
       "slug": "scholarship-keep",
@@ -103,7 +105,9 @@
       "live": "https://scholarship-keep.visheshg990.workers.dev",
       "shape": "checklist",
       "color": "#ffc46b",
-      "visible": true
+      "visible": true,
+      "details": "## The problem\nScholarship renewal rules hide inside long PDFs and blurry scans. Miss one condition, one document or one date, and a student can lose the scholarship.\n\n## What I built\nAn app that turns those documents into a clear checklist in English and Hindi. Every step links to the exact line it came from, so nobody has to trust the AI blindly.\n\nI built it solo for the Edvinci AI Hackathon 2026.\n\n## How it works\n1. Upload: a PDF, a scan or a photo\n2. Read: OCR pulls out the text and flags words it isn't sure about\n3. Understand: AI turns rules into conditions, actions and dates\n4. Verify: each step must match a real quote from the source\n5. Act: a checklist, calendar dates and a printable plan\n\n## The result\n- 130+ | automated tests\n- 2 | languages: English and Hindi\n- Live | public app, submitted to the hackathon\n\nIt explains the rules. It never decides who is eligible, and the app says so.\n\n## Under the hood\n![A requirement shown next to the exact quote in the source PDF](/projects/scholarship-keep-source.webp)\n\n- If a quote can't be matched to the document, the answer is held back or marked \"needs review\".\n- Upload a revised notice and it shows what changed, before and after, without silently replacing your plan.\n- Simple view shows one action at a time, with read-aloud where the device has a voice for it.\n- API keys stay on the server, in a Cloudflare Worker.",
+      "image": "/projects/scholarship-keep.webp"
     },
     {
       "slug": "syncora",
@@ -123,7 +127,9 @@
       "live": "https://syncoramoments.pages.dev",
       "shape": "rings",
       "color": "#b69bff",
-      "visible": true
+      "visible": true,
+      "details": "## The problem\nWhen friends move to different cities, it's the ordinary evenings you miss. Counting \"3, 2, 1, play\" on a call never stays in sync for long.\n\n## What I built\nPrivate rooms where up to 6 people watch and listen to YouTube together, with a shared playlist and live chat. You join with a link, and it installs like an app on Android and iPhone.\n\nA solo full-stack project.\n\n## How it works\n1. Room: a private invite link, up to 6 people\n2. Shared state: play, pause and seek are saved once for everyone\n3. Realtime: Supabase streams each change to every device\n4. Compare: each device checks its player against the room\n5. Correct: more than a second off, and it fixes itself\n\n## The result\n- 1 sec | drift allowed before a device corrects itself\n- 60 | automated tests, including database permissions\n- Live | installable app on Cloudflare Pages\n\n## Under the hood\n- The hard part was telling a real seek apart from normal drift, so the room never fights a user who jumped on purpose.\n- Row-level security protects every table, and tests check those permissions on an in-memory Postgres.\n- The YouTube search key stays on the server, with per-guest and daily limits.\n- Sign-up is protected by Cloudflare Turnstile.",
+      "image": "/projects/syncora.webp"
     },
     {
       "slug": "roleradar",
@@ -143,7 +149,9 @@
       "live": "",
       "shape": "radar",
       "color": "#5ee0d6",
-      "visible": true
+      "visible": true,
+      "details": "## The problem\n\"What should I learn next?\" Most students guess, or follow whatever is trending. I wanted an answer from real job ads in India, with proof.\n\n## What I built\nPick one of 13 tech roles and add the skills you have. RoleRadar compares them with real job ads and shows what to learn next, with the exact job text behind every number.\n\n## How it works\n1. Collect: job ads from public APIs, with retries and a daily cache\n2. Clean: validate, normalise and remove repeated ads\n3. Extract: find skills, and skip lines like \"no Java needed\"\n4. Compare: job demand against your own skills\n5. Prove: every count links back to the job ad\n\n## The result\n- 400+ | India job ads collected\n- 13 | tech roles covered\n- 101 | automated tests on Python 3.11 to 3.14\n\nA working local app. There is an ML classifier too, but it stays switched off until it is measured on human-labelled data.\n\n## Under the hood\n![Skill demand page with a bar for each skill (example data)](/projects/roleradar-demand.webp)\n\n- Python and SQLite with version history, so the same ads can be imported again safely.\n- Exports to DuckDB and Parquet for analysis, plus data-quality checks.\n- Repeated ads are caught with TF-IDF similarity.\n- CI also builds the Docker image and smoke-tests it.",
+      "image": "/projects/roleradar.webp"
     },
     {
       "slug": "trioplan",

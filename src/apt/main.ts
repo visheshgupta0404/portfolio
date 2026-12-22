@@ -19,11 +19,15 @@ import { setupTracking, track } from '../ui/track';
 import { loadAvatar } from './avatar';
 import { materialsIn, mergeStatic, shareMaterials } from './merge';
 import { setupEditorEntry } from '../editor/entry';
-import { buildAptActs, type AptAct } from './acts';
+import { buildAptActs, githubBlocks, type AptAct } from './acts';
 import { buildShell } from './shell';
 import { furnish } from './furnish';
-import { DOORS, ROOMS, doorPoints, roomAt, route, room as roomDef, type RoomId } from './layout';
-import { buildTimeline, type TourPart } from './timeline';
+import { DOORS, ROOMS, doorPoints, roomAt, room as roomDef, type RoomId } from './layout';
+import { buildRail, roomName, type Sample, type TourPart } from './rail';
+import { createPlayer } from './player';
+import { createCard, h as mk, openCaseStudy } from './card';
+import { wordCount, type Block } from '../data/casestudy';
+import type { GithubStats } from '../data/types';
 import { createMinimap } from './minimap';
 import { openPanel } from './panel';
 import '../game/game.css';
@@ -105,7 +109,7 @@ async function boot() {
   const hemi = new HemisphereLight('#9aa8d0', '#1a1420', 0.5); scene.add(hemi);
   const sun = new DirectionalLight('#ffb070', 2.4);
   sun.position.set(-26, 12, 4); sun.target.position.set(-4, 0, 0); scene.add(sun, sun.target);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
+  sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 12, bottom: -12, near: 2, far: 60 });
   const key = new PointLight('#ffd7a8', 9, 10, 1.4); key.position.set(-7, 2.9, 4); scene.add(key);
   const accentL = new PointLight('#8b5cf6', 6, 9, 1.6); accentL.position.set(-7, 2.6, -4); scene.add(accentL);
@@ -137,9 +141,12 @@ async function boot() {
     tickTex.needsUpdate = true;
   };
   let weeks: number[] | null = null;
-  fetch('/api/github', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+  let onGithub = () => {};
+  fetch('/api/github', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d: GithubStats | null) => {
     if (Array.isArray(d?.weeks)) weeks = d.weeks.map(Number);
     if (d?.recent?.[0]?.name) latest = String(d.recent[0].name).slice(0, 40);
+    const live = acts.find((a) => a.key === 'live');
+    if (live && d?.recent?.length && d.languages?.length) { live.steps[0].blocks.push(...githubBlocks(d)); onGithub(); }
   }).catch(() => {});
 
   const guide = new Guide(content.settings.accent);
@@ -156,93 +163,100 @@ async function boot() {
 
   // ---------- the tour timeline ----------
   const chair = new Vector3(-7.4, 0, -5.55);
-  const tour = buildTimeline(acts, chair, route);
-  document.getElementById('g-scroll')!.style.height = `${tour.units * 60 + 100}vh`;
-  const lineMat = new MeshBasicMaterial({ color: new Color('#8b5cf6') });
-  const lines = tour.segs.map((s) => { const g = new TubeGeometry(s.curve, 200, 0.025, 8, false); const m = new Mesh(g, lineMat); m.position.y = 0.03; scene.add(m); return { g, total: g.index!.count }; });
-  // the visitor's walk in: outside → front door → living room → hallway → gaming-room door
-  const walkIn = new CatmullRomCurve3([
-    new Vector3(-5.2, 1.65, 10.4), new Vector3(-5.2, 1.65, 8.2), new Vector3(-5.3, 1.68, 6.4), new Vector3(-6.4, 1.7, 4.0),
-    new Vector3(-7.0, 1.7, 2.1), new Vector3(-7.0, 1.7, 0.5), new Vector3(-7.0, 1.75, -0.6), new Vector3(-6.6, 1.85, -1.9),
-  ], false, 'centripetal');
+  const rail = buildRail(acts.map((a) => ({ cam: a.cam, look: (innerWidth < innerHeight && a.lookPhone) || a.lookAt, at: a.at, steps: a.steps.length })));
+  document.getElementById('g-scroll')!.style.height = `calc(${rail.units.toFixed(2)} * max(60vh, 420px) + 100vh)`;
+  history.scrollRestoration = 'manual'; scrollTo(0, 0);
+  // A thin line of light on the floor runs ahead of you to the next stop.
+  const lineMat = new MeshBasicMaterial({ color: new Color('#8b5cf6'), transparent: true, opacity: 0.9 });
+  const lines = rail.segs.map((s) => {
+    if (s.sameRoom) return null;
+    const pts = s.path.filter((_, i) => i % 3 === 0 || i === s.path.length - 1);
+    const g = new TubeGeometry(new CatmullRomCurve3(pts, false, 'centripetal'), 160, 0.018, 6, false), m = new Mesh(g, lineMat);
+    m.position.y = 0.02; m.visible = false; scene.add(m); return { m };
+  });
 
   // ---------- HUD ----------
   const $ = (id: string) => document.getElementById(id)!;
-  const bubble = $('g-bubble'), card = $('g-card'), bar = $('g-bar'), lvl = $('g-level'), title = $('g-title'), toast = $('g-toast'), intro = $('g-intro');
+  const bubble = $('g-bubble'), card = $('g-card'), title = $('g-title'), toast = $('g-toast'), intro = $('g-intro');
   intro.querySelector('h1')!.textContent = content.profile.name;
   intro.querySelector('p:not(.g-press)')!.textContent = content.profile.headline;
   const el = (tag: string, cls: string, text: string) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
-  let shownCard = -2, shownTitle = -2, toastUntil = 0;
-  const earned = new Set<number>();
-  const showCard = (i: number) => {
-    if (i === shownCard) return;
-    shownCard = i;
-    bubble.classList.toggle('on', i >= 0); card.classList.remove('on');
-    if (i < 0) return;
-    requestAnimationFrame(() => { if (shownCard === i) card.classList.add('on'); });   // replay the line-by-line reveal
-    const a = acts[i];
-    bubble.textContent = a.bubble;
-    card.replaceChildren(el('p', 'g-eyebrow', `${a.act} · ${a.eyebrow}`), el('h2', 'g-heading', a.title), el('p', 'g-body', a.body));
-    if (a.tags?.length) { const t = el('div', 'g-tags', ''); a.tags.forEach((x) => t.append(el('span', 'g-tag', x))); card.append(t); }
-  };
+  let shownTitle = -2, toastUntil = 0;
+  // Lower third while walking into a room: which room, and what it is for.
   const showTitle = (i: number) => {
     if (i === shownTitle) return;
     shownTitle = i;
     title.classList.toggle('on', i >= 0);
-    if (i < 0) return;
-    const a = acts[i];
-    title.replaceChildren(el('p', 'g-act', `─── ${a.act} · ${roomDef(a.room).name} ───`), el('h1', 'g-act-title', a.heading), el('p', 'g-act-sub', a.sub), el('p', 'g-cart', `▶ cartridge: ${a.cart}`));
-  };
-  const award = (i: number) => {
-    if (earned.has(i)) return;
-    earned.add(i);
-    toast.replaceChildren(el('span', 'g-toast-icon', '🏆'), el('span', 'g-toast-k', 'ACHIEVEMENT UNLOCKED'), el('strong', '', acts[i].achievement));
-    toast.classList.add('on'); toastUntil = performance.now() + 2600;
+    if (i >= 0) title.replaceChildren(el('p', 't-k', 'Next room'), el('p', 't-room', roomName(acts[i].room)), el('p', 't-line', acts[i].roomLine));
   };
   const soundBtn = $('g-sound') as HTMLButtonElement;
   soundBtn.addEventListener('click', () => { const on = audio.toggle(); soundBtn.setAttribute('aria-pressed', String(on)); soundBtn.textContent = on ? '♪ ON' : '♪ OFF'; });
   let soundOn = () => soundBtn.getAttribute('aria-pressed') === 'true';
 
-  // ---------- navigation ----------
-  const scrollToUnit = (x: number) => {
-    const max = document.documentElement.scrollHeight - innerHeight;
-    scrollTo({ top: (x / tour.units) * max, behavior: reduced ? 'auto' : 'smooth' });
+  // ---------- moving through the tour ----------
+  const dip = $('a-dip');
+  const dwell = (i: number, s: number) => {
+    const words = wordCount((acts[i].steps[s]?.blocks ?? []).filter((b): b is Block => ['p', 'ul', 'stats', 'flow'].includes(b.t)));
+    return Math.min(11, Math.max(3.6, words / 4 + 1.5));
   };
-  const jumpTo = (i: number) => scrollToUnit(i < 0 ? 0 : tour.holdAt(i));
+  const playBtn = $('p-play'), playIcon = $('p-icon');
+  const player = createPlayer(rail, {
+    dwell, reduced,
+    onPlay: (on) => { document.body.classList.toggle('playing', on); playBtn.setAttribute('aria-label', on ? 'Pause the tour' : 'Play the tour'); playIcon.setAttribute('d', on ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M7 4.5v15l13-7.5z'); },
+    cut: (run) => { dip.classList.add('on'); setTimeout(() => { run(); setTimeout(() => dip.classList.remove('on'), 90); }, reduced ? 0 : 260); },
+  });
+  const jumpTo = (i: number) => (i < 0 ? player.top() : player.go(i, 0));
+  const cardUi = createCard(card, (s) => { player.pause(); if (curAct >= 0) player.go(curAct, s); }, (a) => { player.pause(); track('project', a.project ? content.projects.filter((p) => p.visible !== false)[a.project.index]?.slug ?? '' : ''); openCaseStudy(a); });
+  onGithub = () => cardUi.refresh();
   const map = createMinimap($('a-map'), (r: RoomId) => {
     const i = acts.findIndex((a) => a.room === r);
-    if (r === 'hall') return scrollToUnit(tour.enter + tour.enterLen * 0.6);
     if (i >= 0) jumpTo(i);
   });
-  $('a-start').addEventListener('click', () => scrollToUnit(tour.door + 0.6));
+  // chapter bar: one block per stop, grouped by room, filled as you go
+  const chapters = $('p-chapters'), fills: HTMLElement[] = [], chapBtns: HTMLButtonElement[] = [];
+  acts.forEach((a, i) => {
+    let g = chapters.lastElementChild as HTMLElement | null;
+    if (!g || g.dataset.room !== a.room) { g = mk('div', 'p-room', mk('span', 'p-room-n', roomName(a.room)), mk('div', 'p-segs')); g.dataset.room = a.room; chapters.append(g); }
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'p-seg'; b.setAttribute('aria-label', `Go to ${a.stop}`); b.title = a.stop;
+    const f = mk('span', 'p-fill'); b.append(f); b.style.flexGrow = String(Math.sqrt(a.steps.length));
+    b.addEventListener('click', () => { player.pause(); jumpTo(i); });
+    g.style.flexGrow = String(Number(g.style.flexGrow || 0) + Math.sqrt(a.steps.length));
+    g.lastElementChild!.append(b); fills.push(f); chapBtns.push(b);
+  });
+  playBtn.addEventListener('click', () => player.toggle());
+  $('p-next').addEventListener('click', () => { player.pause(); player.next(); });
+  $('p-prev').addEventListener('click', () => { player.pause(); player.prev(); });
+  const minutes = Math.max(1, Math.round((rail.segs.reduce((n, s, i) => n + s.walk * 1.6 + acts[i].steps.reduce((m, _, k) => m + dwell(i, k) + 1.2, 0), 0)) / 60));
+  $('a-mins').textContent = `${minutes} min`;
+  $('a-start').addEventListener('click', () => player.play(1));
+  const firstProject = acts.findIndex((a) => a.project);
+  const projBtn = $('a-projects'); projBtn.hidden = firstProject < 0; projBtn.addEventListener('click', () => jumpTo(firstProject));
 
   // ---------- text version (screen readers, search engines, no WebGL) ----------
   const textV = $('a-text');
   textV.replaceChildren(el('h2', '', `${content.profile.name}: the story, as text`), ...acts.flatMap((a) => {
     const sec = document.createElement('section');
-    sec.append(el('h3', '', `${a.act}: ${a.heading}`), el('p', '', a.sub), el('h4', '', a.title), el('p', '', a.body));
-    if (a.tags?.length) sec.append(el('p', '', a.tags.join(' · ')));
+    sec.append(el('h3', '', `${roomName(a.room)}: ${a.title}`));
+    if (a.project) sec.append(el('p', '', a.project.subtitle));
+    for (const b of (a.project ? [] : [a.body])) sec.append(el('p', '', b));
+    for (const s of a.project?.sections ?? a.steps.slice(1)) {
+      const text = 'title' in s ? s.title : s.label;
+      sec.append(el('h4', '', text), ...s.blocks.flatMap((b) => (b.t === 'p' ? [b.text] : b.t === 'ul' ? b.items : b.t === 'flow' ? b.items.map((x) => `${x.name}: ${x.text}`) : b.t === 'stats' ? b.items.map((x) => `${x.value} ${x.label}`) : b.t === 'pairs' ? b.items.map((x) => `${x.name}: ${x.text}`) : b.t === 'groups' ? b.items.map((x) => `${x.name}: ${x.tags.join(', ')}`) : [])).map((t) => el('p', '', t)));
+    }
     return [sec];
   }), (() => { const p = el('p', '', 'Short on time? '); const l = document.createElement('a'); l.href = '/resume'; l.textContent = 'Read the one-page essentials.'; p.append(l); return p; })());
 
   // ---------- modes + pause menu ----------
-  // Speedrun: the tour plays itself, a few seconds per stop. Any scroll, key or click hands control back.
-  let auto = false, autoAt = 0;
-  const stopAuto = () => { if (auto) { auto = false; document.body.classList.remove('speedrun'); } };
-  const startAuto = () => { auto = true; autoAt = performance.now() + 1500; document.body.classList.add('speedrun'); scrollToUnit(tour.door + 0.6); };
-  $('a-speed').addEventListener('click', startAuto);
-  addEventListener('wheel', stopAuto, { passive: true });
-  addEventListener('touchstart', stopAuto, { passive: true });
-  const questLog = () => openPanel('Quest log', `${visitedActs.size} of ${acts.length} stops seen · ${secrets.size} of 3 secrets found. Pick a stop to go there.`, acts.map((a, i) => ({
-    label: `${visitedActs.has(i) ? '✓' : '○'}  ${a.act} · ${a.heading}`, run: () => { stopAuto(); jumpTo(i); },
+  const questLog = () => openPanel('All stops', `${visitedActs.size} of ${acts.length} stops seen · ${secrets.size} of 3 secrets found. Pick a stop to go there.`, acts.map((a, i) => ({
+    label: `${visitedActs.has(i) ? '✓' : '○'}  ${roomName(a.room)} · ${a.stop}`, run: () => { player.pause(); jumpTo(i); },
   })));
-  const menu = () => openPanel('Paused', 'The apartment waits for you.', [
-    { label: '▶  Resume', run: () => {} },
-    { label: '📜  Quest log', run: questLog },
-    { label: auto ? '⏸  Stop the speedrun' : '⏩  Speedrun from the start', run: () => (auto ? stopAuto() : startAuto()) },
+  const menu = () => openPanel('Menu', 'Space plays or pauses. → is next, ← is back.', [
+    { label: player.playing ? '⏸  Pause the tour' : '▶  Play the tour', run: () => player.toggle() },
+    { label: '📜  All stops', run: questLog },
+    { label: '⏩  Fast tour (double speed)', run: () => player.fast() },
     { label: soundOn() ? '🔇  Sound off' : '🔊  Sound on', run: () => soundBtn.click() },
     { label: '⚡  Essentials (one page, no 3D)', run: () => { location.href = '/resume'; } },
-    { label: '↺  Restart from the front door', run: () => { stopAuto(); scrollTo({ top: 0, behavior: 'auto' }); } },
+    { label: '↺  Restart from the front door', run: () => { player.pause(); player.top(); } },
   ]);
   $('a-menu').addEventListener('click', menu);
   const visitedActs = new Set<number>();
@@ -316,14 +330,16 @@ async function boot() {
   }).catch(() => {});
   const resumeUrl = () => safeUrl(content.profile.resume) || '/resume';
   addEventListener('click', (e) => {
-    if ((e.target as Element).closest('button,a,dialog,.g-card,.a-map,.a-panel')) return;
+    if ((e.target as Element).closest('button,a,dialog,.g-card,.a-map,.a-panel,.a-player')) return;
     const h = pick();
     if (!h) return;
     track('apt-click', h.key.split(':')[0], true);
     if (h.key === 'cat' && ++catClicks >= 5) { catClicks = 0; catUntil = performance.now() + 1800; say('🐈 *does a backflip*'); secret('Cat Whisperer'); return; }
     if (h.key === 'fridge') { say(FRIDGE[fridgeN++ % FRIDGE.length]); if (fridgeN === FRIDGE.length) secret('Fridge Raider'); return; }
     if (SAY[h.key]) return say(SAY[h.key]);
-    if (h.key === 'chair') return jumpTo(-1);
+    player.pause();
+    if (h.key.startsWith('project:')) { const i = acts.findIndex((a) => a.key === h.key); if (i >= 0) { if (i === curAct) openCaseStudy(acts[i]); else jumpTo(i); } return; }
+    if (h.key === 'chair') return jumpTo(0);
     if (h.key === 'desk') return openTerminal(content, { game: () => openGame(content, () => {}), theme: () => {}, go: () => {}, morph: () => {} });
     if (h.key === 'arcade') return openGame(content, () => {});
     if (h.key === 'resume') { window.open(resumeUrl(), '_blank', 'noopener,noreferrer'); return; }
@@ -334,7 +350,7 @@ async function boot() {
         run: () => { const u = safeUrl(c.url); if (u) window.open(u, '_blank', 'noopener,noreferrer'); },
       })));
     }
-    if (h.key === 'doorbell') { ding(); say('Coming! 🏃'); if (scrollY < 40) setTimeout(() => scrollToUnit(tour.door + 0.6), 900); return; }
+    if (h.key === 'doorbell') { ding(); say('Coming! 🏃'); if (scrollY < 40) setTimeout(() => player.go(0), 900); return; }
     if (h.key.startsWith('trophy:')) { closeUp = Number(h.key.slice(7)); closeUntil = performance.now() + 4200; say(h.label); return; }
     if (h.key.startsWith('frame:') || h.key.startsWith('letter:')) return say(h.label);
     const k = h.key.startsWith('act:') ? acts[Number(h.key.slice(4))]?.key : ACT_OF[h.key] ?? h.key;
@@ -345,28 +361,32 @@ async function boot() {
     if (e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return;
     if (e.key === 'Escape' || e.key === 'p') { e.preventDefault(); menu(); return; }
     if (e.key === 'q') { questLog(); return; }
-    stopAuto();
     if (konami >= 4) return;   // typing the Konami code: don't move the tour
-    const cur = curAct;
-    if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'd') { e.preventDefault(); jumpTo(Math.min(acts.length - 1, cur + 1)); }
-    if (e.key === 'ArrowLeft' || e.key === 'a') { e.preventDefault(); jumpTo(cur - 1); }
+    const onControl = (e.target as Element | null)?.closest?.('button,a,[role=button]');
+    if (e.key === ' ' && !onControl) { e.preventDefault(); player.toggle(); }
+    if (e.key === 'ArrowRight' || e.key === 'd') { e.preventDefault(); player.pause(); player.next(); }
+    if (e.key === 'ArrowLeft' || e.key === 'a') { e.preventDefault(); player.pause(); player.prev(); }
   });
 
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight);
-    camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 64 : 50; camera.updateProjectionMatrix();
+    camera.aspect = innerWidth / innerHeight;
+    // Wide windows: cap the sideways angle, or everything at the edges stretches like a fisheye.
+    camera.fov = innerWidth < innerHeight ? 66 : Math.min(50, MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(43)) / camera.aspect)));
+    camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize); resize();
 
   // ---------- frame ----------
-  const camPos = new Vector3(-5.2, 1.65, 10.4), camLook = new Vector3(-5.2, 1.5, 7);
-  const wantPos = new Vector3(), wantLook = new Vector3(), head = new Vector3(), tmp = new Vector3(), tmp2 = new Vector3(), spotAt = new Vector3(-7.4, 1, -6.9);
-  const tanS = new Vector3(0, 0, -1), sway = new Vector2(), keyAt = new Vector3(-5.2, 2.9, 4), accAt = new Vector3(-7, 2.6, -4);
+  const camPos = new Vector3(-5.2, 1.6, 10.6);
+  const S: Sample = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, stage: 0 }, S2: Sample = { ...S };
+  const head = new Vector3(), tmp = new Vector3(), tmp2 = new Vector3(), spotAt = new Vector3(-7.4, 1, -6.9);
+  const sway = new Vector2(), keyAt = new Vector3(-5.2, 2.9, 4), accAt = new Vector3(-7, 2.6, -4);
   const cA = new Color(), cB = new Color(), cC = new Color(), white = new Color('#ffffff');
   // ---------- quality levels ----------
   const QUALITY = [
-    { name: 'high', pr: Math.min(devicePixelRatio, 1.25), bloom: true, shadowEvery: 2 },
-    { name: 'medium', pr: 1, bloom: true, shadowEvery: 4 },
+    { name: 'high', pr: Math.min(devicePixelRatio, 1.25), bloom: true, shadowEvery: 4 },
+    { name: 'medium', pr: 1, bloom: true, shadowEvery: 8 },
     { name: 'low', pr: 0.75, bloom: false, shadowEvery: 0 },
   ];
   const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
@@ -378,80 +398,101 @@ async function boot() {
     if (!pixelOn) { renderer.setPixelRatio(Q.pr); composer.setPixelRatio(Q.pr); resize(); }
     document.body.dataset.quality = Q.name;
   };
-  let frameNo = 0, bestLvl = 1, pixelUntil = 0, pixelOn = 0, flashedOrigin = false;
-  const lvlUp = $('a-lvlup');
+  let frameNo = 0, pixelOn = 0;
   setQuality(qLevel);
-  let lastHex = '', lastLvl = '', lastBar = -1, smooth = 0, walked = 0, lastU = 0, facing = Math.PI, curAct = -1, lastClock = 0, lastTick = 0;
+  let lastHex = '', lastX = 0, facing = Math.PI, curAct = -1, lastClock = 0, lastTick = 0, arrivedAt = 0, arrived = -1, lastWhere = '';
   const clock0 = performance.now();
   const visited = new Set<RoomId>();
-  const lookPoint = (a: AptAct, into: Vector3) => (a.look === 'camera' ? into.copy(camPos) : F.anchors[a.look].getWorldPosition(into));
+  const where = $('p-where'), cue = $('p-cue');
   const dist2 = (r: (typeof ROOMS)[number], p: Vector3) => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.z0 - p.z, 0, p.z - r.z1));
+  const ss = MathUtils.smoothstep;
+  /** How far the picture moves over so the exhibit sits in the space the panel leaves free. */
+  const shift = { x: 0, y: 0 };
+  const measureShift = () => {
+    if (innerWidth < 760) { shift.x = 0; shift.y = 0.21; } else { shift.x = Math.min(0.2, (card.offsetLeft + card.offsetWidth) / 2 / innerWidth); shift.y = 0; }
+  };
+  addEventListener('resize', measureShift); measureShift();
 
+  // Rehearsal: play the whole route once, a few frames per room, behind the boot screen. Every room
+  // is then already prepared by the graphics card, so nothing stalls mid-walk.
+  const rehearse: number[] = [0, 0.5];
+  rail.segs.forEach((s, i) => { for (const k of i === 0 ? [0.05, 0.2, 0.3, 0.42, 0.55, 0.7, 0.85] : s.sameRoom ? [] : [0.25, 0.45, 0.6, 0.8]) rehearse.push(s.start + s.walk * k); rehearse.push(rail.stepX(i, 0)); });
+  rehearse.push(0, 0);
+  const takes = rehearse.length, bootBar = bootEl?.querySelector<HTMLElement>('.a-boot-bar span');
   let prevT = performance.now(), lastBubble = '';
-  const lookDir = new Vector3();
+  let rehearsing = true;
+  const t0Boot = performance.now();
+  const curtainUp = () => {
+    performance.measure('rehearsal', { start: t0Boot, end: performance.now() });
+    bootStep(3);
+    setTimeout(() => { bootEl?.classList.add('gone'); setTimeout(() => bootEl?.remove(), 700); }, reduced ? 0 : 250);
+  };
   const frame = (now: number) => {
     const t = (now - clock0) / 1000;
     // Time-based smoothing: same feel at 30, 60 or 144 fps (k is the per-frame amount at 60 fps).
     const dt = Math.min(0.1, Math.max(0, (now - prevT) / 1000)); prevT = now;
     const sm = (k: number) => (reduced ? 1 : 1 - Math.pow(1 - k, dt * 60));
-    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    smooth += (Math.min(1, scrollY / max) - smooth) * sm(0.09);
-    if (Math.abs(smooth - lastBar) > 0.0005) { lastBar = smooth; bar.style.transform = `scaleX(${smooth})`; }
-    const x = smooth * tour.units;
-    const part: TourPart = tour.at(x);
+    const x = rehearse.length ? rehearse.shift()! : player.tick(dt);
+    const part: TourPart = rail.at(x);
+    const moved = Math.abs(x - lastX), dir = x >= lastX ? 1 : -1; lastX = x;
+    rail.sample(x, S);
+    camPos.set(S.x, S.y, S.z);
 
-    // ---------- guide ----------
-    let pose: Pose = sitPose(t), stopIdx = -1, actIdx = 0, blendK = 1, holdK = 0, titleIdx = -1;
-    if (part.kind === 'door' || part.kind === 'enter') {
-      guide.root.position.copy(chair); facing = Math.PI;
-    } else if (part.kind === 'stand') {
-      const k = MathUtils.smoothstep(part.k, 0.1, 1);
-      pose = k < 0.02 ? sitPose(t) : mixPose(sitPose(t), STAND, k);
-      guide.root.position.lerpVectors(chair, tour.segs[0].curve.getPoint(0), Math.max(0, (k - 0.6) / 0.4));
-      facing = MathUtils.lerp(Math.PI, Math.PI * 0.8, k);
-      titleIdx = part.k > 0.15 ? 0 : -1;
-    } else {
-      const seg = (part as Extract<TourPart, { act: number }>).act, a = acts[seg], c = tour.segs[seg].curve;
-      actIdx = seg;
-      if (part.kind === 'walk') {
-        const k = MathUtils.smootherstep(part.k, 0, 1);
-        blendK = seg === 0 ? 1 : k;
-        const u = Math.min(0.9999, k);
-        const p = c.getPointAt(u), tan = c.getTangentAt(u);
-        walked += Math.abs(u - lastU) * tour.segs[seg].len * 3.4; lastU = u;
-        guide.root.position.copy(p);
-        facing = Math.atan2(tan.x, tan.z);
-        tanS.lerp(tan, sm(0.08)).normalize();
-        pose = mixPose(STAND, walkPose(walked), Math.min(1, Math.min(part.k, 1 - part.k) * 6));
-        if (part.k < 0.75 && seg > 0 && acts[seg - 1].room !== a.room) titleIdx = seg;
-        if (part.k > 0.85) stopIdx = seg;
-      } else {
-        lastU = 0;
-        holdK = part.k;
-        guide.root.position.copy(c.getPointAt(0.9999));
-        const look = lookPoint(a, tmp);
-        facing = Math.atan2(look.x - guide.root.position.x, look.z - guide.root.position.z);
-        pose = a.pose === 'wave' ? wavePose(t) : a.pose === 'point' ? pointPose(t) : talkPose(t);
-        stopIdx = seg;
-        if (holdK > 0.25) award(seg);
+    // ---------- where we are ----------
+    const early = part.kind === 'door' || (part.kind === 'walk' && part.act === 0);
+    const actIdx = part.kind === 'door' ? 0 : part.act, A = acts[actIdx], P = acts[Math.max(0, actIdx - 1)], seg = rail.segs[actIdx];
+    const holding = part.kind === 'hold', holdK = holding ? part.k : 0;
+    // The panel opens as you arrive, not after.
+    const stopIdx = holding || (part.kind === 'walk' && part.k > 0.88) ? actIdx : -1;
+    const step = holding ? rail.stepAt(x) : 0;
+    curAct = part.kind === 'door' ? -1 : actIdx;
+    const blendK = part.kind === 'walk' && actIdx > 0 ? ss(part.k, 0.25, 0.8) : 1;
+
+    // ---------- the host: always waiting at the next stop, never in the way ----------
+    let pose: Pose = STAND;
+    const toCam = () => Math.atan2(camPos.x - guide.root.position.x, camPos.z - guide.root.position.z);
+    const spotOf = (i: number, into: Vector3) => into.set(acts[i].at[0], 0, acts[i].at[1]);
+    const present = (i: number) => {
+      spotOf(i, guide.root.position);
+      const a = acts[i], c = toCam();
+      facing = c;
+      if (a.look !== 'camera') { F.anchors[a.look].getWorldPosition(tmp); const l = Math.atan2(tmp.x - guide.root.position.x, tmp.z - guide.root.position.z); facing = c + Math.atan2(Math.sin(l - c), Math.cos(l - c)) * 0.42; }
+      return a.pose === 'wave' ? wavePose(t) : a.pose === 'point' ? pointPose(t) : talkPose(t);
+    };
+    if (early) {
+      // At his desk until you come through the door, then he gets up to greet you.
+      const k = part.kind === 'walk' ? part.k : 0, up = ss(k, 0.66, 0.8), go = ss(k, 0.76, 0.95);
+      guide.root.position.lerpVectors(chair, spotOf(0, tmp2), go);
+      facing = MathUtils.lerp(Math.PI, toCam() < 0 ? toCam() + Math.PI * 2 : toCam(), ss(k, 0.7, 0.92));
+      pose = up <= 0 ? sitPose(t) : go > 0 && go < 1 ? walkPose(go * 6) : go >= 1 ? wavePose(t) : mixPose(sitPose(t), STAND, up);
+    } else if (part.kind === 'walk' && seg.sameRoom) {
+      // Next exhibit in the same room: he strolls along beside you.
+      const u = ss(part.k, 0.05, 0.85), a = spotOf(actIdx - 1, tmp), b = spotOf(actIdx, tmp2), d = a.distanceTo(b);
+      const heading = Math.atan2(b.x - a.x, b.z - a.z), mid = Math.min(1, Math.min(u, 1 - u) * 6);
+      if (u <= 0) pose = present(actIdx - 1);
+      else if (u >= 1) pose = present(actIdx);
+      else {
+        const arriving = present(u < 0.5 ? actIdx - 1 : actIdx), rest = facing;
+        guide.root.position.lerpVectors(spotOf(actIdx - 1, tmp), tmp2, u);
+        facing = rest + Math.atan2(Math.sin(heading - rest), Math.cos(heading - rest)) * mid;
+        pose = mixPose(arriving, walkPose(u * d * 3.4), mid);
       }
-    }
-    curAct = stopIdx >= 0 ? stopIdx : part.kind === 'walk' ? part.act - 1 : -1;
-    if (now < sayUntil && part.kind !== 'door' && part.kind !== 'enter') { pose = wavePose(t); facing = Math.atan2(camPos.x - guide.root.position.x, camPos.z - guide.root.position.z); }
-    guide.root.rotation.y += Math.atan2(Math.sin(facing - guide.root.rotation.y), Math.cos(facing - guide.root.rotation.y)) * sm(0.15);
+    } else if (part.kind === 'walk') pose = present(part.k < (seg.swap < 0 ? 0.5 : seg.swap) ? actIdx - 1 : actIdx);   // changes rooms while out of sight
+    else pose = present(actIdx);
+    if (now < sayUntil && !early) { pose = wavePose(t); facing = toCam(); }
+    const turnBy = Math.atan2(Math.sin(facing - guide.root.rotation.y), Math.cos(facing - guide.root.rotation.y));
+    guide.root.rotation.y += turnBy * (moved > 0.5 ? 1 : sm(0.15));
     guide.apply(pose);
     avatarPose?.(pose);
     head.copy(guide.root.position).setY(1.45);
 
     // ---------- act theme ----------
-    const A = acts[actIdx], P = acts[Math.max(0, actIdx - 1)];
     const color = cA.set(P.color).lerp(cB.set(A.color), blendK);
     F.led.emissive.copy(color); F.rugGlow.emissive.copy(color);
     accentL.color.copy(color); lineMat.color.copy(color).multiplyScalar(2.2);
     const hex = color.getHexString();
     if (hex !== lastHex) { lastHex = hex; document.documentElement.style.setProperty('--act', `#${hex}`); }
-    const early = part.kind === 'door' || part.kind === 'enter' || part.kind === 'stand';
-    const sa = SKY[early ? 'sunset' : P.sky], sb = SKY[early ? 'sunset' : A.sky], k = early ? 1 : blendK;
+    const sa = SKY[P.sky], sb = SKY[A.sky], k = blendK;
     const mix = (p: number, q: number) => p + (q - p) * k;
     shell.sky.top.set(sa.top).lerp(cC.set(sb.top), k); shell.sky.bottom.set(sa.bottom).lerp(cC.set(sb.bottom), k);
     sun.color.set(sa.sun).lerp(cC.set(sb.sun), k); sun.intensity = mix(sa.si, sb.si);
@@ -459,47 +500,49 @@ async function boot() {
     (shell.sky.moon.material as { opacity: number }).opacity = mix(sa.moon, sb.moon);
     shell.sky.windows.opacity = mix(sa.city, sb.city);
     shell.sky.skyline.color.copy(shell.sky.bottom).multiplyScalar(0.12);
-    const stage = early ? 0.2 : stopIdx >= 0 ? 1 : 0.55;
-    hemi.intensity = mix(sa.hemi, sb.hemi) * (1 - stage * 0.35);
+    const stage = 0.2 + 0.8 * S.stage;
+    hemi.intensity = mix(sa.hemi, sb.hemi) * (1.15 - stage * 0.35);
 
     // lights follow the camera's room (key) and the act's room (accent + spot)
-    const camRoom = roomAt(camPos.x, camPos.z) ?? roomAt(head.x, head.z) ?? 'living';
-    const kr = roomDef(camRoom);
+    const camRoom = roomAt(camPos.x, camPos.z);
+    const kr = roomDef(camRoom ?? 'living');
     keyAt.lerp(tmp2.set((kr.x0 + kr.x1) / 2, 2.9, (kr.z0 + kr.z1) / 2), sm(0.06));
     key.position.copy(keyAt); key.color.lerp(cC.set(kr.light), sm(0.08));
-    key.intensity = camRoom === 'hall' ? 5 : camRoom === 'outside' as RoomId ? 3 : 8 - stage * 2.5;
-    const ar = roomDef(early ? 'gaming' : A.room);
+    key.intensity += ((camRoom === 'hall' ? 5 : camRoom === null ? 3 : 8 - stage * 2) - key.intensity) * sm(0.08);
+    const lit = blendK > 0.5 ? A : P, ar = roomDef(lit.room);
     accAt.lerp(tmp2.set((ar.x0 + ar.x1) / 2, 2.6, (ar.z0 + ar.z1) / 2), sm(0.06));
     accentL.position.copy(accAt); accentL.intensity = 5 + stage * 2;
-    spotAt.lerp(F.anchors[early ? 'desk' : A.spot].getWorldPosition(tmp2), sm(0.06));
+    spotAt.lerp(F.anchors[lit.spot].getWorldPosition(tmp2), sm(0.06));
     spot.target.position.copy(spotAt);
     spot.position.set(MathUtils.lerp(accAt.x, spotAt.x, 0.4), 3.05, MathUtils.lerp(accAt.z, spotAt.z, 0.4));
     spot.color.copy(white).lerp(color, 0.35);
-    spot.intensity = early ? 8 : 8 + stage * 8;   // the spot sits ~1 m from its target: more washes posters out under bloom
+    spot.intensity = 8 + stage * 7;   // the spot sits ~1 m from its target: more washes posters out under bloom
 
-    // ---------- rooms: draw only what's near, fade walls in the way, open doors ----------
+    // ---------- rooms: draw only what's near; doors open before you reach them ----------
+    let shadowDue = frameNo < 2, doorsMoving = false;
     for (const r of ROOMS) {
-      const near = dist2(r, camPos) < 5.5 || dist2(r, head) < 3 || r.id === 'hall';
-      if (shell.rooms[r.id].visible !== near) shell.rooms[r.id].visible = near;
+      const near = dist2(r, camPos) < 5.5 || r.id === 'hall';
+      if (shell.rooms[r.id].visible !== near) { shell.rooms[r.id].visible = near; shadowDue = true; }
     }
-    shell.fadeWalls(camPos, early ? camPos : head);
+    rail.sample(x + 1.0 * dir, S2);
     for (const d of shell.doors) {
       const m = doorPoints(d.def).mid;
-      const nearC = Math.hypot(camPos.x - m[0], camPos.z - m[1]), nearG = Math.hypot(head.x - m[0], head.z - m[1]);
-      d.want = d.def.b === 'outside' ? (part.kind === 'door' ? MathUtils.smoothstep(part.k, 0.45, 0.95) : 1) : nearC < 2.4 || nearG < 2.2 ? 1 : 0;
-      d.open += (d.want - d.open) * sm(0.07);
+      const nearC = Math.hypot(camPos.x - m[0], camPos.z - m[1]), soon = Math.hypot(S2.x - m[0], S2.z - m[1]);
+      d.want = d.def.b === 'outside' ? (part.kind === 'door' ? ss(part.k, 0.3, 0.9) : 1) : nearC < 1.7 || soon < 1.5 ? 1 : 0;
+      const swing = (d.want - d.open) * (moved > 0.5 ? 1 : sm(0.07));
+      d.open += swing; if (Math.abs(swing) > 0.001) doorsMoving = true;
       d.leaf.rotation.y = d.open * 1.55;
     }
-    const cur = early ? null : A.room, nxt = acts[Math.min(acts.length - 1, actIdx + 1)].room;
-    for (const s of F.signs) { const on = s.room === cur ? 1.5 : s.room === nxt ? 0.9 : 0.35; s.mat.color.setScalar(s.mat.color.r + (on - s.mat.color.r) * 0.08); }
-    const fx = early ? camPos : head;
-    for (const f of F.frames) { const near = Math.abs(fx.x - f.x) < 1.8 && Math.abs(fx.z) < 2.2 ? 0.55 : 0.04; f.mat.emissiveIntensity += (near - f.mat.emissiveIntensity) * sm(0.06); }
+    const nxt = acts[Math.min(acts.length - 1, actIdx + 1)].room;
+    for (const s of F.signs) { const on = s.room === A.room ? 1.5 : s.room === nxt ? 0.9 : 0.35; s.mat.color.setScalar(s.mat.color.r + (on - s.mat.color.r) * sm(0.08)); }
+    for (const f of F.frames) { const near = Math.abs(camPos.x - f.x) < 2.2 && Math.abs(camPos.z) < 2.2 ? 0.55 : 0.04; f.mat.emissiveIntensity += (near - f.mat.emissiveIntensity) * sm(0.06); }
 
     // ---------- screens ----------
     const blink = Math.floor(t * 2) % 2 === 0;
     const idle = (id: SId) => acts.find((a) => a.screenId === id)!;
     for (const id of ['gaming', 'study', 'lab', 'trophy', 'server'] as SId[]) {
       const a = !early && A.screenId === id ? A : acts.slice(0, actIdx + 1).reverse().find((q) => q.screenId === id) ?? idle(id);
+      if (!a) continue;
       const hp = a.screen === 'boss' && a === A ? (stopIdx === actIdx ? 1 - holdK * 0.9 : 1) : a.screen === 'boss' && acts.indexOf(a) < actIdx ? 0.1 : 1;
       if (shell.rooms[a.room].visible) scr[id].draw(a, hp, blink, weeks);
     }
@@ -508,34 +551,36 @@ async function boot() {
       if (F.screens.living.map !== tickTex) { F.screens.living.map = tickTex; F.screens.living.needsUpdate = true; }
       if (shell.rooms.living.visible && now - lastTick > 80) { lastTick = now; drawTicker(t); }
     }
+    F.wallScreens.forEach((m, i) => { const on = A.project?.index === i && blendK > 0.4 ? 0.82 : 0.34; m.color.setScalar(m.color.r + (on - m.color.r) * sm(0.07)); });
     const skillsIdx = acts.findIndex((a) => a.key === 'skills');
-    const skillP = actIdx > skillsIdx ? 1 : actIdx === skillsIdx && stopIdx === actIdx ? holdK * 1.2 : 0;
+    const skillP = actIdx > skillsIdx ? 1 : actIdx === skillsIdx && stopIdx === actIdx ? holdK * 1.6 : 0;
     F.skillNodes.forEach((m, i) => m.color.set('#22d3ee').multiplyScalar(skillP * F.skillNodes.length > i ? 2.4 : 0.25));
     const coop = A.key === 'coop' && stopIdx === actIdx;
     F.trophies.forEach((tr, i) => {
-      tr.glow.emissiveIntensity += (((coop && holdK * F.trophies.length * 1.3 > i) || i === closeUp ? 0.9 : 0) - tr.glow.emissiveIntensity) * sm(0.1);
+      tr.glow.emissiveIntensity += (((coop && holdK * F.trophies.length * 1.6 > i) || i === closeUp ? 0.9 : 0) - tr.glow.emissiveIntensity) * sm(0.1);
       const up = i === closeUp && now < closeUntil;
       tr.mesh.position.lerp(tmp2.copy(tr.home).setZ(up ? tr.home.z + 0.5 : tr.home.z).setY(up ? tr.home.y + 0.1 : tr.home.y), sm(0.1));
       tr.mesh.rotation.y = up ? t * 2 : tr.mesh.rotation.y * (1 - sm(0.1));
     });
     if (now > closeUntil) closeUp = -1;
     F.rackLeds.forEach((m, i) => m.color.set(Math.sin(t * (5 + i * 3) + i) > 0 ? '#22c55e' : '#0b3d1e').multiplyScalar(2));
-    F.stationGlow.forEach((m, i) => { m.emissiveIntensity = A.key === `project:${i}` ? 2.4 : acts.findIndex((a) => a.key === `project:${i}`) < actIdx ? 1.2 : 0.3; });
+    F.stationGlow.forEach((m, i) => { const on = A.key === `project:${i}` ? 2.4 : acts.findIndex((a) => a.key === `project:${i}`) < actIdx ? 1.2 : 0.3; m.emissiveIntensity += (on - m.emissiveIntensity) * sm(0.08); });
     F.carts.forEach((c, i) => c.mesh.position.lerp(!early && i === actIdx ? F.slot : c.home, sm(0.08)));
     F.neon.color.set('#ff4fd8').multiplyScalar(2.2 * (0.96 + Math.sin(t * 3) * 0.04));
     F.codeTex.offset.y = reduced ? 0 : (t * 0.035) % 1;
     if (now - lastClock > 10000) { lastClock = now; F.clock.draw(); }
 
     // ---------- HUD ----------
-    showCard(stopIdx);
-    if (stopIdx >= 0) visitedActs.add(stopIdx);
-    // Wow moments: LEVEL UP burst on a new level; a short 8-bit flashback as the origin story opens.
-    if (stopIdx >= 0 && A.level > bestLvl) {
-      bestLvl = A.level;
-      if (!reduced) { lvlUp.textContent = `LEVEL UP · LVL ${A.level}`; lvlUp.classList.remove('on'); void lvlUp.offsetWidth; lvlUp.classList.add('on'); }
-    }
-    if (!reduced && !flashedOrigin && stopIdx >= 0 && A.key === 'origin') { flashedOrigin = true; pixelUntil = now + 1600; }
-    const wantPixel = now < pixelUntil ? 0.18 : eightBit ? 0.3 : 0;
+    cardUi.show(stopIdx >= 0 ? A : null, step);
+    if (holding) visitedActs.add(actIdx);
+    if (stopIdx !== arrived) { arrived = stopIdx; arrivedAt = now; }
+    showTitle(part.kind === 'walk' && !seg.sameRoom && part.k > 0.04 && part.k < 0.8 ? actIdx : -1);
+    const next = acts[actIdx + 1];
+    const w = part.kind === 'door' ? 'Front door|Scroll to open the door' : !holding ? `Walking to: ${A.stop}|${seg.sameRoom ? '' : roomName(A.room)}`
+      : `${A.stop}${A.steps.length > 1 ? ` · ${A.steps[step].label}` : ''}|${step < A.steps.length - 1 ? `Scroll for: ${A.steps[step + 1].label}` : next ? `Scroll to walk to: ${next.stop}` : 'End of the tour'}`;
+    if (w !== lastWhere) { lastWhere = w; const [p, q] = w.split('|'); where.textContent = p; cue.textContent = q; chapBtns.forEach((b, i) => b.setAttribute('aria-current', String(i === curAct))); }
+    fills.forEach((f, i) => { const s = rail.segs[i], h0 = s.start + s.walk * 0.88, p = MathUtils.clamp((x - h0) / (s.end - h0), 0, 1); f.style.transform = `scaleX(${p.toFixed(3)})`; });
+    const wantPixel = eightBit ? 0.3 : 0;
     if (wantPixel !== pixelOn) {
       pixelOn = wantPixel;
       renderer.setPixelRatio(wantPixel || Q.pr); composer.setPixelRatio(wantPixel || Q.pr); resize();
@@ -546,26 +591,18 @@ async function boot() {
       catObj.position.y = catY + (ck ? Math.sin(ck * Math.PI) * 0.45 : 0);
       catObj.rotation.z = ck ? ck * Math.PI * 2 : 0;
     }
-    if (auto && now > autoAt) {
-      if (stopIdx === actIdx && stopIdx >= 0) {
-        if (stopIdx >= acts.length - 1) stopAuto();
-        else { jumpTo(stopIdx + 1); autoAt = now + 6500; }
-      } else if (x < tour.holdAt(0) - 0.05) { jumpTo(0); autoAt = now + 9000; }
-    }
-    showTitle(titleIdx);
-    const calling = part.kind === 'enter' && part.k > 0.25 && part.k < 0.8;
-    if (now < sayUntil || calling) { bubble.textContent = calling ? 'In here! 👋 Come in, come in.' : sayLine; bubble.classList.add('on'); shownCard = -3; }
-    else if (shownCard === -3) showCard(stopIdx);
+    // One short line from the host as you arrive; the panel carries the explanation.
+    const greet = stopIdx >= 0 && step === 0 && now - arrivedAt < 4600 && !(A.project && A.project.index > 0);
+    const line = now < sayUntil ? sayLine : greet ? A.bubble : '';
+    if (line) bubble.textContent = line;
+    bubble.classList.toggle('on', !!line);
     if (toastUntil && now > toastUntil) { toast.classList.remove('on'); toastUntil = 0; }
-    const lv = `LVL ${early ? 1 : A.level}/9`;
-    if (lv !== lastLvl) { lastLvl = lv; lvl.textContent = lv; }
-    intro.classList.toggle('gone', x > 0.08);
-    document.body.classList.toggle('at-door', x < 0.08);
-    audio.setTyping(part.kind === 'enter' || (part.kind === 'stand' && part.k < 0.3)); audio.tick(now);
-    const where = (stopIdx >= 0 ? A.room : roomAt(head.x, head.z)) as RoomId | null;
-    if (!early && where) visited.add(where);
-    if (early) { const r = roomAt(camPos.x, camPos.z); if (r) visited.add(r); }
-    map.update(early ? camPos : head, early ? (roomAt(camPos.x, camPos.z) ?? null) : where, visited);
+    intro.classList.toggle('gone', x > 0.12);
+    document.body.classList.toggle('at-door', x < 0.12);
+    document.body.classList.toggle('at-stop', stopIdx >= 0);
+    audio.setTyping(part.kind === 'walk' && early && part.k < 0.66); audio.tick(now);
+    if (camRoom) visited.add(camRoom);
+    map.update(camPos, camRoom, visited);
     if (hoverDirty) {
       hoverDirty = false;
       const h = pick();
@@ -577,69 +614,42 @@ async function boot() {
       }
     }
     lines.forEach((l, i) => {
-      const d = part.kind === 'walk' && part.act === i ? Math.min(1, MathUtils.smootherstep(part.k, 0, 1) + 0.004) : !early && i < actIdx + (part.kind === 'hold' ? 1 : 0) ? 1 : 0;
-      l.g.setDrawRange(0, Math.floor((l.total * d) / 6) * 6);
+      if (!l) return;
+      const on = part.kind === 'walk' && part.act === i;
+      l.m.visible = on; if (!on) return;
+      lineMat.opacity = 0.9 * ss(part.k, 0, 0.08) * (1 - ss(part.k, 0.7, 0.92));
     });
 
-    // ---------- camera ----------
-    if (part.kind === 'door') {
-      wantPos.set(-5.2, 1.65, 10.4 - part.k * 0.6); wantLook.set(-5.2, 1.45, 6.5);
-    } else if (part.kind === 'enter') {
-      const u = MathUtils.smootherstep(part.k, 0, 1);
-      walkIn.getPointAt(u, wantPos);
-      walkIn.getPointAt(Math.min(1, u + 0.12), wantLook);
-      if (u > 0.82) wantLook.lerp(tmp.set(-7.4, 1.1, -6.9), (u - 0.82) / 0.18);
-      else wantLook.y -= 0.1;
-    } else if (part.kind === 'stand') {
-      wantPos.set(-6.0, 1.9, -2.1); wantLook.copy(head).lerp(tmp.set(-7.4, 1.3, -6.9), 0.4);
-    } else if (part.kind === 'walk') {
-      wantPos.copy(head).addScaledVector(tanS, -2.9).setY(2.15);
-      wantLook.copy(head).addScaledVector(tanS, 2.2).setY(1.35);
-    } else {
-      const a = A, rr = roomDef(a.room);
-      if (a.look === 'camera') {
-        const cx = (rr.x0 + rr.x1) / 2, cz = (rr.z0 + rr.z1) / 2;
-        const dir = tmp.set(cx - head.x + (a.key === 'prologue' ? 0.9 : 0), 0, cz - head.z + (a.key === 'prologue' ? 2.2 : 0)).normalize();
-        wantPos.copy(head).addScaledVector(dir, 3.2).setY(1.85); wantLook.copy(head).setY(1.3);
-      } else {
-        const look = lookPoint(a, tmp);
-        const away = tmp2.set(head.x - look.x, 0, head.z - look.z).normalize();
-        const side = new Vector3(-away.z, 0, away.x);
-        wantPos.copy(head).addScaledVector(away, 2.9).addScaledVector(side, 1.0).setY(2.1);
-        wantLook.copy(head).lerp(look, 0.6);
-      }
-      wantPos.x = MathUtils.clamp(wantPos.x, rr.x0 + 0.35, rr.x1 - 0.35); wantPos.z = MathUtils.clamp(wantPos.z, rr.z0 + 0.35, rr.z1 - 0.35);
-    }
-    const ck = sm(part.kind === 'enter' || part.kind === 'door' ? 0.12 : 0.055);
-    camPos.lerp(wantPos, ck); camLook.lerp(wantLook, ck);
-    // Cap how fast the view can turn (~150°/s) so walk starts and stop changes never whip the camera round.
-    if (!reduced) {
-      tmp.subVectors(camLook, camPos); const dist = tmp.length() || 1; tmp.divideScalar(dist);
-      const ang = lookDir.lengthSq() > 0.5 ? lookDir.angleTo(tmp) : 0, maxA = 2.6 * dt;
-      if (ang > maxA) { lookDir.lerp(tmp, maxA / ang).normalize(); camLook.copy(camPos).addScaledVector(lookDir, dist); } else lookDir.copy(tmp);
-    }
+    // ---------- camera: read off the rail, nothing to catch up with ----------
     camera.position.copy(camPos);
-    camera.lookAt(camLook);
-    if (!reduced) {
-      sway.x += ((Math.abs(ndc.x) < 2 ? ndc.x : 0) - sway.x) * sm(0.04); sway.y += ((Math.abs(ndc.y) < 2 ? ndc.y : 0) - sway.y) * sm(0.04);
-      camera.rotateY(-sway.x * 0.035); camera.rotateX(sway.y * 0.02);
-    }
-    const sp = (part.kind === 'enter' ? tmp.copy(head).setY(1.6) : tmp.copy(head).setY(2.05)).project(camera);
-    // Anchored by its tail (bottom-left) just right of the head, so it never hides what the guide presents.
-    const bx = MathUtils.clamp((sp.x * 0.5 + 0.5) * innerWidth + 18, 12, innerWidth - 292), by = MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight - 8, 130, innerHeight - 60);
+    sway.x += ((!reduced && Math.abs(ndc.x) < 2 ? ndc.x : 0) - sway.x) * sm(0.03); sway.y += ((!reduced && Math.abs(ndc.y) < 2 ? ndc.y : 0) - sway.y) * sm(0.03);
+    camera.rotation.set(S.pitch + sway.y * 0.012, S.yaw + Math.PI - sway.x * 0.022, 0, 'YXZ');
+    const doorway = innerWidth < 760 ? 0 : 0.2 * (1 - ss(x, 0, 0.8));   // the front door stands beside the title, not behind it
+    camera.setViewOffset(innerWidth, innerHeight, -(shift.x * S.stage + doorway) * innerWidth, shift.y * S.stage * innerHeight, innerWidth, innerHeight);
+    camera.updateMatrixWorld();
+    const sp = tmp.copy(head).setY(2.0).project(camera);
+    // Anchored by its tail (bottom-left) just right of the head, so it never hides what the host presents.
+    const bx = MathUtils.clamp((sp.x * 0.5 + 0.5) * innerWidth + 14, 12, innerWidth - 262), by = MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight - 6, 130, innerHeight - 60);
     const bt = `translate(${Math.round(bx)}px, ${Math.round(sp.z > 1 ? innerHeight * 0.3 : by)}px) translate(0, -100%)`;
     if (bt !== lastBubble) { lastBubble = bt; bubble.style.transform = bt; }
-    if (Q.shadowEvery && frameNo % Q.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+    // Redrawing the sun's shadows is the most expensive thing here, and the sun never moves. Do it only
+    // when a room appears, a door swings, or the host moves in a sunlit room; never in the inner rooms.
+    const sunlit = camRoom === 'gaming' || camRoom === 'living' || camRoom === null;
+    if (Q.shadowEvery && (shadowDue || ((doorsMoving || sunlit) && frameNo % Q.shadowEvery === 0))) renderer.shadowMap.needsUpdate = true;
     frameNo++;
     // Auto quality: if the last ~3 s averaged under 30 fps, step down one level (never back up mid-visit).
     // Skip gaps over 250 ms (tab in background, window covered, debugger): those aren't the GPU being slow.
-    if (lastNow && now - lastNow < 250) { fpsSum += now - lastNow; fpsN++; } else if (lastNow) { fpsSum = 0; fpsN = 0; }
+    if (lastNow && now - lastNow < 250) { fpsSum += now - lastNow; fpsN++; }
     lastNow = now;
-    if (fpsN >= 180) {
+    if (fpsSum >= 3000) {
       const fps = 1000 / (fpsSum / fpsN); fpsSum = 0; fpsN = 0;
       if (fps < 30 && qLevel < QUALITY.length - 1 && !document.hidden && !pixelOn) setQuality(qLevel + 1);
     }
     composer.render();
+    if (rehearsing) {
+      if (bootBar) bootBar.style.transform = `scaleX(${1 - rehearse.length / takes})`;
+      if (!rehearse.length) { rehearsing = false; visitedActs.clear(); visited.clear(); lastNow = 0; fpsSum = 0; fpsN = 0; arrived = -1; curtainUp(); }
+    }
     requestAnimationFrame(frame);
   };
   // Upload every texture behind the boot screen so rooms don't hitch the first time they're seen.
@@ -655,12 +665,7 @@ async function boot() {
     }
   });
   requestAnimationFrame(frame);
-  // Boot screen: tick the last line after the first frames are on screen, then fade out.
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    bootStep(3);
-    setTimeout(() => { bootEl?.classList.add('gone'); setTimeout(() => bootEl?.remove(), 700); }, reduced ? 0 : 350);
-  }));
-  (window as unknown as { __apt: unknown }).__apt = { tour, acts, scrollToUnit, DOORS, lights: { spot, accentL, key, hemi }, bloom, camera, guide, renderer, scene };
+  (window as unknown as { __apt: unknown }).__apt = { rail, player, acts, DOORS, lights: { spot, accentL, key, hemi }, bloom, camera, guide, renderer, scene };
 }
 
 boot().catch((e) => {
