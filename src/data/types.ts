@@ -85,6 +85,9 @@ export interface Content {
   contact?: { turnstileSiteKey?: string };
 }
 
+/** One entry per day from `from` (always a Sunday). `levels` holds GitHub's shade, 0-4, as one digit per day. */
+export interface Calendar { total: number; from: string; counts: number[]; levels: string }
+
 export interface GithubStats {
   user: string;
   repos: number;
@@ -92,5 +95,7 @@ export interface GithubStats {
   languages: { name: string; count: number }[];
   recent: { name: string; description: string; language: string; stars: number; url: string; pushed: string }[];
   weeks: number[];
+  /** GitHub's own contribution graph, day by day. Missing if GitHub couldn't be read. */
+  calendar?: Calendar;
   updated: string;
 }

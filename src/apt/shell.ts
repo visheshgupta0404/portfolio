@@ -5,7 +5,7 @@ import {
 import { DOORS, DOOR_H, ROOMS, WALL_H, WALL_T, WINDOWS, roomAt, type DoorDef, type RoomId } from './layout';
 import * as T from '../game/textures';
 import { woodFloor } from '../workshop/textures';
-import { floorTex } from './textures';
+import { doorPlate, floorTex, namePlate } from './textures';
 
 /** One fadeable wall panel: both painted faces share the fade. `axis`/`at`/`from`/`to` describe it in plan view. */
 interface Panel { mats: MeshStandardMaterial[]; axis: 'x' | 'z'; at: number; from: number; to: number; fade: number }
@@ -13,14 +13,14 @@ interface Panel { mats: MeshStandardMaterial[]; axis: 'x' | 'z'; at: number; fro
 export interface Shell {
   group: Group;
   rooms: Record<RoomId, Group>;
-  doors: { def: DoorDef; leaf: Object3D; open: number; want: number }[];
+  doors: { def: DoorDef; leaf: Object3D; open: number; want: number; /** +1 or -1: every door opens away from you, into the room you are walking into. */ swing: number }[];
   /** Fade walls between the camera and what it's looking at (plan-view test). */
   fadeWalls(cam: Vector3, focus: Vector3): void;
   sky: { top: Color; bottom: Color; sun: Sprite; moon: Sprite; windows: MeshBasicMaterial; skyline: MeshBasicMaterial; dome: ShaderMaterial };
   ceilings: Mesh[];
 }
 
-export function buildShell(scene: Object3D): Shell {
+export function buildShell(scene: Object3D, who: { name: string; line: string }): Shell {
   const group = new Group(); scene.add(group);
   const rooms = Object.fromEntries(ROOMS.map((r) => { const g = new Group(); g.name = r.id; group.add(g); return [r.id, g]; })) as Record<RoomId, Group>;
   const panels: Panel[] = [];
@@ -113,6 +113,7 @@ export function buildShell(scene: Object3D): Shell {
   const leafM = new MeshStandardMaterial({ color: '#c8b9a2', roughness: 0.55 });
   const frontM = new MeshStandardMaterial({ color: '#232733', roughness: 0.4, metalness: 0.3 });
   const metal = new MeshStandardMaterial({ color: '#c9ced6', roughness: 0.25, metalness: 0.9 });
+  const plateM = new MeshStandardMaterial({ color: '#8d94a1', roughness: 0.3, metalness: 0.85 });
   const doors: Shell['doors'] = [];
   for (const d of DOORS) {
     const g = new Group();
@@ -125,7 +126,16 @@ export function buildShell(scene: Object3D): Shell {
     leaf.position.set(d.w / 2, DOOR_H / 2, 0); leaf.castShadow = true; hinge.add(leaf);
     const knob = new Mesh(new SphereGeometry(0.03, 12, 10), metal); knob.position.set(d.w - 0.1, 1.0, 0.04); hinge.add(knob);
     const knob2 = knob.clone(); knob2.position.z = -0.04; hinge.add(knob2);
-    doors.push({ def: d, leaf: hinge, open: 0, want: 0 });
+    // The name plate is fixed to the door itself, so it swings with it. Each side names the room behind the door.
+    const plate = (side: 1 | -1, map: Texture, w: number, h: number) => {
+      const back = new Mesh(new BoxGeometry(w + 0.02, h + 0.02, 0.014), plateM); back.position.set(d.w / 2, 1.58, side * 0.029); hinge.add(back);
+      const face = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, color: new Color(0.72, 0.72, 0.72) }));
+      face.position.set(d.w / 2, 1.58, side * 0.0375); if (side < 0) face.rotation.y = Math.PI; hinge.add(face);
+    };
+    const named = (id: RoomId) => { const r = ROOMS.find((q) => q.id === id)!; return doorPlate(r.name, r.sees, r.light); };
+    if (d.b === 'outside') plate(1, namePlate(who.name, who.line), 0.66, 0.234);
+    else { const aSide = d.axis === 'x' ? (d.at < 0 ? -1 : 1) : -1; plate(aSide as 1 | -1, named(d.b), 0.8, 0.283); plate(-aSide as 1 | -1, named(d.a), 0.8, 0.283); }
+    doors.push({ def: d, leaf: hinge, open: 0, want: 0, swing: d.b === 'outside' || (d.axis === 'x' && d.at < 0) ? 1 : -1 });
   }
 
   // ---------- windows: frame, sill, glass ----------

@@ -56,7 +56,7 @@ const FORMS: Record<string, F[]> = {
     { key: 'url', label: 'Link or uploaded PDF', kind: 'path', hint: 'https://… or a /files/… link from Files' }],
   story: [{ key: 'gameover_title', label: 'Title', kind: 'text', max: 120 }, { key: 'gameover_body', label: 'Something that failed, and what it taught you', kind: 'area', max: 800 },
     { key: 'gameover_visible', label: 'Show the Game Over interlude in the tour', kind: 'bool' },
-    { key: 'currently', label: 'Currently building / learning', kind: 'text', max: 160, hint: 'Shown in the server closet. Leave empty to hide.' },
+    { key: 'currently', label: 'Currently building / learning', kind: 'text', max: 160, hint: 'Shown in the GitHub room. Leave empty to hide.' },
     { key: 'education', label: 'Education line (Essentials page)', kind: 'text', max: 300, hint: 'e.g. University · Degree · years · CGPA' }],
   blocks: [
     { key: 'title', label: 'Title', kind: 'text', max: 120 }, { key: 'body', label: 'Text', kind: 'area', max: 600 },
@@ -177,12 +177,12 @@ function singleTab(kind: 'profile' | 'settings') {
 
 function storyTab() {
   body.replaceChildren(
-    h('section', { class: 'ed-card' }, h('h3', {}, 'Game Over… Continue? (the interlude in the project lab)'),
+    h('section', { class: 'ed-card' }, h('h3', {}, 'Game Over… Continue? (the interlude in the project room)'),
       h('p', { class: 'ed-hint' }, 'Hidden from the tour until you write it and tick “Show”.'),
       form('story', data.story, async (c) => { data.story = await api<Row>('/api/admin/story', { method: 'PUT', body: c }); })),
     listTab('timeline', 'Hallway timeline (up to 6 frames)', LABEL.timeline, false),
-    listTab('testimonials', 'Testimonials (trophy lounge)', LABEL.testimonials, false),
-    listTab('certificates', 'Certificates (study drawer)', LABEL.certificates, false));
+    listTab('testimonials', 'Testimonials (leadership room)', LABEL.testimonials, false),
+    listTab('certificates', 'Certificates (study room)', LABEL.certificates, false));
 }
 
 function blocksTab() {

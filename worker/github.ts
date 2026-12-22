@@ -1,7 +1,8 @@
 import type { Env } from './env';
-import type { GithubStats } from '../src/data/types';
+import type { Calendar, GithubStats } from '../src/data/types';
+import { parseCalendar } from '../src/data/calendar';
 
-const TTL = 6 * 3600;
+const TTL = 3600;
 const USER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 const clip = (s: unknown, n: number) => (typeof s === 'string' ? s.slice(0, n) : '');
 
@@ -47,8 +48,19 @@ async function weeks(env: Env, user: string): Promise<number[]> {
   return out;
 }
 
-async function build(env: Env, user: string): Promise<GithubStats> {
-  const [repos, w] = await Promise.all([listRepos(env, user), weeks(env, user).catch(() => new Array(12).fill(0))]);
+async function calendar(user: string): Promise<Calendar | null> {
+  const res = await fetch(`https://github.com/users/${user}/contributions`, { headers: { 'User-Agent': 'portfolio-worker', Accept: 'text/html' }, signal: AbortSignal.timeout(8000) });
+  return res.ok ? parseCalendar(await res.text()) : null;
+}
+
+async function build(env: Env, user: string, old: GithubStats | null): Promise<GithubStats> {
+  const cal = calendar(user).catch((e) => { console.warn('github calendar', e); return null; });
+  // Repos can be rate-limited while the graph still works (and the other way round): keep whichever half is good.
+  const repos = await listRepos(env, user).catch((e) => { if (old) return null; throw e; });
+  const c = (await cal) ?? old?.calendar;
+  if (!repos) return { ...old!, ...(c ? { calendar: c } : {}), updated: new Date().toISOString() };
+  const w = c ? Array.from({ length: 12 }, (_, i) => { const n = Math.ceil(c.counts.length / 7) - 12 + i; return c.counts.slice(n * 7, n * 7 + 7).reduce((a, b) => a + b, 0); })
+    : await weeks(env, user).catch(() => new Array(12).fill(0));
   const own = repos.filter((r) => !r.fork && !r.archived);
   const langs = new Map<string, number>();
   for (const r of own) if (r.language) langs.set(r.language, (langs.get(r.language) ?? 0) + 1);
@@ -62,19 +74,20 @@ async function build(env: Env, user: string): Promise<GithubStats> {
       stars: r.stargazers_count | 0, url: `https://github.com/${user}/${encodeURIComponent(r.name)}`, pushed: clip(r.pushed_at, 25),
     })),
     weeks: w.map((x) => Math.max(0, Math.min(10000, x | 0))),
+    ...(c ? { calendar: c } : {}),
     updated: new Date().toISOString(),
   };
 }
 
-/** Public, cached 6 h in KV. If GitHub is down, serves the last good copy. */
+/** Public, cached 1 h in KV. If GitHub is down, serves the last good copy. */
 export async function githubStats(env: Env, profileUrl: string): Promise<GithubStats | null> {
   const user = githubUser(profileUrl);
   if (!user) return null;
   const key = `cache:github:${user.toLowerCase()}`;
   const fresh = await env.FILES.get<GithubStats>(key, 'json');
-  if (fresh && Date.now() - Date.parse(fresh.updated) < TTL * 1000) return fresh;
+  if (fresh?.calendar && Date.now() - Date.parse(fresh.updated) < TTL * 1000) return fresh;
   try {
-    const stats = await build(env, user);
+    const stats = await build(env, user, fresh);
     await env.FILES.put(key, JSON.stringify(stats), { metadata: { type: 'application/json' } });
     return stats;
   } catch (err) {

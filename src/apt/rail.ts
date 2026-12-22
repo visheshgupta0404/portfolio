@@ -78,8 +78,8 @@ export function buildRail(stops: Stop[]): Rail {
     const first = i === 0;
     const from = first ? ([-5.2, OUT1] as [number, number]) : pushed(stops[i - 1]);
     const pts = first
-      // front door → round the coffee table → hallway door → first room
-      ? [from, [-5.2, 8.0], [-5.2, 7.25], [-5.15, 6.3], [-4.95, 4.6], [-5.5, 3.0], ...route([-6.6, 2.35], to)] as [number, number][]
+      // front door → past the résumé wall → hallway door → first room
+      ? [from, [-5.2, 8.0], [-5.2, 7.25], [-5.3, 6.3], [-5.7, 4.6], [-6.2, 3.2], ...route([-6.6, 2.35], to)] as [number, number][]
       : route(from, to);
     const uniq = pts.filter((p, j) => j === 0 || Math.hypot(p[0] - pts[j - 1][0], p[1] - pts[j - 1][1]) > 0.08);
     if (uniq.length < 2) uniq.push([to[0] + 0.02, to[1]]);
@@ -110,7 +110,7 @@ export function buildRail(stops: Stop[]): Rail {
     const q0 = l.backOut ? Math.max(u, Math.min(1, l.uDoor + 1.7 / l.len)) : u, from = l.curve.getPointAt(q0);
     const ahead = l.curve.getPointAt(Math.min(1, q0 + 1.5 / l.len));
     let dir = Math.hypot(ahead.x - from.x, ahead.z - from.z) > 0.05 ? yawTo(from.x, from.z, ahead.x, ahead.z) : l.look1;
-    // Coming in through the front door: a glance across the living room to the window.
+    // Coming in through the front door: a glance across the room to the big window.
     if (l.first) dir = mixA(dir, yawTo(p.x, p.z, -9.6, 4.2), 0.62 * smooth(u, 0.1, 0.23) * (1 - smooth(u, 0.28, 0.45)));
     const d = u * l.len;
     const out = l.backOut ? smooth(d, l.uDoor * l.len - 0.2, l.uDoor * l.len + 1.5) : l.first ? 1 : smooth(d, 0, 1.8);
@@ -206,4 +206,4 @@ export function buildRail(stops: Stop[]): Rail {
     stepX: (i, s) => segs[i].start + segs[i].walk + 0.05 + (Math.min(s, segs[i].steps - 1) + 0.45) * STEP,
   };
 }
-export const roomName = (id: string) => { const n = ROOMS.find((r) => r.id === id)?.name ?? ''; return n.charAt(0) + n.slice(1).toLowerCase(); };
+export const roomName = (id: string) => { const n = ROOMS.find((r) => r.id === id)?.name ?? ''; return (n.charAt(0) + n.slice(1).toLowerCase()).replace('Github', 'GitHub'); };
