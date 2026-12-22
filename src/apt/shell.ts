@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, BackSide, BoxGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  Object3D, PlaneGeometry, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3, type Texture,
+  Object3D, PlaneGeometry, RepeatWrapping, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3, type Texture,
 } from 'three';
 import { DOORS, DOOR_H, ROOMS, WALL_H, WALL_T, WINDOWS, roomAt, type DoorDef, type RoomId } from './layout';
 import * as T from '../game/textures';
@@ -164,7 +164,8 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
   // ---------- outside: landing in front of the door, wall lamp ----------
   const WIDE = 16, landingG = new PlaneGeometry(WIDE, 4), luv = landingG.attributes.uv;   // reaches past the edges of a wide screen
   for (let i = 0; i < luv.count; i++) luv.setX(i, (luv.getX(i) - 0.5) * (WIDE / 6) + 0.5);     // tiles keep their size
-  const landing = new Mesh(landingG, new MeshStandardMaterial({ map: floorTex('tile'), roughness: 0.4 }));
+  const tiles = floorTex('tile'); tiles.wrapS = RepeatWrapping;
+  const landing = new Mesh(landingG, new MeshStandardMaterial({ map: tiles, roughness: 0.4 }));
   landing.rotation.x = -Math.PI / 2; landing.position.set(-5.2, 0, 9.25); landing.receiveShadow = true; group.add(landing);
   const lamp = new Mesh(new BoxGeometry(0.25, 0.12, 0.08), new MeshBasicMaterial({ color: new Color('#ffd9a0').multiplyScalar(2) }));
   lamp.position.set(-5.2, 2.55, 7.36); group.add(lamp);
