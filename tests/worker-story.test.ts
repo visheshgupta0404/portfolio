@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '../worker/env';
-import { makeLink, ORIGIN, startWorker } from './worker-setup';
+import { fullSignIn, ORIGIN, startWorker } from './worker-setup';
 
 let env: Env;
 let call: Awaited<ReturnType<typeof startWorker>>['call'];
@@ -8,11 +8,7 @@ let stop: () => Promise<void>;
 beforeAll(async () => { ({ env, call, stop } = await startWorker()); }, 60_000);
 afterAll(async () => { await stop?.(); });
 
-async function signIn(): Promise<string> {
-  const res = await call('/api/auth/link', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-PF': '1', 'CF-Connecting-IP': '10.9.0.1' }, body: JSON.stringify({ token: await makeLink(env) }) });
-  expect(res.status).toBe(200);
-  return res.headers.get('set-cookie')!.split(';')[0];
-}
+const signIn = () => fullSignIn(call, env);
 const as = (cookie: string, method = 'GET', body?: unknown) => ({
   method, headers: { Cookie: cookie, Origin: ORIGIN, 'X-PF': '1', 'Content-Type': 'application/json' },
   body: body === undefined ? undefined : JSON.stringify(body),

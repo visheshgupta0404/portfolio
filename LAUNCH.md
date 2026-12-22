@@ -10,13 +10,14 @@ Run every command from the `portfolio` folder.
    ```powershell
    npm run editor
    ```
-   Your browser opens the site with the editor already unlocked.
+   Your browser opens the site. **Choose your password** (at least 10 characters).
 2. Press **Add my fingerprint**.
 
-From then on: open the site, press **Ctrl + Shift + E** (or ring the doorbell 5 times) and use your fingerprint, face or PIN.
+From then on: open the site, press **Ctrl + Shift + E** (or ring the doorbell 5 times) use your fingerprint, face or PIN, then type your password.
 
 - **On your phone:** in the editor choose **Security → Sign in on my phone** and scan the QR code.
 - **Lost your device?** Run `npm run editor` again.
+- **Forgot the password?** Run `npm run new-password` and choose a new one. It signs out every device.
 
 ## 2. Change your résumé, links or projects
 

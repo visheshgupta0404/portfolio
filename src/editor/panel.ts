@@ -2,6 +2,8 @@ import { startRegistration } from '@simplewebauthn/browser';
 import { encode } from 'uqr';
 import { h } from '../story/render';
 import { api, ApiError } from './api';
+import { ownerField, passwordField } from './password';
+import { newSalt, stretch, weakness } from './stretch';
 import { bridge } from './bridge';
 import { iconOf } from '../data/icons';
 
@@ -274,7 +276,7 @@ function updateTab() {
   const goTo = (id: string, text: string) => { const b = h('button', { type: 'button', class: 'btn' }, text); b.addEventListener('click', () => show(id)); return b; };
   const names = data.projects.filter((p) => p.visible === 1).map((p) => String(p.title));
   body.replaceChildren(
-    noPasskey ? h('section', { class: 'ed-card ed-first' }, h('h3', {}, 'One last step'), h('p', { class: 'ed-hint' }, 'Add this device, and next time your fingerprint, face or PIN is enough.'), h('div', { class: 'ed-actions' }, addPasskey(() => { noPasskey = false; updateTab(); }))) : '',
+    noPasskey ? h('section', { class: 'ed-card ed-first' }, h('h3', {}, 'One last step'), h('p', { class: 'ed-hint' }, 'Add this device, and next time sign in with your fingerprint, face or PIN, then your password.'), h('div', { class: 'ed-actions' }, addPasskey(() => { noPasskey = false; updateTab(); }))) : '',
     h('section', { class: 'ed-card' }, h('h3', {}, 'Résumé'), now, drop, input),
     h('section', { class: 'ed-card' }, h('h3', {}, 'Links'), form('links', data.profile, async (c) => { data.profile = await api<Row>('/api/admin/profile', { method: 'PUT', body: c }); })),
     h('section', { class: 'ed-card' }, h('h3', {}, 'Projects'), h('p', { class: 'ed-hint' }, names.length ? `On the site now: ${names.join(', ')}.` : 'No project is showing yet.'),
@@ -446,7 +448,7 @@ function addPasskey(done: () => void): HTMLElement {
       const options = await api<Parameters<typeof startRegistration>[0]['optionsJSON']>('/api/admin/passkeys/options', { method: 'POST', body: {} });
       const response = await startRegistration({ optionsJSON: options });
       await api('/api/admin/passkeys/verify', { method: 'POST', body: { response, label } });
-      done(); say('Added. Next time, your fingerprint, face or PIN is enough.');
+      done(); say('Added. Next time, use your fingerprint, face or PIN, then your password.');
     } catch (e) { say(e instanceof ApiError ? e.message : 'Setup was cancelled.', true); }
   });
   return add;
@@ -471,6 +473,26 @@ function phoneLink(): HTMLElement {
   return h('div', { class: 'ed-phone' }, b, spot);
 }
 
+/** Change the password: needs the current one, and signs out every other device. */
+function changePassword(): HTMLElement {
+  const now = passwordField('Current password', 'current-password'), next = passwordField('New password', 'new-password');
+  const go = h('button', { type: 'submit', class: 'btn' }, 'Change password') as HTMLButtonElement;
+  const f = h('form', { class: 'ed-form' }, ownerField(), now.el, next.el, h('div', { class: 'ed-actions' }, go)) as HTMLFormElement;
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const weak = weakness(next.input.value);
+    if (weak) return say(weak, true);
+    go.disabled = true; say('Checking…');
+    try {
+      const { salt: old } = await api<{ salt: string }>('/api/admin/password'), salt = newSalt();
+      const [current, proof] = [await stretch(now.input.value, old), await stretch(next.input.value, salt)];
+      await api('/api/admin/password', { method: 'POST', body: { current, salt, proof } });
+      f.reset(); say('Password changed. Every other device was signed out.');
+    } catch (err) { say(errText(err), true); } finally { go.disabled = false; }
+  });
+  return f;
+}
+
 async function securityTab() {
   const list = h('ul', { class: 'ed-files' });
   const draw = async () => {
@@ -487,7 +509,8 @@ async function securityTab() {
   };
   const add = addPasskey(draw);
   body.replaceChildren(h('section', {}, h('h3', {}, 'Your devices'), add, list, phoneLink(),
-    h('p', { class: 'ed-hint' }, 'Lost a device? Remove it here. If you can’t sign in at all, run npm run editor on your computer.')));
+    h('p', { class: 'ed-hint' }, 'Lost a device? Remove it here. If you can’t sign in at all, run npm run editor on your computer.')),
+    h('section', {}, h('h3', {}, 'Password'), changePassword(), h('p', { class: 'ed-hint' }, 'Forgot it? Run npm run new-password on your computer and choose a new one.')));
   await draw();
 }
 
