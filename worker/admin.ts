@@ -65,7 +65,10 @@ async function upload(req: Request, env: Env): Promise<Response> {
   const kind = sniff(bytes);
   if (!kind) return error(415, 'only PNG, JPEG, WebP, AVIF or PDF files');
   const base = (String(form.get('name') ?? file.name ?? 'file').toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)) || 'file';
-  const key = `${base}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}.${kind.ext}`;
+  // The picture of a PDF's first page is stored under the PDF's own name, so the site can find it.
+  const pdf = String(form.get('pageOf') ?? '');
+  const page = kind.type === 'image/webp' && /^[a-z0-9][a-z0-9._-]{0,80}\.pdf$/.test(pdf) && (await env.FILES.list({ prefix: pdf, limit: 1 })).keys[0]?.name === pdf;
+  const key = page ? pdf.replace(/pdf$/, 'webp') : `${base}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}.${kind.ext}`;
   await env.FILES.put(key, bytes, { metadata: { type: kind.type, size: bytes.length, at: new Date().toISOString() } });
   await audit(env, 'files', 'upload', key, undefined, { type: kind.type, size: bytes.length });
   return json({ url: `/files/${key}`, key, type: kind.type }, 201);

@@ -21,7 +21,7 @@ export async function openLogin() {
   const backupForm = h('form', { class: 'ed-backup', hidden: '' },
     h('label', {}, 'Setup code', setup), h('label', {}, 'Authenticator code', code),
     h('button', { class: 'btn', type: 'submit' }, 'Sign in'));
-  const toggle = h('button', { class: 'ed-link', type: 'button' }, 'Use backup code instead');
+  const toggle = h('button', { class: 'ed-link', type: 'button' }, 'First time here, or lost your device?');
   const close = h('button', { class: 'ed-x', type: 'button', 'aria-label': 'Close' }, '×');
   const dialog = h('div', { class: 'ed-login', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ed-login-title' },
     close, h('h2', { id: 'ed-login-title' }, 'Editor sign-in'),
@@ -34,7 +34,7 @@ export async function openLogin() {
 
   const done = () => { backdrop.remove(); prevFocus?.focus?.(); };
   const fail = (e: unknown) => {
-    msg.textContent = e instanceof ApiError ? e.message : 'Sign-in was cancelled or failed.';
+    msg.textContent = e instanceof ApiError ? (e.status === 503 ? 'The editor is not set up yet. On your computer, run: npm run setup-editor' : e.message) : 'Sign-in was cancelled or failed.';
   };
   close.addEventListener('click', done);
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) done(); });

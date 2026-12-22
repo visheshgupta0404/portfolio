@@ -18,9 +18,15 @@ export const uses = (p: Project, skill: string) => {
   const s = skill.toLowerCase();
   return p.tech.some((t) => ` ${t.toLowerCase()} `.includes(` ${s} `));
 };
-export const shownProjects = (c: Content) => c.projects.filter((p) => p.visible !== false).slice(0, 4);
+export const shownProjects = (c: Content) => c.projects.filter((p) => p.visible !== false && !p.experience).slice(0, 5);
+/** The work experience on the big screen of the project room (the first one marked so in the editor). */
+export const shownExperience = (c: Content) => c.projects.find((p) => p.visible !== false && p.experience);
+/** Everything the tour explains, experience first. */
+export const shownWork = (c: Content) => [shownExperience(c), ...shownProjects(c)].filter((p): p is Project => !!p);
+/** Where the project screens hang: right to left, so the walk leads from the experience wall back to the hallway door. */
+export const station = (i: number, n: number) => { const pitch = Math.min(1.65, 6.25 / n), k = pitch / 1.65; return { x: 6.7 + ((n - 1) / 2 - i) * pitch, k, z: -7.1 + 3.15 * k }; };
 /** A project's tech list without the "60 tests" style entries. */
-export const techOf = (p: Project) => p.tech.filter((t) => !/\d+\+? tests?$/i.test(t));
+export const techOf = (p: Pick<Project, 'tech'>) => p.tech.filter((t) => !/\d+\+? tests?$/i.test(t));
 
 const CAPS: Record<string, [string, string]> = {
   java: ['Ja', '#f08a24'], python: ['Py', '#4b9be0'], javascript: ['JS', '#f7df1e'], typescript: ['TS', '#4a90e2'], sql: ['SQL', '#a5b4cf'],

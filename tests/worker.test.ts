@@ -20,7 +20,7 @@ describe('public content API', () => {
     expect(res.headers.get('content-security-policy')).toContain("default-src 'none'");
     const c = (await res.json()) as { profile: { name: string }; projects: { slug: string }[]; skills: string[]; beyond: { items: unknown[] } };
     expect(c.profile.name).toBe('Vishesh Gupta');
-    expect(c.projects.map((p) => p.slug)).toEqual(['fixonce', 'scholarship-keep', 'syncora', 'roleradar']);
+    expect(c.projects.map((p) => p.slug)).toEqual(['fixonce', 'scholarship-keep', 'syncora', 'questos', 'roleradar', 'retralytix']);
     expect(c.skills.length).toBeGreaterThan(5);
     expect(c.beyond.items.length).toBe(5);
   });

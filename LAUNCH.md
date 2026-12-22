@@ -7,32 +7,26 @@ Run every command from the `portfolio` folder.
 
 ## 1. Turn on your private editor (10 minutes, once)
 
-1. Generate your three private values. They print only on your screen:
+1. In this folder, run:
    ```powershell
-   npm run secrets
+   npm run setup-editor
    ```
-2. Save all three in your password manager (e.g. Bitwarden / Google Password Manager):
-   `SETUP_CODE`, `TOTP_SECRET`, `EDITOR_PATH`.
-3. Add `TOTP_SECRET` to an authenticator app (Google Authenticator, Microsoft Authenticator, 2FAS…)
-   as described by the script.
-4. Store them in Cloudflare. Each command asks you to paste the value:
-   ```powershell
-   npx wrangler secret put SETUP_CODE
-   ```
-   ```powershell
-   npx wrangler secret put TOTP_SECRET
-   ```
-   ```powershell
-   npx wrangler secret put EDITOR_PATH
-   ```
-5. Open the site, tap the **VG** logo 5 times (or Ctrl+Shift+E, or go to `/<your EDITOR_PATH>`).
-   Choose **Use backup code instead**, enter the setup code and the 6-digit code.
-6. In the editor go to **Security → Add a passkey on this device**. Do this on your laptop and your phone.
-   From now on you sign in with your fingerprint / face; the backup code is only for emergencies.
+   It makes your sign-in keys, stores them in Cloudflare for you, and shows a QR code. The keys appear only on your screen.
+2. Scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 2FAS…), and save the setup code in your password manager.
+3. Open the site and **ring the doorbell 5 times**. Choose **First time here, or lost your device?**, then enter the setup code and the 6 digits from the app.
+4. Press **Add my fingerprint**. Do this once on your laptop and once on your phone. From then on your fingerprint, face or PIN is enough.
 
-## 2. Add your resume
+Lost the keys? `npm run setup-editor -- --reset` makes new ones.
 
-Editor → **Files** → upload your PDF → **Use as resume**. The Resume buttons appear automatically.
+## 2. Change your résumé, links or projects
+
+Ring the doorbell 5 times and sign in. The **Update** screen has all three:
+
+- **Résumé**: choose the new PDF. It goes live at once, and its first page appears on the contact-room wall. You get a warning first if it shows a phone number.
+- **Links**: change a field and press Save.
+- **Projects**: edit, add, hide or reorder them. The first five that are ticked get a screen in the Project room. Upload the picture right in the form.
+
+Every change can be taken back under **Undo**.
 
 ## 3. Write your project stories (optional, recommended)
 

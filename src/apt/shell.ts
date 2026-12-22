@@ -11,6 +11,7 @@ import { doorPlate, floorTex, namePlate } from './textures';
 interface Panel { mats: MeshStandardMaterial[]; axis: 'x' | 'z'; at: number; from: number; to: number; fade: number }
 
 export interface Shell {
+  solids: Mesh[];
   group: Group;
   rooms: Record<RoomId, Group>;
   doors: { def: DoorDef; leaf: Object3D; open: number; want: number; /** +1 or -1: every door opens away from you, into the room you are walking into. */ swing: number }[];
@@ -43,6 +44,7 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     { axis: 'z', at: -3.5, from: -7.25, to: -1.25 }, { axis: 'z', at: 3.5, from: -7.25, to: -1.25 },
     { axis: 'z', at: -3.5, from: 1.25, to: 7.25 }, { axis: 'z', at: 3.5, from: 1.25, to: 7.25 },
   ];
+  const solids: Mesh[] = [];   // walls and doors: you cannot click through these
   const splits = (axis: 'x' | 'z') => (axis === 'x' ? [-3.5, 3.5] : [-1.25, 1.25]);
   for (const L of lines) {
     const ops: Opening[] = [
@@ -71,7 +73,7 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
           const c = (p0 + p1) / 2;
           if (L.axis === 'x') mesh.position.set(c, (y0 + y1) / 2, L.at + off); else mesh.position.set(L.at + off, (y0 + y1) / 2, c);
           mesh.castShadow = true; mesh.receiveShadow = true;
-          group.add(mesh);
+          group.add(mesh); solids.push(mesh);
         }
       };
       for (const o of ops.filter((o) => o.to > a && o.from < b)) {
@@ -123,7 +125,7 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     const head = new Mesh(new BoxGeometry(d.w + 0.14, 0.07, WALL_T + 0.04), frameM); head.position.set(0, DOOR_H + 0.035, 0); g.add(head);
     const hinge = new Group(); hinge.position.set(-d.w / 2, 0, 0); g.add(hinge);
     const leaf = new Mesh(new BoxGeometry(d.w - 0.02, DOOR_H - 0.02, 0.045), d.b === 'outside' ? frontM : leafM);
-    leaf.position.set(d.w / 2, DOOR_H / 2, 0); leaf.castShadow = true; hinge.add(leaf);
+    leaf.position.set(d.w / 2, DOOR_H / 2, 0); leaf.castShadow = true; hinge.add(leaf); solids.push(leaf);
     const knob = new Mesh(new SphereGeometry(0.03, 12, 10), metal); knob.position.set(d.w - 0.1, 1.0, 0.04); hinge.add(knob);
     const knob2 = knob.clone(); knob2.position.z = -0.04; hinge.add(knob2);
     // The name plate is fixed to the door itself, so it swings with it. Each side names the room behind the door.
@@ -207,5 +209,5 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     }
   };
 
-  return { group, rooms, doors, fadeWalls, sky: { top, bottom, sun, moon, windows, skyline, dome }, ceilings };
+  return { group, rooms, doors, fadeWalls, solids, sky: { top, bottom, sun, moon, windows, skyline, dome }, ceilings };
 }

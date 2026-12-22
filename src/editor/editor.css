@@ -74,3 +74,32 @@
 .ed-bars span { flex: 1; min-width: 3px; height: calc(var(--v) * 100%); min-height: 2px; background: var(--accent); border-radius: 2px 2px 0 0; opacity: .85; }
 .ed-panel a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .ed-stack { white-space: pre-wrap; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+/* the Update screen */
+.ed-now { display: flex; gap: 14px; align-items: center; margin: 0 0 12px; font-size: 14px; }
+.ed-now a { color: var(--accent); }
+.ed-page { width: 84px; border-radius: 6px; background: #fff; }
+.ed-drop { display: grid; gap: 4px; width: 100%; padding: 22px; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 7%, transparent); color: var(--fg); font: 14px var(--font, Inter, sans-serif); text-align: center; cursor: pointer; }
+.ed-drop span { color: var(--muted); font-size: 13px; }
+.ed-drop:hover, .ed-drop.over { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: var(--accent); }
+.ed-drop:disabled { opacity: .5; cursor: wait; }
+.ed-first { border-color: var(--accent); }
+.ed-thumb { width: 160px; border-radius: 8px; border: 1px solid var(--line); }
+.ed-ico { width: 20px; height: 20px; padding: 2px; border-radius: 5px; background: #f6f7fb; }
+.ed-item-label em { color: var(--accent); font-style: normal; font-size: 12px; }
+.ed-row-actions { flex-wrap: wrap; }
+/* same look on every page, and room to work on a small laptop */
+.ed-panel, .ed-login { font-family: var(--font, Inter, "Segoe UI", sans-serif); scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .18) transparent; }
+.ed-panel :is(h2, h3, p, ul, ol), .ed-login :is(h2, p) { margin: 0; padding: 0; }
+.ed-panel h2 { font-size: 17px; }
+.ed-body h3 { margin-bottom: 8px; }
+.ed-body, .ed-tabs { scrollbar-width: thin; scrollbar-color: inherit; }
+.ed-tabs { flex-wrap: wrap; overflow: visible; }
+.ed-top { padding: 12px 20px 6px; }
+.ed-foot { padding: 10px 20px; }
+.ed-panel p.ed-status { padding: 6px 20px; }
+.ed-status:empty { display: none; }
+.ed-first { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; }
+.ed-first h3 { margin: 0; flex: 1 1 100%; } .ed-first p { flex: 1 1 200px; }
+.ed-now { margin: 0 0 12px !important; }
+.ed-backdrop { overflow-y: auto; }
+.ed-login { padding: 22px 26px; gap: 10px; margin: 12px 0; }

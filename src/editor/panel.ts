@@ -2,6 +2,7 @@ import { startRegistration } from '@simplewebauthn/browser';
 import { h } from '../story/render';
 import { api, ApiError } from './api';
 import { bridge } from './bridge';
+import { iconOf } from '../data/icons';
 
 /* ---------- field descriptors (the Worker re-validates everything) ---------- */
 type Kind = 'text' | 'area' | 'url' | 'path' | 'email' | 'color' | 'bool' | 'list' | 'shape' | 'int' | 'num' | 'slug' | 'place';
@@ -22,9 +23,13 @@ const FORMS: Record<string, F[]> = {
     { key: 'tagline', label: 'Tagline', kind: 'area', max: 400 }, { key: 'location', label: 'Location', kind: 'text', max: 80 },
     { key: 'email', label: 'Email', kind: 'email' }, { key: 'github', label: 'GitHub URL', kind: 'url' },
     { key: 'linkedin', label: 'LinkedIn URL', kind: 'url' }, { key: 'leetcode', label: 'LeetCode URL', kind: 'url' },
-    { key: 'photo', label: 'Photo', kind: 'path', hint: 'Upload in Files, then paste its /files/… link' },
-    { key: 'resume', label: 'Resume PDF', kind: 'path', hint: 'Upload in Files, then paste its /files/… link' },
+    { key: 'photo', label: 'Photo', kind: 'path', hint: 'Your picture on the classic site' },
     { key: 'open_to', label: 'Open to', kind: 'text', max: 200 },
+  ],
+  links: [
+    { key: 'email', label: 'Email', kind: 'email' }, { key: 'github', label: 'GitHub', kind: 'url' }, { key: 'linkedin', label: 'LinkedIn', kind: 'url' },
+    { key: 'leetcode', label: 'LeetCode', kind: 'url', hint: 'Leave a link empty to take its plaque off the wall.' },
+    { key: 'open_to', label: 'What you are looking for', kind: 'text', max: 200, hint: 'Shown at the start and in the contact room.' },
   ],
   settings: [
     { key: 'accent', label: 'Accent colour', kind: 'color' },
@@ -39,21 +44,27 @@ const FORMS: Record<string, F[]> = {
     { key: 'slug', label: 'Slug (in links)', kind: 'slug' },
   ],
   projects: [
-    { key: 'title', label: 'Title', kind: 'text', max: 60 }, { key: 'subtitle', label: 'Subtitle', kind: 'text', max: 120 },
-    { key: 'hook', label: 'The problem (why)', kind: 'area', max: 300 }, { key: 'body', label: 'What it does', kind: 'area', max: 2000 },
-    { key: 'tech', label: 'Tech (one per line)', kind: 'list' }, { key: 'github', label: 'GitHub URL', kind: 'url' },
-    { key: 'live', label: 'Live URL', kind: 'url' }, { key: 'shape', label: 'Particle shape', kind: 'shape' },
-    { key: 'color', label: 'Colour', kind: 'color' }, { key: 'featured', label: 'Featured', kind: 'bool' },
+    { key: 'title', label: 'Title', kind: 'text', max: 60 },
+    { key: 'subtitle', label: 'Subtitle', kind: 'text', max: 120 },
+    { key: 'hook', label: 'The problem (why)', kind: 'area', max: 300 },
+    { key: 'body', label: 'What it does', kind: 'area', max: 2000 },
     { key: 'details', label: 'Case study', kind: 'area', max: 6000, hint: 'Shown at the project’s stop in the tour. Start each part with “## Heading” (the first four become the steps, the rest go in the full case study). “1. Name: what it does” makes a flow step, “- 35 | tests” a big number, “- text” a bullet, “![what it shows](/files/…)” a picture. Blank line between paragraphs.' },
-    { key: 'image', label: 'Screenshot (wall screen)', kind: 'path', hint: 'Optional. Upload in Files, then paste its /files/… link' },
+    { key: 'image', label: 'Screenshot (wall screen)', kind: 'path', hint: 'A picture of the real app. Leave empty for drawn cover art.' },
+    { key: 'live', label: 'Live URL', kind: 'url' },
+    { key: 'github', label: 'GitHub URL', kind: 'url' },
+    { key: 'tech', label: 'Tech (one per line)', kind: 'list', hint: 'Known tools get their logo by themselves.' },
+    { key: 'color', label: 'Colour', kind: 'color' },
+    { key: 'experience', label: 'Work experience (not a project)', kind: 'bool', hint: 'The first one gets the big screen at the entrance of the project room. All of them show on the one-page summary.' },
     { key: 'slug', label: 'Slug (in links)', kind: 'slug' },
+    { key: 'shape', label: 'Particle shape (classic site only)', kind: 'shape' },
+    { key: 'featured', label: 'Featured (classic site only)', kind: 'bool' },
   ],
   skills: [{ key: 'name', label: 'Skill', kind: 'text', max: 30 }],
   activities: [{ key: 'role', label: 'Role', kind: 'text', max: 80 }, { key: 'org', label: 'Organisation', kind: 'text', max: 120 }],
   timeline: [{ key: 'year', label: 'Year or label (e.g. 2024, NOW)', kind: 'text', max: 12 }, { key: 'title', label: 'What happened', kind: 'text', max: 120 }],
   testimonials: [{ key: 'quote', label: 'Quote (only with their permission)', kind: 'area', max: 400 }, { key: 'who', label: 'Who said it (name · role)', kind: 'text', max: 80 }],
   certificates: [{ key: 'title', label: 'Certificate', kind: 'text', max: 120 }, { key: 'issuer', label: 'Issued by', kind: 'text', max: 80 },
-    { key: 'url', label: 'Link or uploaded PDF', kind: 'path', hint: 'https://… or a /files/… link from Files' }],
+    { key: 'url', label: 'Link or uploaded PDF', kind: 'path', hint: 'A https:// link, or upload the certificate' }],
   story: [{ key: 'gameover_title', label: 'Title', kind: 'text', max: 120 }, { key: 'gameover_body', label: 'Something that failed, and what it taught you', kind: 'area', max: 800 },
     { key: 'gameover_visible', label: 'Show the Game Over interlude in the tour', kind: 'bool' },
     { key: 'currently', label: 'Currently building / learning', kind: 'text', max: 160, hint: 'Shown in the GitHub room. Leave empty to hide.' },
@@ -70,7 +81,7 @@ let data: Data;
 let root: HTMLElement;
 let body: HTMLElement;
 let status: HTMLElement;
-let current = 'profile';
+let current = 'update';
 
 const say = (text: string, bad = false) => {
   status.textContent = text;
@@ -81,6 +92,25 @@ const parseList = (v: unknown): string[] => {
   if (Array.isArray(v)) return v as string[];
   try { const x = JSON.parse(String(v ?? '[]')); return Array.isArray(x) ? x : []; } catch { return []; }
 };
+
+const IMAGES = 'image/png,image/jpeg,image/webp,image/avif';
+/** Uploads one file and returns its address on this site. */
+function sendFile(file: Blob, name = file instanceof File ? file.name : 'file', pageOf = ''): Promise<{ url: string; key: string }> {
+  const fd = new FormData();
+  fd.append('file', file, name); fd.append('name', name); if (pageOf) fd.append('pageOf', pageOf);
+  return api('/api/admin/files', { method: 'POST', form: fd });
+}
+/** Big photos and screenshots become a 1600 px WebP, so the site stays fast. Anything else goes up as it is. */
+async function shrink(file: File): Promise<File> {
+  if (!file.type.startsWith('image/')) return file;
+  try {
+    const b = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(b.width, b.height));
+    const c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
+    c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height); b.close();
+    const out = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.86));
+    return out?.type === 'image/webp' && out.size < file.size ? new File([out], file.name.replace(/\.\w+$/, '.webp'), { type: 'image/webp' }) : file;
+  } catch { return file; }
+}
 
 /** One input per field; returns the element and a getter for its value. */
 function field(f: F, value: unknown, color: () => string): { el: HTMLElement; get: () => unknown } {
@@ -133,6 +163,22 @@ function field(f: F, value: unknown, color: () => string): { el: HTMLElement; ge
       preview.addEventListener('click', () => { bridge.preview(get(), color()); say('Previewing on the page. It returns when you scroll.'); });
       return { el: wrap(h('div', { class: 'ed-row' }, s, extra, preview)), get };
     }
+    case 'path': {
+      const i = h('input', { id, type: 'text', maxlength: '300', placeholder: 'No file yet' }) as HTMLInputElement;
+      i.value = String(value ?? '');
+      const pickFile = h('input', { type: 'file', accept: f.key === 'url' ? `${IMAGES},application/pdf` : IMAGES, 'aria-label': `Upload: ${f.label}`, hidden: '' }) as HTMLInputElement;
+      const up = h('button', { type: 'button', class: 'btn small' }, 'Upload') as HTMLButtonElement;
+      const show = h('img', { class: 'ed-thumb', alt: '' }) as HTMLImageElement;
+      const draw = () => { const ok = /^\/[^/].*\.(webp|png|jpe?g|avif)$/i.test(i.value); show.hidden = !ok; if (ok) show.src = i.value; };
+      draw(); i.addEventListener('input', draw);
+      up.addEventListener('click', () => pickFile.click());
+      pickFile.addEventListener('change', async () => {
+        const file = pickFile.files?.[0]; if (!file) return;
+        up.disabled = true; say('Uploading…');
+        try { i.value = (await sendFile(await shrink(file))).url; draw(); say('Uploaded. Press Save to use it.'); } catch (e) { say(errText(e), true); } finally { up.disabled = false; pickFile.value = ''; }
+      });
+      return { el: wrap(h('div', { class: 'ed-row' }, i, up, pickFile), show), get: () => i.value.trim() };
+    }
     default: {
       const type = f.kind === 'email' ? 'email' : f.kind === 'url' ? 'url' : 'text';
       const i = h('input', { id, type, maxlength: String(f.max ?? 300) }) as HTMLInputElement;
@@ -163,12 +209,77 @@ function form(kind: string, row: Row, save: (changes: Record<string, unknown>) =
     }
     if (!Object.keys(changes).length) return say('No changes to save.');
     btn.disabled = true;
-    try { await save(changes); say('Saved. Use “View changes” to reload the site.'); } catch (err) { say(errText(err), true); } finally { btn.disabled = false; }
+    try { await save(changes); say('Saved. Press “See it on the site” to look.'); } catch (err) { say(errText(err), true); } finally { btn.disabled = false; }
   });
   return el;
 }
 
 /* ---------- tabs ---------- */
+const CASE = `## The problem
+[confirm: what was going wrong, and for whom?]
+
+## What I built
+[confirm: what is it, in two sentences?]
+
+## How it works
+1. First: [confirm: what happens first?]
+2. Then: [confirm: what happens next?]
+
+## The result
+- Live | anyone can try it
+
+## Under the hood
+- [confirm: one technical choice you are proud of]`;
+
+/** The things that change most often, on one screen. */
+function updateTab() {
+  // ---- résumé ----
+  const now = h('p', { class: 'ed-now' });
+  const drawNow = () => {
+    const u = String(data.profile.resume ?? ''), pic = /^\/files\/.+\.pdf$/.test(u) ? u.replace(/pdf$/, 'webp') : '';
+    const img = pic ? h('img', { class: 'ed-page', src: pic, alt: 'First page of your current résumé' }) as HTMLImageElement : null;
+    img?.addEventListener('error', () => img.remove());
+    now.replaceChildren(...[img, u ? h('a', { href: u, target: '_blank', rel: 'noopener' }, 'Open the current résumé') : 'No résumé yet.'].filter((x): x is HTMLElement | string => !!x));
+  };
+  const input = h('input', { type: 'file', accept: 'application/pdf', hidden: '', 'aria-label': 'Choose your new résumé' }) as HTMLInputElement;
+  const drop = h('button', { type: 'button', class: 'ed-drop' }, h('strong', {}, 'Choose a new résumé (PDF)'), h('span', {}, 'or drop the file here')) as HTMLButtonElement;
+  const use = async (file?: File) => {
+    if (!file) return;
+    if (file.type !== 'application/pdf') return say('That is not a PDF.', true);
+    if (file.size > 5 * 1024 * 1024) return say('That PDF is over 5 MB. Export a smaller one.', true);
+    drop.disabled = true; say('Reading your résumé…');
+    try {
+      let page: Blob | null = null;
+      try {
+        const r = await (await import('./pdf')).readResume(file);
+        page = r.page;
+        if (r.phone && !confirm(`This résumé shows a phone number ending in ${r.phone.slice(-2)}. Anyone on the internet will be able to download it.\n\nPublish it with the phone number?`)) return say('Nothing changed. Save a copy without the phone number, then choose that one.');
+      } catch { if (!confirm('This PDF could not be read here, so it was not checked for a phone number. Publish it anyway?')) return say('Nothing changed.'); }
+      say('Uploading…');
+      const name = `${String(data.profile.name ?? 'my').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-resume`;
+      const up = await sendFile(file, `${name}.pdf`);
+      if (page) await sendFile(page, `${name}.webp`, up.key).catch(() => { /* the wall then shows a drawn page */ });
+      data.profile = await api<Row>('/api/admin/profile', { method: 'PUT', body: { resume: up.url } });
+      drawNow(); say('Your new résumé is live: on the contact wall and behind every download button.');
+    } catch (e) { say(errText(e), true); } finally { drop.disabled = false; input.value = ''; }
+  };
+  drawNow();
+  drop.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => use(input.files?.[0]));
+  for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); use(e.dataTransfer?.files[0]); });
+
+  const goTo = (id: string, text: string) => { const b = h('button', { type: 'button', class: 'btn' }, text); b.addEventListener('click', () => show(id)); return b; };
+  const names = data.projects.filter((p) => p.visible === 1).map((p) => String(p.title));
+  body.replaceChildren(
+    noPasskey ? h('section', { class: 'ed-card ed-first' }, h('h3', {}, 'One last step'), h('p', { class: 'ed-hint' }, 'Add this device, and next time your fingerprint, face or PIN is enough.'), h('div', { class: 'ed-actions' }, addPasskey(() => { noPasskey = false; updateTab(); }))) : '',
+    h('section', { class: 'ed-card' }, h('h3', {}, 'Résumé'), now, drop, input),
+    h('section', { class: 'ed-card' }, h('h3', {}, 'Links'), form('links', data.profile, async (c) => { data.profile = await api<Row>('/api/admin/profile', { method: 'PUT', body: c }); })),
+    h('section', { class: 'ed-card' }, h('h3', {}, 'Projects'), h('p', { class: 'ed-hint' }, names.length ? `On the site now: ${names.join(', ')}.` : 'No project is showing yet.'),
+      h('div', { class: 'ed-row-actions' }, goTo('projects', 'Change or add a project'), goTo('import', 'Add one from GitHub'), goTo('skills', 'Tech stack'))));
+}
+
 async function reload() { data = await api<Data>('/api/admin/data'); }
 
 function singleTab(kind: 'profile' | 'settings') {
@@ -201,6 +312,7 @@ const LABEL: Record<string, (r: Row) => string> = {
 /** A sortable list with visible toggles, edit, delete and add. */
 function listTab(kind: ListKind, title: string, label = LABEL[kind], replace = true): HTMLElement {
   const rows = data[kind];
+  const pic = (r: Row) => { const src = kind === 'skills' ? iconOf(String(r.name)) : null; return src ? h('img', { class: 'ed-ico', src, alt: '' }) : null; };
   const list = h('ol', { class: 'ed-list' });
   const saveOrder = async () => {
     try { await api(`/api/admin/${kind}/reorder`, { method: 'POST', body: { ids: rows.map((r) => r.id) } }); say('Order saved.'); }
@@ -228,8 +340,8 @@ function listTab(kind: ListKind, title: string, label = LABEL[kind], replace = t
       const down = h('button', { type: 'button', class: 'btn small', 'aria-label': 'Move down' }, '↓');
       const detail = h('div', { class: 'ed-detail', hidden: '' });
       const li = h('li', { class: 'ed-item', draggable: 'true' },
-        h('div', { class: 'ed-item-row' }, h('span', { class: 'ed-grip', 'aria-hidden': 'true' }, '⋮⋮'), vis,
-          h('span', { class: 'ed-item-label' }, label(r)), up, down, edit, del), detail);
+        h('div', { class: 'ed-item-row' }, h('span', { class: 'ed-grip', 'aria-hidden': 'true' }, '⋮⋮'), vis, pic(r),
+          h('span', { class: 'ed-item-label' }, label(r), r.experience === 1 ? h('em', {}, ' work experience') : null), up, down, edit, del), detail);
       up.addEventListener('click', () => move(i, -1));
       down.addEventListener('click', () => move(i, 1));
       edit.addEventListener('click', () => {
@@ -272,7 +384,7 @@ function listTab(kind: ListKind, title: string, label = LABEL[kind], replace = t
       kind === 'timeline' ? { year: name.slice(0, 12), title: prompt('What happened?') || 'Milestone' } :
       kind === 'testimonials' ? { quote: name.slice(0, 400), who: prompt('Who said it? (name · role)') || 'Someone', visible: false } :
       kind === 'certificates' ? { title: name.slice(0, 120) } :
-      { title: name, slug, visible: false };
+      { title: name, slug, visible: false, ...(kind === 'projects' ? { details: CASE } : {}) };
     try { rows.push(await api<Row>(`/api/admin/${kind}`, { method: 'POST', body: init })); draw(); say(['skills', 'activities', 'timeline', 'certificates'].includes(kind) ? 'Added.' : 'Added as hidden. Fill it in, then tick it to show.'); }
     catch (e) { say(errText(e), true); }
   });
@@ -323,6 +435,23 @@ async function filesTab() {
   await draw();
 }
 
+let noPasskey = false;
+/** Registers this device's fingerprint, face or PIN. */
+function addPasskey(done: () => void): HTMLElement {
+  const add = h('button', { type: 'button', class: 'btn primary' }, 'Add my fingerprint');
+  add.addEventListener('click', async () => {
+    const label = prompt('Name this device (e.g. "Laptop" or "Phone")', 'Laptop');
+    if (label === null) return;
+    try {
+      const options = await api<Parameters<typeof startRegistration>[0]['optionsJSON']>('/api/admin/passkeys/options', { method: 'POST', body: {} });
+      const response = await startRegistration({ optionsJSON: options });
+      await api('/api/admin/passkeys/verify', { method: 'POST', body: { response, label } });
+      done(); say('Added. Next time, sign in with this device.');
+    } catch (e) { say(e instanceof ApiError ? e.message : 'Setup was cancelled.', true); }
+  });
+  return add;
+}
+
 async function securityTab() {
   const list = h('ul', { class: 'ed-files' });
   const draw = async () => {
@@ -337,18 +466,7 @@ async function securityTab() {
     }));
     if (!keys.length) list.append(h('li', { class: 'ed-hint' }, 'No passkeys yet. Add one so you can sign in with your fingerprint or face.'));
   };
-  const add = h('button', { type: 'button', class: 'btn primary' }, 'Add a passkey on this device');
-  add.addEventListener('click', async () => {
-    const label = prompt('Name this device (e.g. "Laptop" or "Phone")', 'Laptop');
-    if (label === null) return;
-    try {
-      const options = await api<Parameters<typeof startRegistration>[0]['optionsJSON']>('/api/admin/passkeys/options', { method: 'POST', body: {} });
-      const response = await startRegistration({ optionsJSON: options });
-      await api('/api/admin/passkeys/verify', { method: 'POST', body: { response, label } });
-      say('Passkey added.');
-      draw();
-    } catch (e) { say(e instanceof ApiError ? e.message : 'Passkey setup was cancelled.', true); }
-  });
+  const add = addPasskey(draw);
   body.replaceChildren(h('section', {}, h('h3', {}, 'Passkeys'), add, list,
     h('p', { class: 'ed-hint' }, 'Backup sign-in (setup code + authenticator app) always works if you lose your devices.')));
   await draw();
@@ -365,10 +483,13 @@ async function logTab() {
       const btn = canUndo ? h('button', { type: 'button', class: 'btn small' }, 'Undo') : null;
       btn?.addEventListener('click', async () => {
         if (!confirm(`Undo this ${r.action} on ${r.table_name}?`)) return;
-        try { await api(`/api/admin/audit/${r.id}/undo`, { method: 'POST', body: {} }); await reload(); say('Undone. Press “View changes” to see it on the site.'); logTab(); }
+        try { await api(`/api/admin/audit/${r.id}/undo`, { method: 'POST', body: {} }); await reload(); say('Undone. Press “See it on the site” to look.'); logTab(); }
         catch (e) { say(errText(e), true); }
       });
-      return h('li', {}, h('time', {}, r.at), ` ${r.action} · ${r.table_name}${r.row_id ? ` · ${r.row_id}` : ''} `, btn);
+      const row = (data as unknown as Record<string, unknown>)[r.table_name], hit = Array.isArray(row) ? (row as Row[]).find((x) => String(x.id) === r.row_id) : null;
+      const what = hit ? String(hit.title ?? hit.name ?? hit.role ?? r.row_id) : r.row_id && !/^\d+$/.test(r.row_id) ? r.row_id : '';
+      const verb: Record<string, string> = { insert: 'Added', update: 'Changed', delete: 'Deleted', upload: 'Uploaded', login: 'Signed in', login_failed: 'Failed sign-in' };
+      return h('li', {}, h('time', {}, new Date(`${r.at.replace(' ', 'T')}Z`).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })), ` ${verb[r.action] ?? r.action} ${r.table_name === 'auth' ? '' : r.table_name}${what ? `: ${what}` : ''} `, btn);
     }))));
 }
 
@@ -459,24 +580,25 @@ async function importTab() {
   }));
   if (!repos.length) list.append(h('li', { class: 'ed-hint' }, 'No public repositories found.'));
   body.replaceChildren(h('section', {}, h('h3', {}, 'Import from GitHub'),
-    h('p', { class: 'ed-hint' }, 'New projects start hidden (draft). Write the story, then tick to publish.'), list));
+    h('p', { class: 'ed-hint' }, 'The tour shows the first five visible projects. New projects start hidden (draft). Write the story, then tick to publish.'), list));
 }
 
 const TABS: [string, string, () => void | Promise<void>][] = [
-  ['profile', 'Profile', () => singleTab('profile')],
-  ['chapters', 'Chapters', () => { listTab('chapters', 'Chapters'); }],
-  ['projects', 'Projects', () => { listTab('projects', 'Projects'); }],
-  ['skills', 'Skills', () => { listTab('skills', 'Skills'); }],
-  ['beyond', 'Sections', blocksTab],
+  ['update', 'Update', updateTab],
+  ['projects', 'Projects', () => { listTab('projects', 'Projects and work experience'); }],
+  ['skills', 'Tech stack', () => { listTab('skills', 'Tech stack'); }],
+  ['profile', 'About me', () => singleTab('profile')],
   ['story', 'Story', storyTab],
-  ['settings', 'Settings', () => singleTab('settings')],
+  ['beyond', 'Leadership', blocksTab],
+  ['chapters', 'Texts', () => { listTab('chapters', 'Texts'); }],
   ['import', 'GitHub', importTab],
   ['files', 'Files', filesTab],
   ['inbox', 'Inbox', inboxTab],
   ['stats', 'Stats', statsTab],
   ['health', 'Health', healthTab],
   ['security', 'Security', securityTab],
-  ['log', 'Log', logTab],
+  ['settings', 'Look', () => singleTab('settings')],
+  ['log', 'Undo', logTab],
 ];
 
 async function show(id: string) {
@@ -489,6 +611,7 @@ async function show(id: string) {
 export async function openEditor() {
   if (document.querySelector('.ed-panel')) return;
   await reload();
+  noPasskey = await api<unknown[]>('/api/admin/passkeys').then((k) => !k.length, () => false);
   document.querySelector('meta[name=robots]') ?? document.head.append(h('meta', { name: 'robots', content: 'noindex' }));
   const tabs = h('div', { class: 'ed-tabs', role: 'tablist' }, TABS.map(([id, name]) => {
     const b = h('button', { type: 'button', role: 'tab', id: `ed-tab-${id}`, 'aria-controls': 'ed-body' }, name);
@@ -497,7 +620,7 @@ export async function openEditor() {
   }));
   body = h('div', { class: 'ed-body', id: 'ed-body', role: 'tabpanel' });
   status = h('p', { class: 'ed-status', role: 'status' });
-  const viewBtn = h('button', { type: 'button', class: 'btn' }, 'View changes');
+  const viewBtn = h('button', { type: 'button', class: 'btn' }, 'See it on the site');
   const exportBtn = h('a', { class: 'btn', href: '/api/admin/export', download: 'content.json' }, 'Export backup');
   const outBtn = h('button', { type: 'button', class: 'btn' }, 'Sign out');
   const closeBtn = h('button', { type: 'button', class: 'ed-x', 'aria-label': 'Close editor' }, '×');
