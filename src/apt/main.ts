@@ -420,7 +420,7 @@ async function boot() {
   rehearse.push(0, 0);
   const takes = rehearse.length, bootBar = bootEl?.querySelector<HTMLElement>('.a-boot-bar span');
   let prevT = performance.now(), lastBubble = '';
-  let rehearsing = true;
+  let rehearsing = true, judgeFrom = Infinity;   // frame rate only counts once loading has settled
   const t0Boot = performance.now();
   const curtainUp = () => {
     performance.measure('rehearsal', { start: t0Boot, end: performance.now() });
@@ -639,7 +639,7 @@ async function boot() {
     frameNo++;
     // Auto quality: if the last ~3 s averaged under 30 fps, step down one level (never back up mid-visit).
     // Skip gaps over 250 ms (tab in background, window covered, debugger): those aren't the GPU being slow.
-    if (lastNow && now - lastNow < 250) { fpsSum += now - lastNow; fpsN++; }
+    if (lastNow && now > judgeFrom && now - lastNow < 250) { fpsSum += now - lastNow; fpsN++; }
     lastNow = now;
     if (fpsSum >= 3000) {
       const fps = 1000 / (fpsSum / fpsN); fpsSum = 0; fpsN = 0;
@@ -648,7 +648,7 @@ async function boot() {
     composer.render();
     if (rehearsing) {
       if (bootBar) bootBar.style.transform = `scaleX(${1 - rehearse.length / takes})`;
-      if (!rehearse.length) { rehearsing = false; visitedActs.clear(); visited.clear(); lastNow = 0; fpsSum = 0; fpsN = 0; arrived = -1; curtainUp(); }
+      if (!rehearse.length) { rehearsing = false; visitedActs.clear(); visited.clear(); lastNow = 0; fpsSum = 0; fpsN = 0; arrived = -1; judgeFrom = now + 4000; curtainUp(); }
     }
     requestAnimationFrame(frame);
   };
