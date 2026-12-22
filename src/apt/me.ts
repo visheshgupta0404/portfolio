@@ -1,15 +1,15 @@
 import {
-  Bone, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh,
-  MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, Skeleton, SkinnedMesh, SRGBColorSpace, Texture, TextureLoader, TorusGeometry, Vector2, Vector3, Vector4, type Material,
+  Bone, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
+  Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, Skeleton, SkinnedMesh, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, type Material,
 } from 'three';
 import type { Pose } from '../workshop/guide';
 
 /**
- * The owner's character. The head is their own 3D bust, reshaped to measurements of their portrait by
- * scripts/avatar/ and packed with the sculpted body into one small file (public/models/me.bin).
+ * The host: a cartoon character inspired by the owner (hair, brows, beard, outfit). Sculpted in code by
+ * scripts/avatar/ and packed into one small file (public/models/me.bin). No photo is used.
  */
-interface PartInfo { count: number; lo: number[]; k: number; p: number; n: number; tris: number; t: number; uv?: number; uvk?: number; c?: number; j?: number; w?: number; fuv?: number; pw?: number; morphs?: Record<string, { k: number; o: number }> }
-interface Rig { bones: [string, string | null, [number, number, number]][]; armRest: number; blink: { size: [number, number]; eyes: { c: number[]; ax: number[]; hw: number; up: number[]; low: number[] }[] }; head: [number, number, number]; headScale: [number, number, number] }
+interface PartInfo { count: number; lo: number[]; k: number; p: number; n: number; tris: number; t: number; uv?: number; uvk?: number; c?: number; j?: number; w?: number; morphs?: Record<string, { k: number; o: number }> }
+interface Rig { bones: [string, string | null, [number, number, number]][]; armRest: number; eye: { at: [number, number, number]; r: number }; head: [number, number, number]; headScale: number }
 
 export class Parts {
   private constructor(private buf: ArrayBuffer, private base: number, private info: Record<string, PartInfo>, readonly rig: Rig) {}
@@ -36,8 +36,6 @@ export class Parts {
       g.setAttribute('skinIndex', new BufferAttribute(new Uint8Array(this.buf, b + i.j!, i.count * 4), 4));
       g.setAttribute('skinWeight', new BufferAttribute(new Uint8Array(this.buf, b + i.w, i.count * 4), 4, true));
     }
-    if (i.fuv !== undefined) g.setAttribute('faceUv', new Float32BufferAttribute(Float32Array.from(new Int16Array(this.buf, b + i.fuv, i.count * 2), (v) => v / 8191), 2));
-    if (i.pw !== undefined) g.setAttribute('faceMix', new BufferAttribute(new Uint8Array(this.buf, b + i.pw, i.count), 1, true));
     if (i.morphs) {
       g.morphTargetsRelative = true;
       g.morphAttributes.position = Object.entries(i.morphs).map(([key, m]) => { const a = new Float32BufferAttribute(Float32Array.from(new Int8Array(this.buf, b + m.o, n), (v) => v * m.k), 3); a.name = key; return a; });
@@ -46,40 +44,50 @@ export class Parts {
   }
 }
 
-interface Face { blink(k: number): void; mouth(open: number): void }
+interface Face { blink(k: number): void; look(x: number, y: number): void; mouth(open: number): void; brows(up: number): void }
 
-/** The head: a scan-like texture all round, the portrait on the front of the face, and eyelids that close in the picture. */
-function buildHead(parts: Parts, [skin, photo]: Texture[], dress: (g: BufferGeometry, m: Material) => Mesh): Face {
-  const { size, eyes } = parts.rig.blink, blink = { value: 0 };
-  const m = new MeshStandardMaterial({ map: skin, roughness: 0.68 });
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, {
-      faceMap: { value: photo }, faceSize: { value: new Vector2(...size) }, uBlink: blink,
-      eyeAt: { value: eyes.map((e) => new Vector4(e.c[0], e.c[1], e.ax[0], e.ax[1])) }, eyeW: { value: eyes.map((e) => e.hw) },
-      eyeUp: { value: eyes.flatMap((e) => e.up) }, eyeLow: { value: eyes.flatMap((e) => e.low) },
-    });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 faceUv; attribute float faceMix; varying vec2 vFace; varying float vMix;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvFace = faceUv; vMix = faceMix;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D faceMap; uniform vec2 faceSize; uniform float uBlink; uniform vec4 eyeAt[2]; uniform float eyeW[2]; uniform float eyeUp[10]; uniform float eyeLow[10];
-varying vec2 vFace; varying float vMix;
-float curve(float t, int e, bool up) { float r = 0.0, p = 1.0; for (int i = 0; i < 5; i++) { r += p * (up ? eyeUp[e * 5 + i] : eyeLow[e * 5 + i]); p *= t; } return r; }
-vec3 facePicture() {
-  vec2 q = vec2(vFace.x, 1.0 - vFace.y) * faceSize; vec3 c = texture2D(faceMap, vFace).rgb;
-  if (uBlink > 0.01) for (int e = 0; e < 2; e++) {
-    vec2 ax = eyeAt[e].zw, d = (q - eyeAt[e].xy) / eyeW[e]; float t = dot(d, ax), y = dot(d, vec2(-ax.y, ax.x));
-    if (abs(t) > 1.02) continue;
-    float u = curve(t, e, true) - 0.05, l = curve(t, e, false) + 0.03, edge = mix(u, l, uBlink);
-    if (y > u && y < edge) { // skin from just above the eye is drawn down over it
-      float yy = u - 0.04 - (y - u) * 0.30; vec2 w = eyeAt[e].xy + (ax * t + vec2(-ax.y, ax.x) * yy) * eyeW[e]; vec3 lid = texture2D(faceMap, vec2(w.x / faceSize.x, 1.0 - w.y / faceSize.y)).rgb;
-      c = mix(lid, vec3(0.012, 0.007, 0.005), smoothstep(0.10, 0.02, edge - y) * smoothstep(1.02, 0.8, abs(t)));
-    }
+/** Big brown cartoon eye, drawn in code. */
+function eyeTexture(): CanvasTexture {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d')!, disc = (r: number, f: string | CanvasGradient) => { g.fillStyle = f; g.beginPath(); g.arc(128, 128, r, 0, Math.PI * 2); g.fill(); };
+  g.fillStyle = '#f7f3ee'; g.fillRect(0, 0, 256, 256);
+  disc(65, '#1d0f0a');
+  const iris = g.createLinearGradient(0, 66, 0, 190); iris.addColorStop(0, '#2c150c'); iris.addColorStop(0.55, '#5a2f18'); iris.addColorStop(1, '#a5652f');
+  disc(59, iris); disc(31, '#0a0505');
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+/** The head: smooth painted skin, hair, brows, beard, and eyes that look around and blink. */
+function buildHead(parts: Parts, dress: (g: BufferGeometry, m: Material) => Mesh, bone: Bone, boneAt: Vector3): Face {
+  const { eye, head, headScale } = parts.rig, group = new Group(); group.position.set(...head).sub(boneAt); group.scale.setScalar(headScale); bone.add(group);
+  const add = (geo: BufferGeometry, m: Material, to: Object3D = group) => { const x = new Mesh(geo, m); x.castShadow = true; x.raycast = () => {}; to.add(x); return x; };
+  const skin = dress(parts.geometry('skin'), new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.55, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new Color('#ff9d78') }));
+  const dark = new MeshPhysicalMaterial({ color: '#1c1311', roughness: 0.6, sheen: 0.6, sheenRoughness: 0.4, sheenColor: new Color('#6b4a3c') });
+  add(parts.geometry('hair'), dark);
+  const brow = add(parts.geometry('brow'), new MeshStandardMaterial({ color: '#1a110f', roughness: 0.8 }));
+  add(parts.geometry('teeth'), new MeshStandardMaterial({ color: '#fbf8f2', roughness: 0.3 }));
+  const tongue = add(parts.geometry('tongue'), new MeshStandardMaterial({ color: '#c85f62', roughness: 0.45 }));
+
+  const R = eye.r, ball = new SphereGeometry(R, 36, 28), at = ball.attributes.position, uv = ball.attributes.uv;
+  for (let i = 0; i < at.count; i++) { const k = at.getZ(i) > 0 ? 0.5 : 5; uv.setXY(i, 0.5 + at.getX(i) / R * k, 0.5 + at.getY(i) / R * k); }   // the picture sits on the front
+  const white = new MeshPhysicalMaterial({ map: eyeTexture(), roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.06 }), lidSkin = new MeshStandardMaterial({ color: '#a96d49', roughness: 0.6 }), lash = new MeshStandardMaterial({ color: '#160d0b', roughness: 0.8 });
+  const glint = new MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), cap = new SphereGeometry(R + 0.0011, 36, 14, 0, Math.PI * 2, 0, Math.PI / 2), rim = new TorusGeometry(R + 0.0010, 0.0013, 8, 48, Math.PI).rotateX(Math.PI / 2);
+  const balls: Mesh[] = [], lids: Group[] = [];
+  for (const s of [1, -1]) {
+    const e = new Group(); e.position.set(eye.at[0] * s, eye.at[1], eye.at[2]); group.add(e);
+    const b = add(ball, white, e); balls.push(b);
+    for (const [x, y, r] of [[0.0052, 0.0062, 0.0030], [-0.0040, -0.0048, 0.0014]] as const) { const d = new Mesh(new CircleGeometry(r, 20), glint); d.raycast = () => {}; d.position.set(x, y, Math.sqrt(R * R - x * x - y * y) + 0.0004); d.lookAt(d.position.clone().multiplyScalar(2)); e.add(d); }
+    const lid = new Group(); lid.rotation.z = s * 0.07; e.add(lid); lids.push(lid);
+    add(cap, lidSkin, lid); add(rim, lash, lid);
   }
-  return c;
-}`).replace('#include <map_fragment>', '#include <map_fragment>\nif (vMix > 0.004) diffuseColor.rgb = mix(diffuseColor.rgb, facePicture(), vMix);');
+  const browY = brow.position.y, jaws = [skin, tongue];
+  const face: Face = {
+    blink(k) { for (const l of lids) l.rotation.x = -0.41 + k * 0.80; },
+    look(x, y) { for (const b of balls) b.rotation.set(-y, x, 0); },
+    mouth(open) { for (const j of jaws) j.morphTargetInfluences![0] = open; },
+    brows(up) { brow.position.y = browY + up * 0.0035; },
   };
-  const head = dress(parts.geometry('head'), m);
-  dress(parts.geometry('neck'), new MeshStandardMaterial({ vertexColors: true, roughness: 0.72 }));
-  return { blink(k) { blink.value = k; }, mouth(open) { head.morphTargetInfluences![0] = open; } };
+  face.blink(0); return face;
 }
 
 /** Ribbed knit, one rib pair per tile, with tiny V stitches. */
@@ -108,16 +116,11 @@ export class Avatar {
   readonly root = new Group();
   readonly face: Face;
   private b: Record<string, Bone> = {};
-  private nextBlink = 2; private blinkAt = -1;
+  private nextBlink = 2; private blinkAt = -1; private gaze = { x: 0, y: 0 };
 
-  /** Everything arrives before the character exists, so it never shows half-dressed. */
-  static async load(dir = '/models/'): Promise<Avatar> {
-    const tl = new TextureLoader(), pic = async (url: string) => { const t = await tl.loadAsync(url); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t; };
-    const [parts, ...pics] = await Promise.all([Parts.load(`${dir}me.bin`), pic(`${dir}head.webp`), pic(`${dir}face.webp`)]);
-    return new Avatar(parts, pics);
-  }
+  static async load(url = '/models/me.bin'): Promise<Avatar> { return new Avatar(await Parts.load(url)); }
 
-  private constructor(parts: Parts, readonly pictures: Texture[]) {
+  private constructor(parts: Parts) {
     const rig = parts.rig, rest: Record<string, Vector3> = {}, list: Bone[] = [], side = (n: string) => (n[0] === 'l' ? 1 : -1), Z = new Vector3(0, 0, 1);
     const inArm = (n: string) => /^[lr](Sh|El|Hand|Idx2?|Fin2?|Thumb)$/.test(n);
     for (const [name, parent, at] of rig.bones) {
@@ -132,7 +135,8 @@ export class Avatar {
     const skeleton = new Skeleton(list);
     const dress = (geo: BufferGeometry, m: Material) => { const x = new SkinnedMesh(geo, m); x.castShadow = x.receiveShadow = true; x.frustumCulled = false; x.raycast = () => {}; this.root.add(x); x.bind(skeleton); return x; };
 
-    this.face = buildHead(parts, pictures, dress);
+    this.root.scale.setScalar(0.92);   // about 1.83 m to the top of the hair
+    this.face = buildHead(parts, dress, this.b.head, rest.head);
 
     const knit = knitTexture(false), knitBump = knitTexture(true);
     const wool = new MeshPhysicalMaterial({ color: '#a7a8a0', map: knit, bumpMap: knitBump, bumpScale: 1.4, roughness: 0.95, vertexColors: true, sheen: 0.4, sheenRoughness: 0.7, sheenColor: new Color('#dfe2da') });
@@ -141,7 +145,7 @@ export class Avatar {
     dress(parts.geometry('jeans'), new MeshStandardMaterial({ color: '#5a5d66', map: denimTexture(), vertexColors: true, roughness: 0.92 }));
     dress(parts.geometry('shoes'), new MeshStandardMaterial({ color: '#e9e7e2', roughness: 0.6 }));
     dress(parts.geometry('soles'), new MeshStandardMaterial({ color: '#f7f6f3', roughness: 0.7 }));
-    dress(parts.geometry('hands'), new MeshPhysicalMaterial({ color: '#b0754f', roughness: 0.6, sheen: 0.1, sheenColor: new Color('#ff9a7a') }));
+    dress(parts.geometry('hands'), new MeshPhysicalMaterial({ color: '#ba7a52', roughness: 0.55, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new Color('#ff9d78') }));
 
     // Steel kada on the left wrist, watch on the right, as in the owner's video.
     const steel = new MeshStandardMaterial({ color: '#d9dbe0', metalness: 1, roughness: 0.22 }), dark = new MeshStandardMaterial({ color: '#14161c', metalness: 0.4, roughness: 0.25 });
@@ -172,11 +176,14 @@ export class Avatar {
   /** Breathing, blinking and talking. */
   live(t: number, talk: number, still = false) {
     const f = this.face;
-    if (still) { f.blink(0); f.mouth(0); return; }
+    if (still) { f.blink(0); f.mouth(0); f.look(0, 0); f.brows(0); return; }
     this.b.chest.rotation.x += Math.sin(t * 1.6) * 0.008;
     this.b.head.rotation.z = Math.sin(t * 0.7) * 0.018;
     if (t > this.nextBlink) { this.blinkAt = t; this.nextBlink = t + 2.2 + ((t * 7.3) % 1) * 3.2; }
     const k = this.blinkAt < 0 ? 1 : (t - this.blinkAt) / 0.17; f.blink(k < 1 ? Math.sin(k * Math.PI) : 0);
+    // Eyes: mostly on you, with a quick glance aside now and then.
+    const n = Math.floor(t / 2.3), away = Math.sin(n * 12.9) > 0.45 ? 1 : 0; this.gaze.x += (away * Math.sin(n * 7.7) * 0.22 - this.gaze.x) * 0.25; this.gaze.y += (away * Math.sin(n * 3.1) * 0.10 - this.gaze.y) * 0.25; f.look(this.gaze.x, this.gaze.y);
+    f.brows(talk * Math.max(0, Math.sin(t * 1.9)) * Math.max(0, Math.sin(t * 0.8)));
     // Speech: a few overlapping rhythms, with short rests between phrases.
     const say = talk * Math.max(0, Math.min(1, Math.sin(t * 1.1) * 2 + 1.2)), m = Math.sin(t * 13.1) * 0.5 + Math.sin(t * 8.3 + 1) * 0.35 + Math.sin(t * 21.7) * 0.15;
     f.mouth(say * Math.max(0, m + 0.15) * 0.9);

@@ -492,7 +492,7 @@ async function boot() {
     renderer.setRenderTarget(tiny); const done = renderer.compileAsync(root, camera); renderer.setRenderTarget(null); return done;
   };
   void import('./me').then(({ Avatar }) => Avatar.load()).then(async (a) => {
-    a.pictures.forEach((tx) => renderer.initTexture(tx));
+    texturesIn(a.root).forEach((tx) => renderer.initTexture(tx));
     renderer.setRenderTarget(tiny); const done = renderer.compileAsync(a.root, camera, scene); renderer.setRenderTarget(null);
     await done;
     guide.root.add(a.root); avatar = a;
