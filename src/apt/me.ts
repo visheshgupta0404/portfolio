@@ -1,15 +1,16 @@
 import {
-  Bone, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
+  type Bone, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
   Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, Skeleton, SkinnedMesh, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, type Material,
 } from 'three';
 import type { Pose } from '../workshop/guide';
+import { buildBones, Motion, type Bones, type MoveInput, type RigBones } from './motion';
 
 /**
  * The host: a cartoon character inspired by the owner (hair, brows, beard, outfit). Sculpted in code by
  * scripts/avatar/ and packed into one small file (public/models/me.bin). No photo is used.
  */
 interface PartInfo { count: number; lo: number[]; k: number; p: number; n: number; tris: number; t: number; uv?: number; uvk?: number; c?: number; j?: number; w?: number; morphs?: Record<string, { k: number; o: number }> }
-interface Rig { bones: [string, string | null, [number, number, number]][]; armRest: number; eye: { at: [number, number, number]; r: number }; head: [number, number, number]; headScale: number }
+interface Rig extends RigBones { eye: { at: [number, number, number]; r: number }; head: [number, number, number]; headScale: number }
 
 export class Parts {
   private constructor(private buf: ArrayBuffer, private base: number, private info: Record<string, PartInfo>, readonly rig: Rig) {}
@@ -97,7 +98,7 @@ function knitTexture(bump: boolean): CanvasTexture {
   for (let x = 0; x < 64; x++) {
     const u = x / 64, wide = Math.sin(Math.min(1, u / 0.64) * Math.PI), thin = u > 0.64 ? Math.sin((u - 0.64) / 0.36 * Math.PI) * 0.55 : 0, h = Math.max(wide, thin) ** 0.6;
     for (let y = 0; y < 64; y++) {
-      const v = ((y / 64 * 4 + Math.abs(((u * 4) % 1) - 0.5) * 1.2) % 1), st = 0.86 + 0.14 * Math.sin(v * Math.PI), k = bump ? h * 210 * st + 20 : (0.80 + 0.20 * h) * (0.95 + 0.05 * st) * 255;
+      const v = ((y / 64 * 4 + Math.abs(((u * 4) % 1) - 0.5) * 1.2) % 1), st = 0.86 + 0.14 * Math.sin(v * Math.PI), k = bump ? h * 210 * st + 20 : (0.915 + 0.085 * h) * (0.98 + 0.02 * st) * 255;
       g.fillStyle = `rgb(${k | 0},${k | 0},${k | 0})`; g.fillRect(x, y, 1, 1);
     }
   }
@@ -107,7 +108,7 @@ function knitTexture(bump: boolean): CanvasTexture {
 function denimTexture(): CanvasTexture {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d')!; let r = 5; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const k = 196 + (((x + y) % 4) < 2 ? 26 : -16) + rnd() * 34; g.fillStyle = `rgb(${k | 0},${k | 0},${k | 0})`; g.fillRect(x, y, 1, 1); }
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const k = 214 + (((x + y) % 4) < 2 ? 12 : -8) + rnd() * 14; g.fillStyle = `rgb(${k | 0},${k | 0},${k | 0})`; g.fillRect(x, y, 1, 1); }
   const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
@@ -115,74 +116,53 @@ function denimTexture(): CanvasTexture {
 export class Avatar {
   readonly root = new Group();
   readonly face: Face;
-  private b: Record<string, Bone> = {};
+  private b: Bones;
+  private motion: Motion;
   private nextBlink = 2; private blinkAt = -1; private gaze = { x: 0, y: 0 };
 
   static async load(url = '/models/me.bin'): Promise<Avatar> { return new Avatar(await Parts.load(url)); }
 
   private constructor(parts: Parts) {
-    const rig = parts.rig, rest: Record<string, Vector3> = {}, list: Bone[] = [], side = (n: string) => (n[0] === 'l' ? 1 : -1), Z = new Vector3(0, 0, 1);
-    const inArm = (n: string) => /^[lr](Sh|El|Hand|Idx2?|Fin2?|Thumb)$/.test(n);
-    for (const [name, parent, at] of rig.bones) {
-      const bone = new Bone(); bone.name = name; rest[name] = new Vector3(...at); list.push(bone); this.b[name] = bone;
-      if (!parent) { bone.position.copy(rest[name]); this.root.add(bone); continue; }
-      bone.position.copy(rest[name]).sub(rest[parent]);
-      if (inArm(parent)) bone.position.applyAxisAngle(Z, -rig.armRest * side(name));
-      this.b[parent].add(bone);
-    }
-    this.b.lSh.rotation.z = rig.armRest; this.b.rSh.rotation.z = -rig.armRest;
+    const { root, map, list, rest, spread } = buildBones(parts.rig); this.b = map; this.root.add(root); spread();
     this.root.updateMatrixWorld(true);
-    const skeleton = new Skeleton(list);
+    const skeleton = new Skeleton(list); this.motion = new Motion(map, rest);
     const dress = (geo: BufferGeometry, m: Material) => { const x = new SkinnedMesh(geo, m); x.castShadow = x.receiveShadow = true; x.frustumCulled = false; x.raycast = () => {}; this.root.add(x); x.bind(skeleton); return x; };
 
     this.root.scale.setScalar(0.92);   // about 1.83 m to the top of the hair
     this.face = buildHead(parts, dress, this.b.head, rest.head);
 
     const knit = knitTexture(false), knitBump = knitTexture(true);
-    const wool = new MeshPhysicalMaterial({ color: '#a7a8a0', map: knit, bumpMap: knitBump, bumpScale: 1.4, roughness: 0.95, vertexColors: true, sheen: 0.4, sheenRoughness: 0.7, sheenColor: new Color('#dfe2da') });
+    const wool = new MeshPhysicalMaterial({ color: '#a7a8a0', map: knit, bumpMap: knitBump, bumpScale: 0.35, roughness: 0.95, vertexColors: true, sheen: 0.4, sheenRoughness: 0.7, sheenColor: new Color('#dfe2da') });
     dress(parts.geometry('top'), wool);
     const flap = wool.clone(); flap.vertexColors = false; flap.side = DoubleSide; dress(parts.geometry('collar'), flap);
     dress(parts.geometry('jeans'), new MeshStandardMaterial({ color: '#5a5d66', map: denimTexture(), vertexColors: true, roughness: 0.92 }));
     dress(parts.geometry('shoes'), new MeshStandardMaterial({ color: '#e9e7e2', roughness: 0.6 }));
     dress(parts.geometry('soles'), new MeshStandardMaterial({ color: '#f7f6f3', roughness: 0.7 }));
-    dress(parts.geometry('hands'), new MeshPhysicalMaterial({ color: '#ba7a52', roughness: 0.55, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new Color('#ff9d78') }));
+    dress(parts.geometry('hands'), new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.55, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new Color('#ff9d78') }));
 
-    // Steel kada on the left wrist, watch on the right, as in the owner's video.
+    // Steel kada on the left wrist, watch on the right.
     const steel = new MeshStandardMaterial({ color: '#d9dbe0', metalness: 1, roughness: 0.22 }), dark = new MeshStandardMaterial({ color: '#14161c', metalness: 0.4, roughness: 0.25 });
     const put = (bone: string, g: BufferGeometry, m: Material, x = 0, y = 0, z = 0) => { const o = new Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.raycast = () => {}; this.b[bone].add(o); return o; };
-    const kada = put('lHand', new TorusGeometry(0.0335, 0.0030, 10, 40), steel, 0, 0.002, 0); kada.rotation.set(Math.PI / 2 + 0.16, 0.14, 0);
-    const strap = put('rHand', new TorusGeometry(0.0300, 0.0048, 8, 36), steel, 0, 0.004, 0); strap.rotation.x = Math.PI / 2; strap.scale.set(1, 1, 1.9);
-    for (const [r, h, m] of [[0.0185, 0.009, steel], [0.0155, 0.0098, dark]] as [number, number, Material][]) { const w = put('rHand', new CylinderGeometry(r, r, h, 28), m, -0.0325, 0.004, 0); w.rotation.z = Math.PI / 2; }
+    const kada = put('lEl2', new TorusGeometry(0.0345, 0.0030, 10, 40), steel, 0, -0.104, 0); kada.rotation.set(Math.PI / 2 + 0.16, 0.14, 0);
+    const strap = put('rEl2', new TorusGeometry(0.0310, 0.0048, 8, 36), steel, 0, -0.100, 0); strap.rotation.x = Math.PI / 2; strap.scale.set(1, 1, 1.9);
+    for (const [r, h, m] of [[0.0185, 0.009, steel], [0.0155, 0.0098, dark]] as [number, number, Material][]) { const w = put('rEl2', new CylinderGeometry(r, r, h, 28), m, -0.0335, -0.100, 0); w.rotation.z = Math.PI / 2; }
     // Zip pull
-    const zip = put('chest', new BoxGeometry(0.006, 0.020, 0.003), steel, 0, 0.212, 0.150); zip.rotation.x = 0.12;
+    const zip = put('chest', new BoxGeometry(0.006, 0.020, 0.003), steel, 0, 0.212, 0.142); zip.rotation.x = 0.12;
   }
 
-  apply(p: Pose) {
-    const b = this.b;
-    b.pelvis.position.y = p.pelvisY;
-    b.chest.rotation.x = p.spine; b.head.rotation.set(p.headX, p.headY, 0);
-    b.lSh.rotation.set(p.lShX, 0, p.lShZ + 0.05); b.rSh.rotation.set(p.rShX, 0, p.rShZ - 0.05);
-    b.lEl.rotation.set(p.lEl, p.lTw * 0.45, 0); b.rEl.rotation.set(p.rEl, p.rTw * 0.45, p.rElZ);
-    b.lHand.rotation.y = p.lTw * 0.55; b.rHand.rotation.y = p.rTw * 0.55;
-    for (const s of ['l', 'r'] as const) {
-      const k = s === 'l' ? -1 : 1, pt = s === 'r' ? p.point : 0, c = p.curl + (1.25 - p.curl) * pt, i = p.curl - (p.curl + 0.12) * pt;
-      b[`${s}Fin`].rotation.z = k * c; b[`${s}Fin2`].rotation.z = k * c * 1.1; b[`${s}Idx`].rotation.z = k * i; b[`${s}Idx2`].rotation.z = k * (i * 1.1 - 0.35 * pt);
-      b[`${s}Thumb`].rotation.z = k * (p.curl * 0.3 + pt * 0.4);
-    }
-    b.lHip.rotation.x = p.lHip; b.rHip.rotation.x = p.rHip; b.lKnee.rotation.x = p.lKnee; b.rKnee.rotation.x = p.rKnee;
-    b.lFoot.rotation.x = -(p.lHip + p.lKnee) * 0.85; b.rFoot.rotation.x = -(p.rHip + p.rKnee) * 0.85;
+  /** One moment of life: the body follows what he is doing, the face follows the body. */
+  update(p: Pose, m: MoveInput) {
+    this.motion.update(p, m); this.live(m.t, m.talk, m.still);
   }
 
-  /** Breathing, blinking and talking. */
-  live(t: number, talk: number, still = false) {
+  /** Blinking, looking and talking. */
+  private live(t: number, talk: number, still = false) {
     const f = this.face;
     if (still) { f.blink(0); f.mouth(0); f.look(0, 0); f.brows(0); return; }
-    this.b.chest.rotation.x += Math.sin(t * 1.6) * 0.008;
-    this.b.head.rotation.z = Math.sin(t * 0.7) * 0.018;
     if (t > this.nextBlink) { this.blinkAt = t; this.nextBlink = t + 2.2 + ((t * 7.3) % 1) * 3.2; }
     const k = this.blinkAt < 0 ? 1 : (t - this.blinkAt) / 0.17; f.blink(k < 1 ? Math.sin(k * Math.PI) : 0);
     // Eyes: mostly on you, with a quick glance aside now and then.
-    const n = Math.floor(t / 2.3), away = Math.sin(n * 12.9) > 0.45 ? 1 : 0; this.gaze.x += (away * Math.sin(n * 7.7) * 0.22 - this.gaze.x) * 0.25; this.gaze.y += (away * Math.sin(n * 3.1) * 0.10 - this.gaze.y) * 0.25; f.look(this.gaze.x, this.gaze.y);
+    const n = Math.floor(t / 2.3), away = Math.sin(n * 12.9) > 0.45 ? 1 : 0; this.gaze.x += (away * Math.sin(n * 7.7) * 0.22 - this.gaze.x) * 0.25; this.gaze.y += (away * Math.sin(n * 3.1) * 0.10 - this.gaze.y) * 0.25; f.look(this.gaze.x + this.motion.gaze.x, this.gaze.y + this.motion.gaze.y);
     f.brows(talk * Math.max(0, Math.sin(t * 1.9)) * Math.max(0, Math.sin(t * 0.8)));
     // Speech: a few overlapping rhythms, with short rests between phrases.
     const say = talk * Math.max(0, Math.min(1, Math.sin(t * 1.1) * 2 + 1.2)), m = Math.sin(t * 13.1) * 0.5 + Math.sin(t * 8.3 + 1) * 0.35 + Math.sin(t * 21.7) * 0.15;

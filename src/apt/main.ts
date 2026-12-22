@@ -169,7 +169,8 @@ async function boot() {
   // The simple figure stays as the shape you can click; it is only seen if the owner's character cannot be loaded.
   const standIn = [...guide.root.children];
   standIn.forEach((o) => { o.visible = false; o.traverse((m) => { m.userData.hit = true; }); });
-  let avatar: Avatar | null = null, hostReady = false, talkUntil = 0, talkKey = '';
+  let avatar: Avatar | null = null, hostReady = false, talkUntil = 0, talkKey = '', hostAct = 0;
+  const eyeAt = new Vector3(), aimAt = new Vector3(), UP = new Vector3(0, 1, 0);
   const audio = createAudio();
 
   const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
@@ -549,6 +550,7 @@ async function boot() {
     const toCam = () => Math.atan2(camPos.x - guide.root.position.x, camPos.z - guide.root.position.z);
     const spotOf = (i: number, into: Vector3) => into.set(acts[i].at[0], 0, acts[i].at[1]);
     const present = (i: number) => {
+      hostAct = i;
       spotOf(i, guide.root.position);
       const a = acts[i], c = toCam();
       facing = c;
@@ -591,8 +593,9 @@ async function boot() {
     if (avatar) {
       const key = `${actIdx}:${step}`;   // he talks when there is something new to explain, not all the time
       if (key !== talkKey) { talkKey = key; talkUntil = now + 6500; }
-      avatar.apply(pose);
-      avatar.live(t, now < talkUntil || now < sayUntil ? pose.talk : 0, reduced);
+      const from = guide.root.position, turnTo = (v: Vector3) => v.sub(from).applyAxisAngle(UP, -guide.root.rotation.y).divideScalar(avatar!.root.scale.x);
+      const show = acts[hostAct].frame?.at ?? acts[hostAct].lookAt; aimAt.set(...show); turnTo(aimAt); turnTo(eyeAt.copy(camPos));
+      avatar.update(pose, { t, dt, talk: now < talkUntil || now < sayUntil ? pose.talk : 0, still: reduced, hello: now < sayUntil && !early, eye: eyeAt, aim: Math.hypot(aimAt.x, aimAt.z) > 0.6 ? aimAt : null });
     }
     head.copy(guide.root.position).setY(1.45);
 
