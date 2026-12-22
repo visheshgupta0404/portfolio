@@ -212,10 +212,13 @@ async function boot() {
     const words = wordCount((acts[i].steps[s]?.blocks ?? []).filter((b): b is Block => ['p', 'ul', 'stats', 'flow'].includes(b.t)));
     return Math.min(11, Math.max(3.6, words / 4 + 1.5));
   };
-  const pauseBtn = $('a-pause'); pauseBtn.addEventListener('click', () => player.pause());
+  const pauseBtn = $('a-pause'); pauseBtn.addEventListener('click', () => player.toggle());
+  let pauseLabel = '', toured = false;   // has the tour played by itself yet?
+  // Any tap or click is a visitor taking over: stop, so nothing moves under their finger. Play/pause and sound are not.
+  addEventListener('click', (e) => { if (player.playing && !(e.target as Element).closest('#a-pause,#a-start,#g-sound')) player.pause(); }, true);
   const player = createPlayer(rail, {
     dwell, reduced,
-    onPlay: (on) => { document.body.classList.toggle('playing', on); pauseBtn.hidden = !on; },
+    onPlay: (on) => { document.body.classList.toggle('playing', on); if (on) toured = true; },
     sameRoom: (i, j) => acts[i].room === acts[j].room,
     direct: (to) => startMove(to),
     cut: (run) => { dip.classList.add('on'); setTimeout(() => { mv.on = false; run(); setTimeout(() => dip.classList.remove('on'), 90); }, reduced ? 0 : 260); },
@@ -251,17 +254,17 @@ async function boot() {
   }), (() => { const p = el('p', '', 'Short on time? '); const l = document.createElement('a'); l.href = '/resume'; l.textContent = 'Read the one-page essentials.'; p.append(l); return p; })());
 
   // ---------- modes + pause menu ----------
-  const questLog = () => openPanel('All stops', `${visitedActs.size} of ${acts.length} stops seen · ${secrets.size} of 3 secrets found. Pick a stop to go there.`, acts.map((a, i) => ({
+  const questLog = () => { player.pause(); openPanel('All stops', `${visitedActs.size} of ${acts.length} stops seen · ${secrets.size} of 3 secrets found. Pick a stop to go there.`, acts.map((a, i) => ({
     label: `${visitedActs.has(i) ? '✓' : '○'}  ${roomName(a.room)} · ${a.stop}`, run: () => { player.pause(); jumpTo(i); },
-  })));
-  const menu = () => openPanel('Menu', 'Space plays or pauses. → is next, ← is back.', [
-    { label: player.playing ? '⏸  Pause the tour' : '▶  Play the tour', run: () => player.toggle() },
+  }))); };
+  const menu = () => { player.pause(); openPanel('Menu', 'Space plays or pauses. → is next, ← is back.', [
+    { label: toured && player.x > 0 && !atEnd() ? '▶  Continue the tour' : '▶  Play the tour', run: () => player.toggle() },
     { label: '📜  All stops', run: questLog },
     { label: '⏩  Fast tour (double speed)', run: () => player.fast() },
     { label: soundOn() ? '🔇  Sound off' : '🔊  Sound on', run: () => soundBtn.click() },
     { label: '⚡  Essentials (one page, no 3D)', run: () => { location.href = '/resume'; } },
     { label: '↺  Restart from the front door', run: () => { player.pause(); player.top(); } },
-  ]);
+  ]); };
   $('a-menu').addEventListener('click', menu);
   const visitedActs = new Set<number>();
 
@@ -669,6 +672,8 @@ async function boot() {
 
     // ---------- HUD ----------
     const next = acts[actIdx + 1];
+    const btn = player.playing ? '❚❚ Pause' : part.kind === 'door' || atEnd() ? '' : toured ? '▶ Continue' : '▶ Play';
+    if (btn !== pauseLabel) { pauseLabel = btn; pauseBtn.hidden = !btn; if (btn) { pauseBtn.textContent = btn; pauseBtn.setAttribute('aria-label', `${btn.slice(btn.indexOf(' ') + 1)} the tour`); } }
     cardUi.show(stopIdx >= 0 ? A : null, step, step < A.steps.length - 1 ? `Next: ${A.steps[step + 1].label}` : next ? (next.room === A.room ? `Next: ${next.stop}` : `Next room: ${roomName(next.room)}`) : 'Back to home', !next && step === A.steps.length - 1);
     if (holding) visitedActs.add(actIdx);
     if (stopIdx !== arrived) { arrived = stopIdx; arrivedAt = now; }
