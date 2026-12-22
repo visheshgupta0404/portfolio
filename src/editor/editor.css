@@ -12,7 +12,10 @@
 .ed-login input, .ed-panel input:not([type=checkbox]):not([type=color]):not([type=file]), .ed-panel textarea, .ed-panel select {
   width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 4%, transparent);
   color: var(--fg); font: 14px var(--font); }
-.ed-login label, .ed-field { display: grid; gap: 6px; font-size: 13px; color: var(--soft); }
+.ed-pass { display: grid; gap: 14px; }
+.ed-login label, .ed-field label:has(input[type=password], input[type=text]), .ed-field { display: grid; gap: 6px; font-size: 13px; color: var(--soft); }
+.ed-login .ed-show, .ed-panel .ed-show { display: flex; align-items: center; gap: 7px; justify-self: start; cursor: pointer; }
+.ed-login .ed-show input { width: auto; }
 .ed-panel textarea { resize: vertical; min-height: 64px; }
 .ed-panel input:focus-visible, .ed-panel textarea:focus-visible, .ed-panel select:focus-visible, .ed-login input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 

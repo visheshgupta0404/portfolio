@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '../worker/env';
 import { escapeAttr } from '../worker/seo';
 import worker from '../worker/index';
-import { makeLink, ORIGIN, startWorker } from './worker-setup';
+import { fullSignIn, ORIGIN, startWorker } from './worker-setup';
 
 let env: Env;
 let call: Awaited<ReturnType<typeof startWorker>>['call'];
@@ -13,10 +13,7 @@ afterAll(async () => { await stop?.(); });
 
 const post = (path: string, body: unknown, extra: Record<string, string> = {}) =>
   call(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-PF': '1', 'CF-Connecting-IP': `10.6.0.${++n}`, ...extra }, body: JSON.stringify(body) });
-async function signIn(): Promise<string> {
-  const res = await post('/api/auth/link', { token: await makeLink(env) });
-  return res.headers.get('set-cookie')!.split(';')[0];
-}
+const signIn = () => fullSignIn(call, env);
 const as = (cookie: string, method = 'GET', body?: unknown) => ({
   method, headers: { Cookie: cookie, Origin: ORIGIN, 'X-PF': '1', 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
 });

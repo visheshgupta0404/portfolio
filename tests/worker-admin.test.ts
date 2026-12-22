@@ -3,7 +3,7 @@ import type { Env } from '../worker/env';
 import { SHAPES, validShape } from '../worker/validate';
 import { sniff } from '../worker/admin';
 import { library } from '../src/particles/shapes/library';
-import { makeLink, ORIGIN, startWorker, TEST } from './worker-setup';
+import { fullSignIn, makeLink, ORIGIN, startWorker, TEST } from './worker-setup';
 
 let env: Env;
 let call: Awaited<ReturnType<typeof startWorker>>['call'];
@@ -18,12 +18,8 @@ const visitor = () => `10.0.0.${++ipN}`;
 const post = (path: string, body: unknown, extra: Record<string, string> = {}) =>
   call(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-PF': '1', 'CF-Connecting-IP': visitor(), ...extra }, body: JSON.stringify(body) });
 
-/** Signs in with a one-time link. */
-async function signIn(): Promise<string> {
-  const res = await post('/api/auth/link', { token: await makeLink(env) });
-  expect(res.status).toBe(200);
-  return res.headers.get('set-cookie')!.split(';')[0];
-}
+/** Signs in through both locks. */
+const signIn = () => fullSignIn(call, env);
 const as = (cookie: string, method = 'GET', body?: unknown) => ({
   method, headers: { Cookie: cookie, Origin: ORIGIN, 'X-PF': '1', 'Content-Type': 'application/json' },
   body: body === undefined ? undefined : JSON.stringify(body),

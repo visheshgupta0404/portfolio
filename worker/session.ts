@@ -4,7 +4,7 @@ import { error } from './http';
 
 export const SESSION_COOKIE = '__Host-pf_session';
 export const CHALLENGE_COOKIE = '__Host-pf_challenge';
-const SESSION_HOURS = 8;
+const SESSION_HOURS = 8, LOCKED_MINUTES = 15;
 
 export function cookie(req: Request, name: string): string | null {
   const raw = req.headers.get('Cookie') ?? '';
@@ -19,21 +19,25 @@ export function cookie(req: Request, name: string): string | null {
 export const setCookie = (name: string, value: string, maxAge: number) =>
   `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`;
 
-export async function createSession(env: Env): Promise<string> {
-  const token = randomToken();
-  await env.DB.prepare("INSERT INTO sessions (token_hash, expires_at) VALUES (?, datetime('now', ?))")
-    .bind(await sha256(token), `+${SESSION_HOURS} hours`).run();
+/** Locked = the first lock is passed (fingerprint or link) and only the password can be entered next. */
+export async function createSession(env: Env, locked: boolean): Promise<string> {
+  const token = randomToken(), minutes = locked ? LOCKED_MINUTES : SESSION_HOURS * 60;
+  await env.DB.prepare("INSERT INTO sessions (token_hash, expires_at, locked) VALUES (?, datetime('now', ?), ?)")
+    .bind(await sha256(token), `+${minutes} minutes`, locked ? 1 : 0).run();
   await env.DB.prepare("DELETE FROM sessions WHERE expires_at < datetime('now')").run();
-  return setCookie(SESSION_COOKIE, token, SESSION_HOURS * 3600);
+  return setCookie(SESSION_COOKIE, token, minutes * 60);
 }
 
-export async function hasSession(req: Request, env: Env): Promise<boolean> {
+export async function sessionState(req: Request, env: Env): Promise<'none' | 'locked' | 'open'> {
   const token = cookie(req, SESSION_COOKIE);
-  if (!token || token.length > 100) return false;
-  const row = await env.DB.prepare("SELECT 1 AS ok FROM sessions WHERE token_hash = ? AND expires_at > datetime('now')")
-    .bind(await sha256(token)).first<{ ok: number }>();
-  return !!row;
+  if (!token || token.length > 100) return 'none';
+  const row = await env.DB.prepare("SELECT locked FROM sessions WHERE token_hash = ? AND expires_at > datetime('now')")
+    .bind(await sha256(token)).first<{ locked: number }>();
+  return !row ? 'none' : row.locked === 0 ? 'open' : 'locked';
 }
+
+/** Fully signed in: both locks passed. */
+export const hasSession = async (req: Request, env: Env) => (await sessionState(req, env)) === 'open';
 
 export async function endSession(req: Request, env: Env): Promise<string> {
   const token = cookie(req, SESSION_COOKIE);

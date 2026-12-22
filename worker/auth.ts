@@ -6,7 +6,8 @@ import {
 import type { Env } from './env';
 import { b64url, fromB64url, randomToken, sha256 } from './crypto';
 import { error, json } from './http';
-import { allow, audit, CHALLENGE_COOKIE, clientKey, cookie, createSession, endSession, hasSession, setCookie } from './session';
+import { allow, audit, CHALLENGE_COOKIE, clientKey, cookie, createSession, endSession, sessionState, setCookie } from './session';
+import { nextStep, passwordRoute } from './password';
 
 interface CredRow { id: string; public_key: string; counter: number; transports: string; label: string; created_at: string; last_used_at: string | null }
 
@@ -45,13 +46,17 @@ export async function authRoute(req: Request, env: Env, path: string): Promise<R
   const ip = await clientKey(req);
 
   if (path === '/api/auth/session' && req.method === 'GET') {
-    return json({ admin: await hasSession(req, env) }, 200, { 'Cache-Control': 'no-store' });
+    const s = await sessionState(req, env);
+    return json({ admin: s === 'open', ...(s === 'locked' ? await nextStep(env) : {}) }, 200, { 'Cache-Control': 'no-store' });
   }
   if (req.method !== 'POST') return error(405, 'method not allowed');
 
   if (path === '/api/auth/logout') {
     return json({ ok: true }, 200, { 'Set-Cookie': await endSession(req, env), 'Cache-Control': 'no-store' });
   }
+
+  // Second lock: has its own limit, and only answers someone who already passed the first one.
+  if (path.startsWith('/api/auth/password')) return passwordRoute(req, env, path);
 
   // Every sign-in attempt counts: 10 per 15 minutes per visitor, 60 per hour overall.
   // One-time links (256 random bits, so not guessable) are counted apart: failed sign-ins must not lock the owner out of them.
@@ -73,7 +78,7 @@ export async function authRoute(req: Request, env: Env, path: string): Promise<R
       return error(401, 'This link was already used or is too old. Run npm run editor again for a new one.');
     }
     await audit(env, 'auth', 'login', 'link');
-    return json({ ok: true }, 200, { 'Set-Cookie': await createSession(env), 'Cache-Control': 'no-store' });
+    return json(await nextStep(env), 200, { 'Set-Cookie': await createSession(env, true), 'Cache-Control': 'no-store' });
   }
 
   if (path === '/api/auth/passkey/options') {
@@ -113,8 +118,8 @@ export async function authRoute(req: Request, env: Env, path: string): Promise<R
     }
     await env.DB.prepare("UPDATE admin_credentials SET counter = ?, last_used_at = datetime('now') WHERE id = ?").bind(newCounter, cred.id).run();
     await audit(env, 'auth', 'login', 'passkey');
-    const res = json({ ok: true }, 200, { 'Cache-Control': 'no-store' });
-    res.headers.append('Set-Cookie', await createSession(env));
+    const res = json(await nextStep(env), 200, { 'Cache-Control': 'no-store' });
+    res.headers.append('Set-Cookie', await createSession(env, true));
     res.headers.append('Set-Cookie', clearChallenge);
     return res;
   }

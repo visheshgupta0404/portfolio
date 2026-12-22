@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '../worker/env';
 import { githubUser } from '../worker/github';
-import { makeLink, ORIGIN, startWorker } from './worker-setup';
+import { fullSignIn, ORIGIN, startWorker } from './worker-setup';
 
 let env: Env;
 let call: Awaited<ReturnType<typeof startWorker>>['call'];
@@ -15,11 +15,7 @@ const post = (path: string, body: unknown, extra: Record<string, string> = {}) =
   call(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-PF': '1', 'CF-Connecting-IP': ip(), ...extra }, body: JSON.stringify(body) });
 const count = async (sql: string) => (await env.DB.prepare(sql).first<{ n: number }>())!.n;
 
-async function signIn(): Promise<string> {
-  const res = await post('/api/auth/link', { token: await makeLink(env) });
-  expect(res.status).toBe(200);
-  return res.headers.get('set-cookie')!.split(';')[0];
-}
+const signIn = () => fullSignIn(call, env);
 const as = (cookie: string, method = 'GET', body?: unknown) => ({
   method, headers: { Cookie: cookie, Origin: ORIGIN, 'X-PF': '1', 'Content-Type': 'application/json' },
   body: body === undefined ? undefined : JSON.stringify(body),
