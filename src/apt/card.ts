@@ -69,10 +69,11 @@ export function createCard(host: HTMLElement, onStep: (s: number) => void, onFul
   const nextBtn = h('button', 'c-next') as HTMLButtonElement; nextBtn.type = 'button'; nextBtn.addEventListener('click', onNext);
   const setStep = (s: number) => {
     if (s === step) return;
+    const fresh = step < 0;
     step = s;
     tabs.forEach((t, i) => { t.setAttribute('aria-current', i === s ? 'step' : 'false'); t.classList.toggle('done', i < s); });
     panes.forEach((p, i) => { p.classList.toggle('on', i === s); p.classList.toggle('past', i < s); p.inert = i !== s; });
-    if (panes[s]) panes[s].scrollTop = 0;
+    if (panes[s] && !fresh) panes[s].scrollTop = 0;   // a new panel is at the top already; asking would cost a layout
   };
   const fill = (a: AptAct) => {
     act = a; step = -1;
