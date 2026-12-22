@@ -88,6 +88,62 @@ describe('editor password (second lock)', () => {
   });
 });
 
+describe('trusted browsers', () => {
+  const jar = (r: Response) => r.headers.getSetCookie().map((c) => c.split(';')[0]);
+  const trustOf = (r: Response) => jar(r).find((c) => c.startsWith('__Host-pf_browser='))!;
+  const sessionOf = (r: Response) => jar(r).find((c) => c.startsWith('__Host-pf_session='))!;
+  const NOW = { salt: 'T'.repeat(22), proof: 'n'.repeat(43) };   // set by the test above
+  const setUp = async () => post('/api/auth/password', { proof: NOW.proof }, await halfSignIn(call, env));
+
+  it('after one full sign-in, the password alone opens it there', async () => {
+    const first = await setUp(), t = trustOf(first);
+    expect(first.headers.getSetCookie().find((c) => c.startsWith('__Host-pf_browser='))).toMatch(/HttpOnly; Secure; SameSite=Strict/);
+    expect((await get('/api/admin/data', t)).status).toBe(401);                    // the cookie alone opens nothing
+    expect(await (await get('/api/auth/session', t)).json()).toEqual({ admin: false, step: 'password', salt: NOW.salt });
+    expect((await post('/api/auth/password', { proof: WRONG }, t)).status).toBe(401);
+    const again = await post('/api/auth/password', { proof: NOW.proof }, t);
+    expect(again.status).toBe(200);
+    expect((await get('/api/admin/data', sessionOf(again))).status).toBe(200);
+    expect((await post('/api/auth/password', { proof: NOW.proof }, t)).status).toBe(401);   // old cookie replaced
+    const rows = JSON.stringify((await env.DB.prepare('SELECT * FROM trusted_browsers').all()).results);
+    expect(rows).not.toContain(trustOf(again).split('=')[1]);
+  });
+
+  it('the right password is refused in any other browser', async () => {
+    for (const c of ['', '__Host-pf_browser=made-up', `__Host-pf_browser=${'A'.repeat(43)}`]) {
+      expect((await post('/api/auth/password', { proof: NOW.proof }, c)).status).toBe(401);
+      expect(await (await get('/api/auth/session', c)).json()).toEqual({ admin: false });
+    }
+  });
+
+  it('a trusted browser is still limited to 10 wrong tries', async () => {
+    const t = trustOf(await setUp());
+    let last = 0;
+    for (let i = 0; i < 11; i++) last = (await post('/api/auth/password', { proof: WRONG }, t)).status;
+    expect(last).toBe(429);
+    await env.DB.prepare("DELETE FROM rate_limits WHERE key = 'pass:all'").run();
+  });
+
+  it('can be removed, expires, and cannot set a first password by itself', async () => {
+    const a = await setUp(), b = await setUp();
+    const mine = `${sessionOf(a)}; ${trustOf(a)}`;
+    const list = await (await get('/api/admin/browsers', mine)).json() as { id: number; here: boolean }[];
+    expect(list.filter((x) => x.here).length).toBe(1);
+    expect((await get('/api/admin/browsers', trustOf(b))).status).toBe(401);
+    const bId = (await env.DB.prepare('SELECT MAX(id) AS id FROM trusted_browsers').first<{ id: number }>())!.id;
+    const del = await call(`/api/admin/browsers/${bId}`, { method: 'DELETE', headers: { Origin: ORIGIN, 'X-PF': '1', Cookie: mine } });
+    expect(del.status).toBe(200);
+    expect((await get('/api/admin/data', sessionOf(b))).status).toBe(401);
+    expect((await post('/api/auth/password', { proof: NOW.proof }, trustOf(b))).status).toBe(401);
+    expect((await get('/api/admin/data', mine)).status).toBe(200);
+    await env.DB.prepare('DELETE FROM editor_password').run();
+    expect((await post('/api/auth/password/new', NOW, trustOf(a))).status).toBe(401);
+    expect(await (await get('/api/auth/session', trustOf(a))).json()).toEqual({ admin: false });
+    await env.DB.prepare("UPDATE trusted_browsers SET expires_at = datetime('now', '-1 minute')").run();
+    expect((await post('/api/auth/password', { proof: NOW.proof }, trustOf(a))).status).toBe(401);
+  });
+});
+
 describe('password in the browser', () => {
   it('stretches the same way every time, and differently per salt and password', async () => {
     const salt = newSalt();

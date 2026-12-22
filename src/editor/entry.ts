@@ -5,7 +5,7 @@
  *  - Ctrl + Shift + E
  *  - the private path (a Worker secret) which redirects to /#editor
  *  - a one-time link (/#editor=…) from `npm run editor` or the phone QR code
- * Hiding is only a convenience layer: every editor API call needs a session that passed both the fingerprint (or link) and the password.
+ * Hiding is only a convenience layer: every editor API call needs a session that passed both locks: a known browser, link or fingerprint, and then the password.
  */
 export function setupEditorEntry() {
   let opening = false;

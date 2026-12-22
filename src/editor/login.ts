@@ -8,9 +8,9 @@ import './editor.css';
 /** What the server wants after the first lock: the password, or (first time only) a new one. */
 type Step = { step: 'password'; salt: string } | { step: 'new' };
 
-async function openPanel(newDevice = false) {
+async function openPanel() {
   const { openEditor } = await import('./panel');
-  await openEditor(newDevice);
+  await openEditor();
 }
 
 /** The sign-in box. Returns a function that closes it. */
@@ -30,15 +30,15 @@ function box(title: string, sub: string, ...content: HTMLElement[]): () => void 
 }
 
 /** Second lock: asks for the password, or lets the owner choose one the first time. */
-function askPassword(next: Step, newDevice: boolean) {
+function askPassword(next: Step) {
   const fresh = next.step === 'new';
   const { el, input } = passwordField(fresh ? 'New password' : 'Password', fresh ? 'new-password' : 'current-password');
   const go = h('button', { class: 'btn primary', type: 'submit' }, fresh ? 'Save password' : 'Unlock') as HTMLButtonElement;
   const msg = h('p', { class: 'ed-msg', role: 'alert' });
   const form = h('form', { class: 'ed-pass' }, ownerField(), el, go, msg);
   const done = fresh
-    ? box('Choose your password', 'You will need it every time, after your fingerprint. At least 10 characters.', form)
-    : box('Enter your password', 'One more step and you’re in.', form);
+    ? box('Choose your password', 'You will type it every time you open the editor. At least 10 characters.', form)
+    : box('Enter your password', 'Only you should know it.', form);
   input.focus();
 
   form.addEventListener('submit', async (e) => {
@@ -52,7 +52,7 @@ function askPassword(next: Step, newDevice: boolean) {
       const proof = await stretch(input.value, salt);
       await api(fresh ? '/api/auth/password/new' : '/api/auth/password', { method: 'POST', body: fresh ? { salt, proof } : { proof } });
       done();
-      await openPanel(newDevice);
+      await openPanel();
     } catch (err) {
       msg.textContent = err instanceof ApiError ? err.message : 'No connection. Check your internet and try again.';
       input.select();
@@ -62,7 +62,7 @@ function askPassword(next: Step, newDevice: boolean) {
   });
 }
 
-/** Opens the editor from a one-time link: password next, then it offers to add this device's fingerprint. */
+/** Opens the editor from a one-time link: password next, and then this browser is remembered. */
 export async function openLink(token: string) {
   let next: Step;
   try {
@@ -70,15 +70,15 @@ export async function openLink(token: string) {
   } catch (e) {
     return openLogin(e instanceof ApiError ? e.message : 'No connection. Check your internet and try again.');
   }
-  askPassword(next, true);
+  askPassword(next);
 }
 
-/** Fingerprint first (the prompt opens by itself), then the password. If already signed in, goes straight to the editor. */
+/** In a browser that was set up before: just the password. Elsewhere: fingerprint or PIN first (if one is saved), or how to set this browser up. */
 export async function openLogin(problem = '') {
   if (document.querySelector('.ed-login')) return;
   const state = await api<{ admin: boolean } & Partial<Step>>('/api/auth/session');
   if (state.admin) return openPanel();
-  if (state.step && !problem) return askPassword(state as Step, false);
+  if (state.step && !problem) return askPassword(state as Step);
 
   const msg = h('p', { class: 'ed-msg', role: 'alert' }, problem);
   const passBtn = h('button', { class: 'btn primary', type: 'button' }, 'Use my fingerprint') as HTMLButtonElement;
@@ -91,8 +91,12 @@ export async function openLogin(problem = '') {
     try {
       const options = await api<Parameters<typeof startAuthentication>[0]['optionsJSON']>('/api/auth/passkey/options', { method: 'POST', body: {} });
       const response = await startAuthentication({ optionsJSON: options });
-      askPassword(await api<Step>('/api/auth/passkey/verify', { method: 'POST', body: { response } }), false);
+      askPassword(await api<Step>('/api/auth/passkey/verify', { method: 'POST', body: { response } }));
     } catch (e) {
+      if (e instanceof ApiError && e.status === 404) {
+        box('This browser isn’t set up yet', 'Open the editor where it already works, choose Security, then “Use another browser or phone”. No other browser? Run npm run editor in the portfolio folder.');
+        return;
+      }
       msg.textContent = e instanceof ApiError ? e.message : 'Sign-in was cancelled. Press the button to try again.';
     } finally {
       passBtn.disabled = false;

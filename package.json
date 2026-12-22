@@ -14,6 +14,7 @@
     "db:remote": "wrangler d1 migrations apply portfolio --remote && wrangler d1 execute portfolio --remote --file scripts/seed.sql",
     "deploy": "npm run build && wrangler deploy",
     "editor": "node scripts/editor.mjs",
+    "editor:chrome": "node scripts/editor.mjs --chrome",
     "new-password": "node scripts/editor.mjs --new-password"
   },
   "dependencies": {

@@ -276,7 +276,6 @@ function updateTab() {
   const goTo = (id: string, text: string) => { const b = h('button', { type: 'button', class: 'btn' }, text); b.addEventListener('click', () => show(id)); return b; };
   const names = data.projects.filter((p) => p.visible === 1).map((p) => String(p.title));
   body.replaceChildren(
-    noPasskey ? h('section', { class: 'ed-card ed-first' }, h('h3', {}, 'One last step'), h('p', { class: 'ed-hint' }, 'Add this device, and next time sign in with your fingerprint, face or PIN, then your password.'), h('div', { class: 'ed-actions' }, addPasskey(() => { noPasskey = false; updateTab(); }))) : '',
     h('section', { class: 'ed-card' }, h('h3', {}, 'Résumé'), now, drop, input),
     h('section', { class: 'ed-card' }, h('h3', {}, 'Links'), form('links', data.profile, async (c) => { data.profile = await api<Row>('/api/admin/profile', { method: 'PUT', body: c }); })),
     h('section', { class: 'ed-card' }, h('h3', {}, 'Projects'), h('p', { class: 'ed-hint' }, names.length ? `On the site now: ${names.join(', ')}.` : 'No project is showing yet.'),
@@ -438,17 +437,16 @@ async function filesTab() {
   await draw();
 }
 
-let noPasskey = false;
 /** Registers this device's fingerprint, face or PIN. */
 function addPasskey(done: () => void): HTMLElement {
-  const add = h('button', { type: 'button', class: 'btn primary' }, 'Add my fingerprint');
+  const add = h('button', { type: 'button', class: 'btn primary' }, 'Add a fingerprint or PIN');
   add.addEventListener('click', async () => {
     const label = matchMedia('(pointer: coarse)').matches ? 'Phone' : 'Laptop';
     try {
       const options = await api<Parameters<typeof startRegistration>[0]['optionsJSON']>('/api/admin/passkeys/options', { method: 'POST', body: {} });
       const response = await startRegistration({ optionsJSON: options });
       await api('/api/admin/passkeys/verify', { method: 'POST', body: { response, label } });
-      done(); say('Added. Next time, use your fingerprint, face or PIN, then your password.');
+      done(); say('Added. It works in any browser on this device, followed by your password.');
     } catch (e) { say(e instanceof ApiError ? e.message : 'Setup was cancelled.', true); }
   });
   return add;
@@ -457,7 +455,7 @@ function addPasskey(done: () => void): HTMLElement {
 /** Shows a one-time QR code: scan it with the phone's camera and the editor opens there. */
 function phoneLink(): HTMLElement {
   const spot = h('div', {});
-  const b = h('button', { type: 'button', class: 'btn' }, 'Sign in on my phone');
+  const b = h('button', { type: 'button', class: 'btn' }, 'Use another browser or phone');
   b.addEventListener('click', async () => {
     try {
       const { token } = await api<{ token: string }>('/api/admin/link', { method: 'POST', body: {} });
@@ -467,7 +465,11 @@ function phoneLink(): HTMLElement {
       const g = c.getContext('2d')!;
       g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
       qr.data.forEach((row, y) => row.forEach((on, x) => { if (on) g.fillRect(x * px, y * px, px, px); }));
-      spot.replaceChildren(c, h('p', { class: 'ed-hint' }, 'Scan it with your phone camera, then press “Add my fingerprint” there. It works once, for 10 minutes. Don’t share it.'));
+      const copy = h('button', { type: 'button', class: 'btn' }, 'Copy the link');
+      copy.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(`${location.origin}/#editor=${token}`); say('Copied. Paste it in the other browser’s address bar.'); } catch { say('Could not copy. Scan the code instead.', true); }
+      });
+      spot.replaceChildren(c, h('div', { class: 'ed-row-actions' }, copy), h('p', { class: 'ed-hint' }, 'Phone: scan it with the camera. Another browser: copy the link and paste it there. Then type your password. It works once, for 10 minutes. Don’t share it.'));
     } catch (e) { say(errText(e), true); }
   });
   return h('div', { class: 'ed-phone' }, b, spot);
@@ -493,7 +495,21 @@ function changePassword(): HTMLElement {
   return f;
 }
 
+/** Browsers where the password alone is enough. */
+async function browserList(): Promise<HTMLElement> {
+  const rows = await api<{ id: number; label: string; last_used_at: string; here: boolean }[]>('/api/admin/browsers');
+  return h('ul', { class: 'ed-files' }, rows.map((b) => {
+    const del = h('button', { type: 'button', class: 'btn small danger' }, 'Remove');
+    del.addEventListener('click', async () => {
+      if (!confirm(`Remove ${b.label}${b.here ? ' (this browser)' : ''}? It will have to be set up again.`)) return;
+      try { await api(`/api/admin/browsers/${b.id}`, { method: 'DELETE' }); await securityTab(); say('Removed.'); } catch (e) { say(errText(e), true); }
+    });
+    return h('li', {}, h('span', {}, `${b.label}${b.here ? ' (this one)' : ''} · last used ${b.last_used_at.slice(0, 10)}`), del);
+  }));
+}
+
 async function securityTab() {
+  const browsers = await browserList();
   const list = h('ul', { class: 'ed-files' });
   const draw = async () => {
     const keys = await api<{ id: string; label: string; created_at: string; last_used_at: string | null }[]>('/api/admin/passkeys');
@@ -505,12 +521,13 @@ async function securityTab() {
       });
       return h('li', {}, h('span', {}, `${k.label} · added ${k.created_at.slice(0, 10)}${k.last_used_at ? ` · last used ${k.last_used_at.slice(0, 10)}` : ''}`), del);
     }));
-    if (!keys.length) list.append(h('li', { class: 'ed-hint' }, 'No passkeys yet. Add one so you can sign in with your fingerprint or face.'));
+    if (!keys.length) list.append(h('li', { class: 'ed-hint' }, 'None saved. You don’t need one.'));
   };
   const add = addPasskey(draw);
-  body.replaceChildren(h('section', {}, h('h3', {}, 'Your devices'), add, list, phoneLink(),
-    h('p', { class: 'ed-hint' }, 'Lost a device? Remove it here. If you can’t sign in at all, run npm run editor on your computer.')),
-    h('section', {}, h('h3', {}, 'Password'), changePassword(), h('p', { class: 'ed-hint' }, 'Forgot it? Run npm run new-password on your computer and choose a new one.')));
+  body.replaceChildren(h('section', {}, h('h3', {}, 'Your browsers'), h('p', { class: 'ed-hint' }, 'In these, your password is enough. Everywhere else, even the right password is refused.'), browsers, phoneLink()),
+    h('section', {}, h('h3', {}, 'Fingerprint or PIN (optional)'), add, list,
+    h('p', { class: 'ed-hint' }, 'Lost a phone or laptop? Remove it in both lists.')),
+    h('section', {}, h('h3', {}, 'Password'), changePassword(), h('p', { class: 'ed-hint' }, 'Forgot it? Run npm run new-password in the portfolio folder and choose a new one.')));
   await draw();
 }
 
@@ -650,10 +667,9 @@ async function show(id: string) {
   try { await TABS.find((t) => t[0] === id)![2](); } catch (e) { say(errText(e), true); }
 }
 
-export async function openEditor(newDevice = false) {
+export async function openEditor() {
   if (document.querySelector('.ed-panel')) return;
   await reload();
-  noPasskey = newDevice || await api<unknown[]>('/api/admin/passkeys').then((k) => !k.length, () => false);
   document.querySelector('meta[name=robots]') ?? document.head.append(h('meta', { name: 'robots', content: 'noindex' }));
   const tabs = h('div', { class: 'ed-tabs', role: 'tablist' }, TABS.map(([id, name]) => {
     const b = h('button', { type: 'button', role: 'tab', id: `ed-tab-${id}`, 'aria-controls': 'ed-body' }, name);
