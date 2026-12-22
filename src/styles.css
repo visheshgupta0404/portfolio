@@ -239,3 +239,13 @@ dialog.term[open] { display: flex; }
 section[tabindex="-1"]:focus, main:focus { outline: none; }
 @media (forced-colors: active) { .chip, .btn, .rail-dot { border: 1px solid CanvasText; } #gl { display: none; } }
 .contact-form[hidden] { display: none; }
+
+/* case-study blocks inside the project story */
+.deep-body .c-flow { padding-left: 20px; }
+.deep-body .c-flow li { margin: 6px 0; }
+.deep-body .c-flow strong { margin-right: 10px; color: var(--fg); }
+.deep-body .c-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin: 14px 0; }
+.deep-body .c-stats dt { font-size: 28px; font-weight: 800; }
+.deep-body .c-stats dd { margin: 2px 0 0; color: var(--soft); }
+.deep-body .c-img { margin: 0; }
+.deep-body .c-img figcaption { color: var(--muted); font-size: 13.5px; margin-top: -8px; }

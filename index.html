@@ -17,14 +17,14 @@
       <li>loading profile.json</li>
       <li>building apartment.map</li>
       <li>furnishing rooms.dll</li>
-      <li>waking up the player</li>
+      <li>rehearsing the tour</li>
     </ul>
     <div class="a-boot-bar"><span></span></div>
+    <a class="a-boot-skip" href="/resume">In a hurry? One-page summary</a>
   </div>
   <header class="g-hud">
     <span class="brand a-brand" aria-hidden="true">VG</span>
-    <span id="g-level" class="g-level">LVL 1/9</span>
-    <div class="g-xp" aria-hidden="true"><span id="g-bar"></span></div>
+    <span class="a-gap"></span>
     <a class="g-btn a-ess" href="/resume" aria-label="Essentials (one page, no 3D)">⚡<span class="a-ess-t"> Essentials</span></a>
     <button id="a-menu" class="g-btn" type="button" aria-label="Menu (Esc)">☰</button>
     <button id="g-sound" class="g-btn" type="button" aria-pressed="false">♪ OFF</button>
@@ -32,22 +32,32 @@
   <div id="g-intro" class="g-intro a-intro">
     <p class="g-press">VISHESH.exe</p><h1></h1><p></p>
     <div class="a-choose">
-      <button id="a-start" class="a-btn primary" type="button">🚪 Take the tour</button>
-      <button id="a-speed" class="a-btn" type="button">⏩ Speedrun (about a minute)</button>
-      <a class="a-btn" href="/resume">⚡ Recruiter? Skip to the essentials</a>
+      <button id="a-start" class="a-btn primary" type="button">▶ Play the tour <small id="a-mins"></small></button>
+      <button id="a-projects" class="a-btn" type="button">See my projects</button>
+      <a class="a-btn" href="/resume">One-page summary</a>
     </div>
-    <span>or scroll to open the door ↓</span>
+    <span>or scroll to walk in ↓</span>
   </div>
-  <div id="a-lvlup" class="a-lvlup" aria-hidden="true"></div>
   <main id="a-text" class="sr-only" aria-label="Text version of the tour"></main>
   <noscript><p class="a-nojs">This tour needs JavaScript. <a href="/resume">Read the one-page essentials instead.</a></p></noscript>
   <nav id="a-map" class="a-map" aria-label="Apartment map"></nav>
   <section id="g-title" class="g-title" aria-live="polite"></section>
   <div id="g-tip" class="g-tip" aria-hidden="true"></div>
   <div id="g-bubble" class="g-bubble" aria-live="polite"></div>
-  <article id="g-card" class="g-card" aria-live="polite"></article>
+  <article id="g-card" class="g-card" aria-live="polite" inert></article>
   <div id="g-toast" class="g-toast" role="status"></div>
-  <p class="g-hint">Scroll · Space / ← → · click objects · map ↘</p>
+  <div id="a-player" class="a-player" role="group" aria-label="Tour controls">
+    <div class="p-ctl">
+      <button id="p-prev" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="p-play" class="p-main" type="button" aria-label="Play the tour"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="p-icon" d="M7 4.5v15l13-7.5z"/></svg></button>
+      <button id="p-next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="p-mid">
+      <p class="p-now" aria-live="off"><strong id="p-where"></strong><span id="p-cue"></span></p>
+      <div id="p-chapters" class="p-chapters"></div>
+    </div>
+  </div>
+  <div id="a-dip" class="a-dip" aria-hidden="true"></div>
   <div id="g-scroll" class="g-scroll"></div>
   <script type="module" src="/src/apt/main.ts"></script>
 </body>

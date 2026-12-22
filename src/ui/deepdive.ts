@@ -2,21 +2,11 @@ import type { Project } from '../data/types';
 import { safeUrl } from '../data/source';
 import { h } from '../story/render';
 import { track } from './track';
+import { parseDetails } from '../data/casestudy';
+import { renderBlocks } from '../apt/card';
 
-/** Tiny, safe formatter: "## Heading" lines, "- item" lists and paragraphs. Text only, never HTML. */
-function format(src: string): HTMLElement[] {
-  const out: HTMLElement[] = [];
-  for (const block of src.replace(/\r\n/g, '\n').split(/\n{2,}/)) {
-    const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
-    if (!lines.length) continue;
-    if (lines.every((l) => l.startsWith('- '))) out.push(h('ul', {}, lines.map((l) => h('li', {}, l.slice(2)))));
-    else if (lines[0].startsWith('## ')) {
-      out.push(h('h3', {}, lines[0].slice(3)));
-      if (lines.length > 1) out.push(h('p', {}, lines.slice(1).join(' ')));
-    } else out.push(h('p', {}, lines.join(' ')));
-  }
-  return out;
-}
+/** The same case-study format as the apartment (see data/casestudy). Text only, never HTML. */
+const format = (src: string): HTMLElement[] => parseDetails(src).flatMap((s) => [...(s.title ? [h('h3', {}, s.title) as HTMLElement] : []), ...renderBlocks(s.blocks)]);
 
 /** Project deep-dive pages at #p/<slug>: shareable, work with Back, close with Esc. */
 export function setupDeepDive(projects: Project[], onOpen: (p: Project | null) => void) {
