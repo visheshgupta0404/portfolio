@@ -1,10 +1,11 @@
-"""Body and outfit, in world metres, standing with the arms 35 degrees out. The outfit is the one from the owner's video:
-light grey ribbed half-zip with a collar, dark loose jeans, watch on the right wrist, steel kada on the left."""
+"""Body and outfit, in world metres, standing with the arms 35 degrees out: light grey ribbed half-zip with a collar,
+dark loose jeans, watch on the right wrist, steel kada on the left."""
 from sdf import *
 
 A0 = np.radians(35); SH = v(.183, 1.415, -.012); UP, FO = .285, .255
 AX = v(np.sin(A0), -np.cos(A0), 0); EL = SH + AX * UP; WR = EL + AX * FO; NO = v(-np.cos(A0), -np.sin(A0), 0)   # NO: towards the palm
-HS, HEAD = v(1.08, 1.08, 1.08), v(0, 1.660, .010)
+HS, HEAD = 1.62, v(0, 1.745, .002)                             # a cartoon-sized head
+SOFT = .30                                                     # how deep the cloth folds are (1 = realistic)
 BONES = [('pelvis', None, (0, .95, 0)), ('chest', 'pelvis', (0, 1.12, -.01)), ('head', 'chest', (0, 1.50, -.014))]
 for s, k in (('l', 1), ('r', -1)):
     m = lambda q: (float(q[0]) * k, float(q[1]), float(q[2]))
@@ -35,15 +36,15 @@ def torso(p):
     return smin(d, ell(q, (.080, 1.315, .070), (.085, .062, .052)), .05)
 def top(p, open_=True):
     q = fold(p); L, N, Z = arm(q); d = torso(p)
-    r = np.interp(L, [-.05, .05, .20, .285, .36, .44, .472, .488, .520], [.054, .057, .054, .050, .050, .048, .044, .036, .035]).astype(F)
+    r = np.interp(L, [-.05, .05, .20, .285, .36, .44, .472, .488, .520], [.040, .053, .054, .050, .050, .048, .044, .036, .035]).astype(F)
     s = np.maximum(np.sqrt(N * N + (Z * 1.03) ** 2) - r, np.maximum(-.05 - L, L - .516)) * .95
-    d = smin(d, s, .042)
+    d = smin(d, s, .060)
     # soft knit folds: rings above the cuff and in the elbow, drapes at the waist and under the arms
     f = np.sin(L * 125 + 2.2 * noise(p, 14) + N * 26) * .0030 * step(.34, .44, L) * step(.486, .465, L)
     f = f + np.sin(L * 95 + 2 * noise(p, 11) - N * 34) * .0024 * np.exp(-((L - .28) / .055) ** 2)
     w = step(.10, .0, L); y = p[..., 1]
     f = f + (noise(p * v(1, .55, 1), 13) * .0050 + np.sin(y * 70 + q[..., 0] * 34 + 2.5 * noise(p, 9)) * .0022 * step(1.10, .97, y)) * w * step(1.40, 1.25, y) * step(.925, .955, y)
-    d = d - f
+    d = d - f * SOFT
     if open_:
         x, y, z = p[..., 0], p[..., 1], p[..., 2]; th, rho = neck_ring(p)
         d = smax(d, -np.maximum(rho - .0700, 1.38 - y), .006)                                  # neck hole
@@ -69,7 +70,7 @@ def jeans(p):
     d = smin(hip, leg, .050); d = smax(d, -(cap(p, (0, .30, 0), (0, .770, 0), .004, .002)), .010)
     f = np.sin(y * 105 + (z * 22) + 2.6 * noise(p, 13)) * .0042 * np.exp(-((y - .085) / .060) ** 2)
     f = f + np.sin(y * 74 - z * 40 + 2.2 * noise(p, 11)) * .0030 * np.exp(-((y - .47) / .075) ** 2) + np.sin(y * 60 + x * 75 + noise(p, 9) * 2) * .0030 * np.exp(-((y - .82) / .055) ** 2)
-    d = d - f - noise(p * v(1, .4, 1), 16) * .0036
+    d = d - (f + noise(p * v(1, .4, 1), 16) * .0036) * SOFT
     # the waistband stays inside the sweater
     inner = oval(p[..., 0], z + .004, np.float32(.168), np.float32(.114)); return np.where(y > .87, smax(d, inner + step(.90, .87, y) * .03 * -1, .004), d)
 def shoes(p):
@@ -121,7 +122,7 @@ def weights(p, kind):
         if kind == 'legs': W[side, g('Hip')] = (up * (1 - kn))[side]; W[side, g('Knee')] = (up * kn)[side]
         if kind == 'foot': W[side, g('Foot')] = 1
     rest = 1 - W.sum(-1); c = step(.98, 1.24, y) if kind != 'neck' else 1
-    if kind == 'neck': h = step(1.455, 1.545, y); W[:, ID['head']] = h; W[:, ID['chest']] = 1 - h
+    if kind == 'neck': h = step(1.440, 1.520, y); W[:, ID['head']] = h; W[:, ID['chest']] = 1 - h
     elif kind == 'legs': W[:, 0] = rest
     else: W[:, ID['chest']] += rest * c; W[:, 0] += rest * (1 - c)
     return pick(W)
