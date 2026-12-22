@@ -221,7 +221,10 @@ async function boot() {
     cut: (run) => { dip.classList.add('on'); setTimeout(() => { mv.on = false; run(); setTimeout(() => dip.classList.remove('on'), 90); }, reduced ? 0 : 260); },
   });
   const jumpTo = (i: number) => (i < 0 ? player.top() : player.go(i, 0));
-  const cardUi = createCard(card, (s) => { player.pause(); if (curAct >= 0) player.go(curAct, s); }, (a) => { player.pause(); track('project', a.project?.slug ?? ''); openCaseStudy(a); }, () => { player.pause(); player.next(); }, { list: acts.flatMap((a, i) => (a.project ? [{ i, key: a.key, title: a.title, n: a.project.index + 1 }] : [])), go: (i) => { player.pause(); jumpTo(i); } });
+  /** The very last step: there is no next one, so the panel offers the way back to the home screen. */
+  const atEnd = () => curAct === acts.length - 1 && rail.stepAt(player.x) === acts[curAct].steps.length - 1;
+  const goHome = () => { player.top(); setTimeout(() => startBtn.focus({ preventScroll: true }), reduced ? 50 : 400); };
+  const cardUi = createCard(card, (s) => { player.pause(); if (curAct >= 0) player.go(curAct, s); }, (a) => { player.pause(); track('project', a.project?.slug ?? ''); openCaseStudy(a); }, () => { player.pause(); if (atEnd()) goHome(); else player.next(); }, { list: acts.flatMap((a, i) => (a.project ? [{ i, key: a.key, title: a.title, n: a.project.index + 1 }] : [])), go: (i) => { player.pause(); jumpTo(i); } });
   onGithub = () => cardUi.refresh();
   const map = createMinimap($('a-map'), (r: RoomId) => {
     const i = acts.findIndex((a) => a.room === r);
@@ -666,7 +669,7 @@ async function boot() {
 
     // ---------- HUD ----------
     const next = acts[actIdx + 1];
-    cardUi.show(stopIdx >= 0 ? A : null, step, step < A.steps.length - 1 ? `Next: ${A.steps[step + 1].label}` : next ? (next.room === A.room ? `Next: ${next.stop}` : `Next room: ${roomName(next.room)}`) : '');
+    cardUi.show(stopIdx >= 0 ? A : null, step, step < A.steps.length - 1 ? `Next: ${A.steps[step + 1].label}` : next ? (next.room === A.room ? `Next: ${next.stop}` : `Next room: ${roomName(next.room)}`) : 'Back to home', !next && step === A.steps.length - 1);
     if (holding) visitedActs.add(actIdx);
     if (stopIdx !== arrived) { arrived = stopIdx; arrivedAt = now; }
     showTitle(part.kind === 'walk' && !seg.sameRoom && part.k > 0.04 && part.k < 0.8 ? actIdx : -1);

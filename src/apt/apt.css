@@ -194,6 +194,9 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
 .c-next { align-self: flex-start; margin-top: 12px; padding: 4px 0; border: 0; background: none; color: #b7c0d1; font: 500 13.5px/1.3 Inter, "Segoe UI", sans-serif; text-align: left; cursor: pointer; }
 .c-next::after { content: '\2192'; margin-left: 7px; color: var(--act); }
 .c-next:hover { color: #fff; }
+.c-next.home { padding: 9px 15px; border: 1px solid var(--act); border-radius: 9px; color: #f0f3f9; font-weight: 600; transition: background-color .2s; }
+.c-next.home::after { content: none; } .c-next.home::before { content: '\2302' / ''; margin-right: 8px; color: var(--act); font-size: 17px; line-height: 0; }
+.c-next.home:hover { background: rgba(255,255,255,.1); }
 .c-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .c-foot { margin-top: 14px; }
 .c-chip:not(:has(.c-logo)) { padding-left: 9px; }

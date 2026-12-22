@@ -101,12 +101,12 @@ export function createCard(host: HTMLElement, onStep: (s: number) => void, onFul
     host.querySelector('.c-tabs')?.setAttribute('aria-label', 'Steps');
   };
   return {
-    /** `next`: what comes after this step, shown as a quiet button in the panel. */
-    show(a: AptAct | null, s: number, next: string) {
+    /** `next`: what comes after this step, shown as a quiet button in the panel. `home`: the end of the tour, a full button back to the start. */
+    show(a: AptAct | null, s: number, next: string, home = false) {
       if (!a) { host.classList.remove('on'); host.inert = true; return; }
       if (a !== act) fill(a);
       setStep(s);
-      if (nextBtn.textContent !== next) { nextBtn.textContent = next; nextBtn.hidden = !next; }
+      if (nextBtn.textContent !== next) { nextBtn.textContent = next; nextBtn.hidden = !next; nextBtn.classList.toggle('home', home); }
       host.classList.add('on'); host.inert = false;
     },
     refresh() { const a = act, s = step; if (a) { fill(a); setStep(Math.max(0, s)); } },
