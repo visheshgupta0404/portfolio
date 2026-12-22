@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Avatar preview (local only)</title><style>html,body{margin:0;background:#c9c9c9}canvas{display:block}</style>
+<script type="module">
+import * as T from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Avatar } from '/src/apt/me.ts';
+import * as G from '/src/workshop/guide.ts';
+const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = T.ACESFilmicToneMapping; r.shadowMap.enabled = true; document.body.append(r.domElement);
+const s = new T.Scene(); { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 256); q.addColorStop(0, '#2b2540'); q.addColorStop(1, '#5a4a78'); g.fillStyle = q; g.fillRect(0, 0, 4, 256); s.background = new T.CanvasTexture(c); s.background.colorSpace = T.SRGBColorSpace; } s.environment = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture; s.environmentIntensity = .45;
+const key = new T.DirectionalLight('#fff3e6', 2.4); key.position.set(-1.6, 3.2, 3); key.target.position.set(0, 1, 0); s.add(key.target); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .002; Object.assign(key.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2 }); s.add(key);
+const rim = new T.DirectionalLight('#cfe0ff', 1.2); rim.position.set(1.5, 1, -1.5); s.add(rim);
+const cam = new T.PerspectiveCamera(22, innerWidth / innerHeight, .01, 20);
+const me = await Avatar.load(); s.add(me.root); me.apply(G.STAND); window.me = me; window.G = G;
+const floor = new T.Mesh(new T.CircleGeometry(1.1, 64), new T.MeshStandardMaterial({ color: '#4a3d66', roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; s.add(floor);
+window.shot = (yaw, y = -.02, dist = .95, pitch = 0) => { cam.position.set(Math.sin(yaw) * dist, y + Math.sin(pitch) * dist, Math.cos(yaw) * dist); cam.lookAt(0, y, 0); r.render(s, cam); };
+window.pose = (n, t = 1) => { me.apply(n === 'STAND' ? G.STAND : G[n](t)); me.root.updateMatrixWorld(true); };
+shot(0); window.ready = true;
+</script>

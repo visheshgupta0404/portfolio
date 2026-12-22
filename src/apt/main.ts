@@ -17,7 +17,7 @@ import type { Sky } from '../game/acts';
 import { openTerminal } from '../ui/terminal';
 import { openGame } from '../ui/game';
 import { setupTracking, track } from '../ui/track';
-import { loadAvatar } from './avatar';
+import type { Avatar } from './me';
 import { materialsIn, mergeStatic, shareMaterials } from './merge';
 import { setupEditorEntry } from '../editor/entry';
 import { buildAptActs, githubSteps, resumePicture, type AptAct } from './acts';
@@ -166,8 +166,10 @@ async function boot() {
 
   const guide = new Guide(content.settings.accent);
   scene.add(guide.root);
-  let avatarPose: ((p: Pose) => void) | null = null;
-  void loadAvatar(guide).then((f) => { avatarPose = f; });
+  // The simple figure stays as the shape you can click; it is only seen if the owner's character cannot be loaded.
+  const standIn = [...guide.root.children];
+  standIn.forEach((o) => { o.visible = false; o.traverse((m) => { m.userData.hit = true; }); });
+  let avatar: Avatar | null = null, hostReady = false, talkUntil = 0, talkKey = '';
   const audio = createAudio();
 
   const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
@@ -489,8 +491,14 @@ async function boot() {
   const programs = (root: Scene) => {
     renderer.setRenderTarget(tiny); const done = renderer.compileAsync(root, camera); renderer.setRenderTarget(null); return done;
   };
+  void import('./me').then(({ Avatar }) => Avatar.load()).then(async (a) => {
+    a.pictures.forEach((tx) => renderer.initTexture(tx));
+    renderer.setRenderTarget(tiny); const done = renderer.compileAsync(a.root, camera, scene); renderer.setRenderTarget(null);
+    await done;
+    guide.root.add(a.root); avatar = a;
+  }).catch((err) => { console.warn('character not loaded, using the simple figure', err); standIn.forEach((o) => { o.visible = true; }); }).finally(() => { hostReady = true; renderer.shadowMap.needsUpdate = true; });
   const FIRST: RoomId[] = ['living', 'hall', 'gaming'];
-  const canEnter = () => roomsReady && !FIRST.some((id) => waiting.has(id) || unseen.includes(id));
+  const canEnter = () => roomsReady && hostReady && !FIRST.some((id) => waiting.has(id) || unseen.includes(id));
   let heldFrom = 0;
   const later: Object3D[] = [];   // left out of the picture until you walk in
   let roomsReady = false;   // the rooms' programs, prepared once the curtain is up
@@ -580,7 +588,12 @@ async function boot() {
     const turnBy = Math.atan2(Math.sin(facing - guide.root.rotation.y), Math.cos(facing - guide.root.rotation.y));
     guide.root.rotation.y += turnBy * (moved > 0.5 ? 1 : sm(0.15));
     guide.apply(pose);
-    avatarPose?.(pose);
+    if (avatar) {
+      const key = `${actIdx}:${step}`;   // he talks when there is something new to explain, not all the time
+      if (key !== talkKey) { talkKey = key; talkUntil = now + 6500; }
+      avatar.apply(pose);
+      avatar.live(t, now < talkUntil || now < sayUntil ? pose.talk : 0, reduced);
+    }
     head.copy(guide.root.position).setY(1.45);
 
     // ---------- act theme ----------

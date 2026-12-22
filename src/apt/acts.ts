@@ -142,7 +142,7 @@ export function buildAptActs(c: Content): AptAct[] {
   if (c.beyond?.visible !== false) acts.push({
     key: 'coop', room: 'trophy', screenId: 'trophy', act: 'LEADERSHIP ROOM', cart: 'Level 8 Co-op', heading: 'Leadership room', sub: 'Leading teams', roomLine: 'Teams and events I help run',
     color: '#facc15', sky: 'midnight', spot: 'trophies', screen: 'lobby', level: 8, achievement: 'Team Player', stop: 'Leadership',
-    at: [5.95, 5.85], look: 'camera', pose: 'talk', bubble: 'Building alone is fun. Teams ship bigger things.',
+    at: [6.08, 5.85], look: 'camera', pose: 'talk', bubble: 'Building alone is fun. Teams ship bigger things.',
     cam: [7.25, 1.62, 3.3], lookAt: [7.1, 1.5, 6.95], camPhone: [7.1, 1.62, 2.75], lookPhone: [7, 1.5, 6.95],
     eyebrow: 'Leading teams', title: c.beyond.title, body: c.beyond.body, tags: c.beyond.items.slice(0, 5).map((x) => x.org), links: [],
     steps: [{ label: 'Why', blocks: [p(c.beyond.body)] }, ...(c.beyond.items.length ? [{ label: 'What I run', blocks: [{ t: 'pairs' as const, items: c.beyond.items.slice(0, 6).map((x) => ({ name: x.role, text: x.org })) }] }] : [])],
@@ -150,7 +150,7 @@ export function buildAptActs(c: Content): AptAct[] {
   if (c.github?.visible !== false) acts.push({
     key: 'live', room: 'server', act: 'GITHUB ROOM', cart: 'Level 9 Live Server', heading: 'GitHub room', sub: 'Live from GitHub', roomLine: 'My contribution graph, live from GitHub',
     color: '#22c55e', sky: 'deep', spot: 'monitorwall', screen: 'dashboard', level: 9, achievement: 'Live Server', stop: 'GitHub',
-    at: [-1.75, 6.3], look: 'camera', pose: 'talk', bubble: 'This is my real GitHub graph. It updates itself.',
+    at: [-1.4, 6.3], look: 'camera', pose: 'talk', bubble: 'This is my real GitHub graph. It updates itself.',
     cam: [0.1, 1.64, 3.0], lookAt: [0, 1.66, 7.1], camPhone: [0, 1.64, 1.85],
     eyebrow: 'Live from GitHub', title: c.github.title, body: c.github.body, links: c.profile.github ? [{ label: 'My GitHub', url: c.profile.github }] : [],
     steps: [{ label: 'Contributions', blocks: [p('Loading the live graph…')] }, { label: 'Latest work', blocks: [p(c.github.body)] }],
@@ -159,7 +159,7 @@ export function buildAptActs(c: Content): AptAct[] {
   acts.push({
     key: 'player2', room: 'living', act: 'CONTACT ROOM', cart: 'Player 2 Insert Coin', heading: 'Contact room', sub: 'Résumé and links', roomLine: 'My résumé, and every way to reach me',
     color: '#ffd28a', sky: 'sunrise', spot: 'contact', screen: 'player2', level: 9, achievement: 'Tour Complete 100%', stop: 'Résumé and contact',
-    at: [-3.98, 6.02], look: 'camera', pose: 'talk', bubble: 'Take my résumé, or click any plaque to reach me.',
+    at: [-3.98, 5.85], look: 'camera', pose: 'talk', bubble: 'Take my résumé, or click any plaque to reach me.',
     cam: [-7.05, 1.62, 4.35], lookAt: [-3.6, 1.55, 4.8], lookPhone: [-3.6, 1.55, 4.6], camPhone: [-7.95, 1.62, 4.5],
     frame: { w: 2.34, h: 1.8, at: [-3.61, 1.64, 4.58], faces: 'w', keep: 130 },
     eyebrow: 'How to reach me', title: end?.title ?? "Let's build something.", body: c.profile.openTo, links: [],
