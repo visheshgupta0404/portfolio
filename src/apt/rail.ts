@@ -9,7 +9,7 @@ import { DOORS, ROOMS, roomAt, route } from './layout';
  * x is the tour position in "units". One unit is about 1.6 s of walking or one step at a stop.
  */
 export type V3 = [number, number, number];
-export interface Stop { cam: V3; look: V3; at: [number, number]; steps: number }
+export interface Stop { cam: V3; look: V3; at: [number, number]; steps: number; push?: number }
 export type TourPart = { kind: 'door'; k: number } | { kind: 'walk' | 'hold'; act: number; k: number };
 export interface Seg { start: number; walk: number; hold: number; end: number; steps: number; sameRoom: boolean; swap: number; path: Vector3[]; meters: number }
 
@@ -68,7 +68,7 @@ function blur(a: Float64Array<ArrayBuffer>, sigma: number): Float64Array<ArrayBu
 }
 
 export function buildRail(stops: Stop[]): Rail {
-  const pushed = (s: Stop): [number, number] => { const d = Math.hypot(s.look[0] - s.cam[0], s.look[2] - s.cam[2]) || 1; return [s.cam[0] + ((s.look[0] - s.cam[0]) / d) * PUSH, s.cam[2] + ((s.look[2] - s.cam[2]) / d) * PUSH]; };
+  const pushed = (s: Stop): [number, number] => { const d = Math.hypot(s.look[0] - s.cam[0], s.look[2] - s.cam[2]) || 1, m = (s.push ?? PUSH) / d; return [s.cam[0] + (s.look[0] - s.cam[0]) * m, s.cam[2] + (s.look[2] - s.cam[2]) * m]; };
   const OUT0 = 10.6, OUT1 = 9.4;
 
   // ---- one path per stop, through the doors ----

@@ -72,6 +72,7 @@ export const rugBase = (): Texture => tex(512, 350, (g, w, h, r) => {
 export const neon = (text: string): Texture => tex(1024, 256, (g, w, h) => {
   g.clearRect(0, 0, w, h);
   g.font = `italic 800 150px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const wide = g.measureText(text).width; if (wide > w - 70) g.font = `italic 800 ${Math.floor((150 * (w - 70)) / wide)}px ${FONT}`;
   g.shadowColor = '#fff'; g.shadowBlur = 24; g.fillStyle = '#fff';
   g.fillText(text, w / 2, h / 2 + 6);
 });
@@ -174,19 +175,32 @@ export const quest = (lines: string[]): Texture => tex(768, 512, (g, w, h) => {
   lines.forEach((l) => { y += wrap(g, `☐ ${l}`, 40, y, w - 80, 40, 3) * 40 + 12; });
 });
 
-export const calendar = (): Texture => tex(400, 480, (g, w, h, r) => {
+/** This month's real calendar, with today marked. */
+export const calendar = (d = new Date()): Texture => tex(800, 960, (g, w, h) => {
   g.fillStyle = '#fafafa'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#e0245e'; g.fillRect(0, 0, w, 96);
-  const d = new Date();
-  g.fillStyle = '#fff'; g.font = `800 44px ${FONT}`; g.textAlign = 'center';
-  g.fillText(d.toLocaleString('en', { month: 'long' }).toUpperCase(), w / 2, 64);
-  g.fillStyle = '#333'; g.font = `600 24px ${FONT}`;
-  for (let i = 0; i < 35; i++) {
-    const x = 40 + (i % 7) * 53, y = 140 + Math.floor(i / 7) * 66;
-    if (i < 31) g.fillText(String(i + 1), x, y);
-    if (r() < 0.18 && i < 31) { g.strokeStyle = '#e0245e'; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 8, 20, 0, 7); g.stroke(); }
+  g.fillStyle = '#e0245e'; g.fillRect(0, 0, w, 180);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `800 84px ${FONT}`; g.fillText(`${d.toLocaleString('en', { month: 'long' }).toUpperCase()} ${d.getFullYear()}`, w / 2, 94, w - 60);
+  const y0 = d.getFullYear(), m = d.getMonth(), first = new Date(y0, m, 1).getDay(), days = new Date(y0, m + 1, 0).getDate(), col = (w - 60) / 7;
+  const rows = Math.ceil((first + days) / 7), row = (h - 300) / rows;
+  g.font = `700 36px ${FONT}`;
+  ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach((t, i) => { g.fillStyle = i ? '#7a8091' : '#e0245e'; g.fillText(t, 30 + (i + 0.5) * col, 234); });
+  for (let n = 1; n <= days; n++) {
+    const i = first + n - 1, x = 30 + ((i % 7) + 0.5) * col, y = 280 + (Math.floor(i / 7) + 0.5) * row, today = n === d.getDate();
+    if (today) { g.fillStyle = '#e0245e'; g.beginPath(); g.arc(x, y, 50, 0, 7); g.fill(); }
+    g.fillStyle = today ? '#fff' : i % 7 ? '#2b2f3a' : '#e0245e'; g.font = `${today ? 800 : 600} ${today ? 54 : 48}px ${FONT}`; g.fillText(String(n), x, y + 3);
   }
 });
+
+/** The time on the wall clock, 12-hour. */
+export function clockFace(g: CanvasRenderingContext2D, d: Date) {
+  const hour = d.getHours(), time = `${hour % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`, half = hour < 12 ? 'AM' : 'PM';
+  g.fillStyle = '#ff4fd8'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.font = '700 50px ui-monospace, Consolas, monospace'; const hw = g.measureText(half).width;
+  g.font = '700 120px ui-monospace, Consolas, monospace'; const tw = g.measureText(time).width, x = (512 - tw - 18 - hw) / 2;
+  g.fillText(time, x, 100);
+  g.font = '700 50px ui-monospace, Consolas, monospace'; g.fillText(half, x + tw + 18, 122);
+}
 
 export const fridgeLogo = (): Texture => tex(256, 128, (g, w, h) => {
   g.clearRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = `900 44px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';

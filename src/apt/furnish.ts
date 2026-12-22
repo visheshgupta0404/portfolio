@@ -6,6 +6,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import type { Content } from '../data/types';
 import * as T from '../game/textures';
 import { swapPicture } from '../game/paint';
+import type { WallPicture } from './sharp';
+import { resumePicture } from './acts';
 import { codeScreen, whiteboard, woodFloor } from '../workshop/textures';
 import * as A from './textures';
 import { DOORS, ROOMS, type RoomId } from './layout';
@@ -45,6 +47,8 @@ export interface Furniture {
   wallScreens: MeshBasicMaterial[];
   /** The big work-experience screen in the project room, if there is one. */
   workScreen: MeshBasicMaterial | null;
+  /** Pictures with small text, by stop: laid over the wall in full sharpness while the camera rests there. */
+  sharp: Record<string, WallPicture>;
   doorbell: Object3D;
   clock: { tex: CanvasTexture; draw(): void };
   /** Timeline entries shown on the hallway frames (also used by the Essentials page). */
@@ -163,15 +167,14 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     add(new SphereGeometry(0.03, 10, 8), black, Math.cos(a) * 0.29, 0.03, Math.sin(a) * 0.29, chair);
   }
   click('chair', chair, 'Back to the start');
-  const neon = new MeshBasicMaterial({ map: T.neon('VISHESH.exe'), color: new Color('#ff4fd8').multiplyScalar(2.2), transparent: true, depthWrite: false });
-  plane(2.4, 0.6, neon, DX, 2.65, -7.15, 0, G);
+  const neon = new MeshBasicMaterial({ map: T.neon(c.profile.name.toUpperCase()), color: new Color('#ff4fd8').multiplyScalar(2.2), transparent: true, depthWrite: false });
+  plane(2.88, 0.72, neon, DX, 2.65, -7.15, 0, G);
   const ck = document.createElement('canvas'); ck.width = 512; ck.height = 192;
   const clockTex = new CanvasTexture(ck); clockTex.colorSpace = SRGBColorSpace;
   const drawClock = () => {
     const q = ck.getContext('2d')!, d = new Date();
     q.fillStyle = '#05060a'; q.fillRect(0, 0, 512, 192);
-    q.fillStyle = '#ff4fd8'; q.font = '700 120px ui-monospace, Consolas, monospace'; q.textAlign = 'center'; q.textBaseline = 'middle';
-    q.fillText(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, 256, 100);
+    T.clockFace(q, d);
     clockTex.needsUpdate = true;
   };
   drawClock();
@@ -286,14 +289,19 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
 
   // ============ PROJECT ROOM (x 3.5…10.5, z −7.25…−1.25) ============
   const L = R.lab;
-  const stationGlow: Mat[] = [], wallScreens: MeshBasicMaterial[] = [];
+  const stationGlow: Mat[] = [], wallScreens: MeshBasicMaterial[] = [], sharp: Record<string, WallPicture> = {};
   /** A wall screen showing the real app (cropped to 16:10); cover art until, or unless, the picture loads. */
   const appScreen = (p: (typeof projects)[number], cover: number) => {
     const m = new MeshBasicMaterial({ color: new Color(0.3, 0.3, 0.3), map: T.gameCover(p.title, p.subtitle, p.color || accent, p.tech[0] ?? 'project', cover) });
-    if (p.image) new TextureLoader().load(p.image, (t) => {
-      const im = t.image as HTMLImageElement, k = im.width / im.height / 1.6;   // fill the screen, crop the rest from the bottom / right
+    if (p.image) new TextureLoader().load(p.image, (loaded) => {
+      const im = loaded.image as HTMLImageElement; let t: Texture = loaded; const k = im.width / im.height / 1.6;   // a tall picture is cropped at the bottom; a wide one is shown whole, with a dark strip below
+      if (k > 1.01) {
+        const cv = document.createElement('canvas'); cv.width = im.width; cv.height = Math.round(im.width / 1.6);
+        const g = cv.getContext('2d')!; g.fillStyle = '#05070d'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0);
+        t = new CanvasTexture(cv);
+      }
       t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
-      if (k > 1) t.repeat.set(1 / k, 1); else { t.repeat.set(1, k); t.offset.set(0, 1 - k); }
+      if (k <= 1.01) { t.repeat.set(1, Math.min(1, k)); t.offset.set(0, 1 - Math.min(1, k)); }
       swapPicture(m, t);
     }, undefined, () => { /* keep the cover art */ });
     return m;
@@ -318,6 +326,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     rbox(SW + 0.05, SH + 0.05, 0.05, black, x, 1.95, -7.15, L, 0.012);
     const screen = plane(SW, SH, sm, x, 1.95, -7.12, 0, L);
     wallScreens.push(sm);
+    if (p.image) sharp[`project:${i}`] = { mesh: screen, w: SW, h: SH, src: p.image };
     titlePlate(p.title, col, SW, x, 1.95 + SH / 2 + 0.2 * k, -7.15, 0, L);
     click(`project:${i}`, screen, `${p.title}: open the full case study`);
     anchor(`poster:${i}`, x, 1.9, -7.1, L);
@@ -329,7 +338,9 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     const xs = at(L, 10.42, -3.9, 'w'); xs.position.y = 1.62;
     rbox(2.48, 1.58, 0.05, black, 0, 0, -0.01, xs, 0.015);
     workScreen = appScreen(work, 2);
-    click('experience', plane(2.4, 1.5, workScreen, 0, 0, 0.02, 0, xs), `${work.title}: open the full story`);
+    const ws = plane(2.4, 1.5, workScreen, 0, 0, 0.02, 0, xs);
+    if (work.image) sharp.experience = { mesh: ws, w: 2.4, h: 1.5, src: work.image };
+    click('experience', ws, `${work.title}: open the full story`);
     titlePlate(`Experience: ${work.title}`, work.color || accent, 2.4, 0, 0.99, 0.02, 0, xs);
     anchor('experience', 10.3, 1.7, -3.9, L);
   }
@@ -443,9 +454,11 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     ],
   }) });
   // an uploaded PDF may come with a picture of its first page under the same name
-  if (/^\/files\/[a-z0-9._-]+\.pdf$/.test(pdf)) new TextureLoader().load(pdf.replace(/pdf$/, 'webp'), (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; swapPicture(cvM, t); }, undefined, () => { /* keep the drawn page */ });
+  const pic = resumePicture(pdf);
+  if (pic) new TextureLoader().load(pic, (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; swapPicture(cvM, t); }, undefined, () => { /* keep the drawn page */ });
   const sheet = plane(RW, RH, cvM, 0, 0, 0.012, 0, cv);
-  click('resume', sheet, pdf ? 'Download my résumé (PDF)' : 'Open my one-page résumé');
+  if (pic) sharp.player2 = { mesh: sheet, w: RW, h: RH, src: pic };
+  click('resume', sheet, pdf ? 'Read my résumé' : 'Open my one-page résumé');
   const tag = (text: string, z: number, w: number) => plane(w, w / 8, new MeshBasicMaterial({ map: A.wallTitle(text), transparent: true, color: new Color(0.74, 0.74, 0.74) }), -3.61, 2.43, z, -Math.PI / 2, Lv);
   tag('My résumé', RZ, RW); tag('Find me here', TZ, 1.06);
   const handle = (u: string) => u.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -539,7 +552,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   });
 
   return {
-    anchors, clickables, led, rugGlow, neon, screens, codeTex, carts, slot, stack: { keys: keysOut, head: drawHead }, trophies, frames, signs, rackLeds, stationGlow, wallScreens, workScreen,
+    anchors, clickables, led, rugGlow, neon, screens, codeTex, carts, slot, stack: { keys: keysOut, head: drawHead }, trophies, frames, signs, rackLeds, stationGlow, wallScreens, workScreen, sharp,
     doorbell: bell, clock: { tex: clockTex, draw: drawClock }, timeline,
   };
 }

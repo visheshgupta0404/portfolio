@@ -3,6 +3,7 @@ import type { AptAct, StepBlock } from './acts';
 import type { Calendar } from '../data/types';
 import { iconOf, iconOfUrl } from '../data/icons';
 import { techOf } from './stack';
+import { openPicture } from './sharp';
 import { dayOf, monthLabels } from '../data/calendar';
 
 type Kid = Node | string | null | false;
@@ -52,12 +53,18 @@ export function renderBlocks(blocks: StepBlock[]): HTMLElement[] {
       case 'groups': return [h('div', 'c-groups', ...b.items.map((g) => h('div', '', h('strong', '', g.name), h('div', 'c-chips', ...g.tags.map(chip)))))];
       case 'pairs': return [h('ul', `c-pairs${b.items.some((x) => x.url) ? ' tall' : ''}`, ...b.items.map((x) => h('li', '', (x.url && link(x.name, x.url, 'c-a')) || h('strong', '', x.name), h('span', '', x.text))))];
       case 'heat': return [heat(b.cal)];
-      case 'links': return [h('div', 'c-links', ...b.items.map((x) => link(x.label, x.url, `c-btn${x.primary ? ' primary' : ''}`)))];
+      case 'links': return [h('div', 'c-links', ...b.items.flatMap((x) => {
+        const file = link(x.view ? 'PDF' : x.label, x.url, `c-btn${x.primary && !x.view ? ' primary' : ''}`);
+        if (!x.view) return [file];
+        const read = h('button', 'c-btn primary', x.label) as HTMLButtonElement; read.type = 'button'; read.addEventListener('click', () => openPicture(x.view!, 'My résumé', x.url));
+        return [read, file];
+      }))];
       case 'img': {
         const src = safeUrl(b.src);
         if (!src?.startsWith('/')) return [];
         const i = document.createElement('img'); i.src = src; i.alt = b.alt; i.loading = 'lazy'; i.decoding = 'async';
-        return [h('figure', 'c-img', i, h('figcaption', '', b.alt))];
+        const zoom = h('button', 'c-zoom', i) as HTMLButtonElement; zoom.type = 'button'; zoom.title = 'Open full size'; zoom.addEventListener('click', () => openPicture(src, b.alt));
+        return [h('figure', 'c-img', zoom, h('figcaption', '', b.alt))];
       }
     }
   });

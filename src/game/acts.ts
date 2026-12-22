@@ -41,7 +41,7 @@ export function buildActs(c: Content): Act[] {
   const acts: Act[] = [];
 
   acts.push({
-    key: 'prologue', act: 'PROLOGUE', cart: 'VISHESH.exe Start', heading: 'PLAYER ONE HAS ENTERED THE ROOM', sub: 'Who I am, and what this journey will show you',
+    key: 'prologue', act: 'PROLOGUE', cart: 'Vishesh Gupta Start', heading: 'PLAYER ONE HAS ENTERED THE ROOM', sub: 'Who I am, and what this journey will show you',
     color: '#8b5cf6', sky: 'sunset', spot: 'desk', screen: 'menu', level: 1, achievement: 'Press Start',
     at: [-3.0, -2.5], look: 'camera', pose: 'wave', bubble: `Oh hey! I'm ${name}. Want the tour? It's kind of my whole story.`,
     eyebrow: c.profile.headline, title: c.profile.name, body: c.profile.tagline,

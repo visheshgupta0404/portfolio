@@ -1,3 +1,4 @@
+import { frameStops } from '../src/apt/fit';
 import { describe, expect, it } from 'vitest';
 import raw from '../public/content.json';
 import { DOORS, ROOMS, doorPoints, roomAt, route } from '../src/apt/layout';
@@ -38,10 +39,10 @@ describe('apartment layout', () => {
   });
 });
 
-describe('camera rail', () => {
+describe.each([[1536, 730], [1280, 720], [1920, 1080], [1000, 600], [800, 700], [768, 1024], [820, 1180], [375, 812], [412, 915]])('camera rail in a %i x %i window', (winW, winH) => {
   const content = raw as unknown as Content;
   const acts = buildAptActs(content);
-  const rail = buildRail(acts.map((a) => ({ cam: a.cam, look: a.lookAt, at: a.at, steps: a.steps.length })));
+  const rail = buildRail(frameStops(acts, winW, winH));
   const S = (x: number): Sample => rail.sample(x, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, stage: 0 });
   const H = 0.02, n = Math.floor(rail.units / H);
 
@@ -59,13 +60,6 @@ describe('camera rail', () => {
     expect(wMax).toBeLessThan(95);
     expect(aMax).toBeLessThan(6);
     expect(jMax).toBeLessThan(260);
-  });
-  it('is just as smooth with the phone framing', () => {
-    const r = buildRail(acts.map((a) => ({ cam: a.camPhone ?? a.cam, look: a.lookPhone ?? a.lookAt, at: a.at, steps: a.steps.length })));
-    let w = 0, p = r.sample(0, {} as Sample).yaw;
-    for (let x = H; x < r.units; x += H) { const y = r.sample(x, {} as Sample).yaw; w = Math.max(w, (Math.abs(y - p) * 180) / Math.PI / (H * UNIT_S)); p = y; }
-    expect(w).toBeLessThan(95);
-    r.segs.forEach((s, i) => { if (i && !s.sameRoom) expect(s.swap, acts[i].key).toBeGreaterThan(0); });
   });
   it('stays clear of every wall and only crosses them through doors', () => {
     for (let i = 0; i <= n; i++) {
@@ -146,6 +140,6 @@ describe('rooms and tech stack', () => {
   });
   it('the last stop offers the r\u00e9sum\u00e9 and every link', () => {
     const links = buildAptActs({ ...c, profile: { ...c.profile, resume: '/files/cv.pdf' } }).at(-1)!.steps[0].blocks.find((b) => b.t === 'links');
-    expect(links?.t === 'links' && links.items.map((x) => x.label)).toEqual(['Download r\u00e9sum\u00e9 (PDF)', 'Email', 'Book a meeting', 'LinkedIn', 'GitHub', 'LeetCode']);
+    expect(links?.t === 'links' && links.items.map((x) => x.label)).toEqual(['Read my résumé', 'Email', 'Book a meeting', 'LinkedIn', 'GitHub', 'LeetCode']);
   });
 });

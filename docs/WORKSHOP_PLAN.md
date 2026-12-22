@@ -1,4 +1,4 @@
-# "VISHESH.exe": the apartment portfolio (plan v4)
+# "VISHESH GUPTA": the apartment portfolio (plan v4)
 
 Status:
 - **Phase 1 (one gaming room) is built** as `game.html`.
@@ -55,7 +55,7 @@ The tour ends at the living-room window at sunrise. The mini-map and Recruiter m
 
 | Room | Look and mood | Story part | Key objects | "Screen" in this room |
 |---|---|---|---|---|
-| **🛋 Living room** (entrance + finale) | Warm, cosy; big floor-to-ceiling window onto the city | ① **Welcome**: the front door opens, your name title appears. ⑨ **Epilogue**: "Player 2 wanted" at sunrise | Front door with a "VISHESH.exe" doormat, couch, coffee table with résumé "save file", bean bag + **cat**, plants, coat rack, the big window | Wall TV shows **"PLAYER 2: PRESS START"** in the Epilogue |
+| **🛋 Living room** (entrance + finale) | Warm, cosy; big floor-to-ceiling window onto the city | ① **Welcome**: the front door opens, your name title appears. ⑨ **Epilogue**: "Player 2 wanted" at sunrise | Front door with a "VISHESH GUPTA" doormat, couch, coffee table with résumé "save file", bean bag + **cat**, plants, coat rack, the big window | Wall TV shows **"PLAYER 2: PRESS START"** in the Epilogue |
 | **🚪 Hallway** | Long, gallery lights over frames | **Timeline** (between acts): framed photos with dates, school → BMU 2024 → projects → now | Photo frames with dates, shoe rack, ceiling spotlights, room name signs over each door | none |
 | **🎮 Gaming room** (built ✓, resized) | RGB, neon, purple | ② **Prologue**: you're gaming, you pause, spin your chair and wave | Battle station (3 monitors), gaming chair, glass PC, neon sign, console + **cartridge rack (chapter menu)**, arcade cabinet, mini fridge, clock, calendar | Main monitor: **game menu, "PRESS START"** |
 | **📚 Study** | Warm wood, desk lamp, orange → cyan | ③ **Act I Origin**: childhood desk with the old calculator and ATM model. ④ **Act II Skills**: skill-tree wall lights up | Old kid's desk, **CRT monitor**, calculator, ATM, bookshelf (certificate "manuals"), diploma, skill-tree pegboard, whiteboard "current quest" | CRT shows the **8-bit flashback**; laptop shows the **RPG skill menu** |
@@ -282,7 +282,7 @@ Size: **14 m wide × 10 m deep, walls 4.2 m high.** The front side is open, and 
 
 ```
  ┌──────────────────────────────────── BACK WALL ──────────────────────────────────────┐
- │ [NEON SIGN "VISHESH.exe"]   [GAME-COVER POSTERS ×4]    [TROPHY CASE]  [POLAROID WALL] │
+ │ [NEON SIGN "VISHESH GUPTA"]   [GAME-COVER POSTERS ×4]    [TROPHY CASE]  [POLAROID WALL] │
  │ [RGB CLOCK] [CALENDAR]                                                               │
  │ ┌──────── BATTLE STATION ─────────┐   ┌─ WHITEBOARD ─┐      [ARCADE CABINET]          │
  │ │ 3 monitors · RGB keyboard · mic │   │ current quest │      "Guess the Stack"         │
@@ -328,7 +328,7 @@ Size: **14 m wide × 10 m deep, walls 4.2 m high.** The front side is open, and 
 | 7 | **Gaming chair** | Black and accent colour | Start point | Click → back to the Prologue |
 | 8 | **Lava lamp** | Slowly moving blobs | Mood | Changes colour |
 | 9 | **Energy drink can** | On the desk | 3 AM debugging | Easter egg line |
-| 10 | **Neon sign "VISHESH.exe"** | Flickers on at the start | Your brand | Konami-code hint |
+| 10 | **Neon sign "VISHESH GUPTA"** | Flickers on at the start | Your brand | Konami-code hint |
 | 11 | **RGB wall clock** | Digital | Real visitor time | none |
 | 12 | **Wall calendar** | Paper with marks | **Timeline of your life** | Opens the timeline (school → BMU 2024 → projects → now) |
 | 13 | **Game-cover posters ×4** | Each project as a game box cover in its colour | Projects | Jumps to that boss fight |
@@ -529,7 +529,7 @@ It's one room. Each act is set apart by **5 simple layers**:
 
 | Act | Cartridge label | Colour | Time / sky | Spotlight on | Monitor / TV screen style |
 |---|---|---|---|---|---|
-| **Prologue** | *VISHESH.exe: Start* | 🟣 Purple | 6 PM sunset | Battle station | Game menu ("PRESS START") |
+| **Prologue** | *VISHESH GUPTA: Start* | 🟣 Purple | 6 PM sunset | Battle station | Game menu ("PRESS START") |
 | **Act I: Origin** | *Level 1: The Curious Kid* | 🟠 Warm orange | 7 PM dusk | Shelf of origins | **8-bit pixel game** (flashback plays here) |
 | **Act II: Skills** | *Level 2: Training Arc* | 🔵 Cyan | 9 PM | Skill tree wall | **Skill-tree / RPG menu** |
 | **Act III: Projects** | *Boss Fight: {project}* (one cartridge per project) | **The project's own colour** | 11 PM–1 AM | Game-cover poster + battle station | **Code editor** that turns into a **boss battle screen** |
@@ -546,7 +546,7 @@ It's one room. Each act is set apart by **5 simple layers**:
 
 | Element | Where | Behaviour |
 |---|---|---|
-| **Boot screen** | Full screen | Text boot: "VISHESH_OS v2.0 · loading skills.dll ✓ projects.exe ✓", shown while the files load |
+| **Boot screen** | Full screen | Text boot: "VISHESH GUPTA v2.0 · loading skills.dll ✓ projects.exe ✓", shown while the files load |
 | **Title screen** | Full screen | Game-style logo plus a blinking "Press any key to start" |
 | **Mode select** | Centre | Story / Speedrun / Recruiter, plus an optional "Enter player name" |
 | **Loading tips** | Bottom of the boot and title screens | Random tips |
@@ -781,3 +781,5 @@ All sound is generated in the browser or comes from small files hosted on your o
 **Polish 2 (live, version cf987372-bdc6-40a9-935a-3cfdb05fb0e1):** ✅ boot screen · static meshes merged per room + identical materials shared (435 → 335 draw calls, ~29 → 35 fps on Intel UHD) · camera turn capped ~150°/s (worst jump 27° → <10° per frame) · live screen textures skip mipmaps · textures uploaded at boot · avatar checked at build time (no 404). Shader warm-up tried and dropped (broke materials on Intel/ANGLE). Rollback: 8356c95a-b873-418e-958c-2c6c5e82aad2.
 
 **Home tour rebuild:** ✅ one uncut camera shot worked out in advance (`src/apt/rail.ts`: peak 2.1 m/s, 66°/s, tested for walls and doors) · video-style player with chapters, play/pause, next/back, reading-time pauses (`player.ts`) · stop scrolling mid-corridor and it walks on to the next stop · host waits at each stop and changes rooms out of sight · explanation panel with steps (`card.ts`) · project case studies with real screenshots, editable in the editor (`data/casestudy.ts`, migration 0006 fills empty fields only) · route rehearsed behind the boot screen (first-look stalls 2 s → none) · shadows redraw only when something moves (49–53 fps on Intel UHD).
+
+**Shorter and sharper tour:** ✅ about 5 min instead of 7 (About me 44 s → 24 s) · wall pictures fill the free part of the window (`src/apt/fit.ts`, tested at nine window sizes) and are drawn as real images while the camera rests (`src/apt/sharp.ts`) · résumé opens full size from a 2000 px picture · calendar marks today · 12-hour clock · the name is VISHESH GUPTA everywhere.

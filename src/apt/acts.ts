@@ -11,7 +11,7 @@ export type StepBlock = Block
   | { t: 'groups'; items: { name: string; tags: string[] }[] }
   | { t: 'pairs'; items: { name: string; text: string; url?: string }[] }
   | { t: 'heat'; cal: Calendar }
-  | { t: 'links'; items: { label: string; url: string; primary?: boolean }[] };
+  | { t: 'links'; items: { label: string; url: string; primary?: boolean; view?: string }[] };
 export interface Step { label: string; blocks: StepBlock[] }
 
 /** An apartment stop: a game act, plus the camera's framing and the full explanation shown there. */
@@ -31,6 +31,8 @@ export interface AptAct extends Act {
   lookPhone?: V3;
   /** Standing further back on tall phone screens, so wide walls still fit. */
   camPhone?: V3;
+  /** A wall picture to show as large as the window allows: its size and centre, and which way it faces. Overrides cam and lookAt. */
+  frame?: { w: number; h: number; at: V3; faces: 's' | 'w'; keep?: number };
   steps: Step[];
   links: { label: string; url: string; primary?: boolean }[];
   /** Project and experience stops: everything, for the full case study. `index` is the wall screen (-1: the experience screen). */
@@ -57,6 +59,9 @@ export function githubSteps(d: GithubStats): Step[] {
 
 export const meetingLink = (c: Content) => `mailto:${c.profile.email}?subject=${encodeURIComponent(`Meeting with ${c.profile.name}`)}&body=${encodeURIComponent('Hi! I saw your portfolio and would like to talk. These times work for me:\n\n')}`;
 
+/** The sharp picture of an uploaded résumé's first page, stored beside the PDF. */
+export const resumePicture = (pdf: string) => (/^\/files\/[a-z0-9._-]+\.pdf$/.test(pdf) ? `${pdf.replace(/pdf$/, 'webp')}?hd` : undefined);
+
 export function buildAptActs(c: Content): AptAct[] {
   const ch = (slug: string) => c.chapters.find((x) => x.slug === slug);
   const p = (s: string): StepBlock => ({ t: 'p', text: s });
@@ -66,7 +71,7 @@ export function buildAptActs(c: Content): AptAct[] {
   const count = ['no', 'one', 'two', 'three', 'four', 'five'][projects.length];
 
   acts.push({
-    key: 'prologue', room: 'gaming', screenId: 'gaming', act: 'START', cart: 'VISHESH.exe Start', heading: 'About me room', sub: 'Meet your host', roomLine: 'Come in and say hi',
+    key: 'prologue', room: 'gaming', screenId: 'gaming', act: 'START', cart: `${c.profile.name} Start`, heading: 'About me room', sub: 'Meet your host', roomLine: 'Come in and say hi',
     color: '#8b5cf6', sky: 'sunset', spot: 'desk', screen: 'menu', level: 1, achievement: 'Press Start', stop: 'About me',
     at: [-5.75, -5.25], look: 'camera', pose: 'wave', bubble: `Hey, I'm ${name}. Come on in, I'll show you around.`,
     cam: [-6.35, 1.62, -1.95], lookAt: [-6.7, 1.3, -5.6], lookPhone: [-6.0, 1.25, -5.4],
@@ -103,8 +108,9 @@ export function buildAptActs(c: Content): AptAct[] {
     acts.push({
       key: 'experience', room: 'lab', act: 'PROJECT ROOM', cart: `Campaign ${work.title}`, heading: 'Project room', sub: 'Experience', roomLine,
       color: work.color || '#5aa9ff', sky: 'night', spot: 'experience', screen: 'boss', level: 4, achievement: 'Real World Unlocked', stop: 'Experience',
-      at: [10.0, -2.5], look: 'camera', pose: 'talk', bubble: '',
+      at: [10.05, -2.5], look: 'camera', pose: 'talk', bubble: '',
       cam: [6.8, 1.68, -3.9], lookAt: [10.3, 1.76, -3.9], camPhone: [6.2, 1.68, -3.9],
+      frame: { w: 2.4, h: 1.94, at: [10.4, 1.82, -3.9], faces: 'w', keep: 40 },
       eyebrow: 'Experience', title: work.title, body: work.hook, tags: work.tech.slice(0, 6), links: linksOf(work),
       steps: sections.length ? sections.slice(0, 4).map((s) => ({ label: s.title, blocks: s.blocks })) : [{ label: 'What I did', blocks: [p(work.hook), p(work.body)] }],
       project: { index: -1, slug: work.slug, image: work.image ?? '', sections, tech: work.tech, subtitle: work.subtitle },
@@ -119,6 +125,7 @@ export function buildAptActs(c: Content): AptAct[] {
       color: x.color || '#ef4444', sky: i < 2 ? 'late' : 'midnight', spot: `poster:${i}`, screen: 'boss', level: 4 + Math.min(i, 2), achievement: `Boss Defeated: ${x.title}`, stop: x.title,
       at: [X + 1.0 * k, -6.45], look: `poster:${i}`, pose: i % 2 ? 'talk' : 'point', bubble: i === 0 ? 'My projects live here. Each one fixes a real problem.' : x.subtitle,
       cam: [X, 1.72, Z], lookAt: [X, 1.82, -7.1],
+      frame: { w: 1.5 * k, h: 1.26 * k, at: [X, 1.95 + 0.155 * k, -7.12], faces: 's', keep: 40 },
       eyebrow: `Project ${i + 1} of ${projects.length}`, title: x.title, body: x.hook, tags: x.tech.slice(0, 6), links,
       steps: sections.length ? sections.slice(0, 4).map((s) => ({ label: s.title, blocks: s.blocks })) : [{ label: 'The problem', blocks: [p(x.hook)] }, { label: 'What I built', blocks: [p(x.body)] }],
       project: { index: i, slug: x.slug, image: x.image ?? '', sections, tech: x.tech, subtitle: x.subtitle },
@@ -152,11 +159,12 @@ export function buildAptActs(c: Content): AptAct[] {
   acts.push({
     key: 'player2', room: 'living', act: 'CONTACT ROOM', cart: 'Player 2 Insert Coin', heading: 'Contact room', sub: 'Résumé and links', roomLine: 'My résumé, and every way to reach me',
     color: '#ffd28a', sky: 'sunrise', spot: 'contact', screen: 'player2', level: 9, achievement: 'Tour Complete 100%', stop: 'Résumé and contact',
-    at: [-4.45, 6.2], look: 'camera', pose: 'wave', bubble: 'Take my résumé, or click any plaque to reach me.',
+    at: [-3.98, 6.02], look: 'camera', pose: 'talk', bubble: 'Take my résumé, or click any plaque to reach me.',
     cam: [-7.05, 1.62, 4.35], lookAt: [-3.6, 1.55, 4.8], lookPhone: [-3.6, 1.55, 4.6], camPhone: [-7.95, 1.62, 4.5],
+    frame: { w: 2.34, h: 1.8, at: [-3.61, 1.64, 4.58], faces: 'w', keep: 130 },
     eyebrow: 'How to reach me', title: end?.title ?? "Let's build something.", body: c.profile.openTo, links: [],
     steps: [{ label: 'Contact', blocks: [...(end?.body ?? []).slice(0, 1).map(p), p(c.profile.openTo), { t: 'links', items: [
-      c.profile.resume ? { label: 'Download résumé (PDF)', url: c.profile.resume, primary: true } : { label: 'One-page résumé', url: '/resume', primary: true },
+      c.profile.resume ? { label: 'Read my résumé', url: c.profile.resume, primary: true, view: resumePicture(c.profile.resume) } : { label: 'One-page résumé', url: '/resume', primary: true },
       { label: 'Email', url: `mailto:${c.profile.email}` },
       { label: 'Book a meeting', url: meetingLink(c) },
       ...(c.profile.linkedin ? [{ label: 'LinkedIn', url: c.profile.linkedin }] : []),
