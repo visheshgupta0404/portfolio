@@ -4,7 +4,7 @@ import { backup, health, listBackups } from './ops';
 import type { Env } from './env';
 import { readContent } from './content';
 import { error, json } from './http';
-import { readJson, passkeyRoute } from './auth';
+import { readJson, newLink, passkeyRoute } from './auth';
 import { audit } from './session';
 import { validate, type Table } from './validate';
 
@@ -108,6 +108,7 @@ export async function adminRoute(req: Request, env: Env, path: string): Promise<
   const m = req.method;
   let res: Response | null = null;
   if (path.startsWith('/api/admin/passkeys')) return passkeyRoute(req, env, path);
+  if (path === '/api/admin/link' && m === 'POST') return newLink(env);
 
   if (path === '/api/admin/data' && m === 'GET') {
     const q = (t: string) => env.DB.prepare(`SELECT * FROM ${t} ORDER BY ${t === 'blocks' ? 'key' : t === 'profile' || t === 'settings' || t === 'story' ? 'id' : 'sort, id'}`);

@@ -5,9 +5,9 @@
 .ed-login h2 { font-size: 22px; }
 .ed-sub, .ed-hint, .ed-field small { color: var(--muted); font-size: 13px; }
 .ed-msg { color: #ff8a8a; font-size: 14px; min-height: 1em; }
+.ed-phone { display: grid; gap: 10px; margin-top: 14px; justify-items: start; }
+.ed-qr { width: 220px; height: 220px; border-radius: 10px; image-rendering: pixelated; margin-bottom: 8px; }
 .ed-link { background: none; border: 0; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; justify-self: start; padding: 0; }
-.ed-backup { display: grid; gap: 10px; }
-.ed-backup[hidden] { display: none; }
 .ed-x { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: var(--muted); font-size: 24px; cursor: pointer; line-height: 1; }
 .ed-login input, .ed-panel input:not([type=checkbox]):not([type=color]):not([type=file]), .ed-panel textarea, .ed-panel select {
   width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 4%, transparent);

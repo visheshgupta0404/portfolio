@@ -13,7 +13,7 @@
     "db:local": "wrangler d1 migrations apply portfolio --local && wrangler d1 execute portfolio --local --file scripts/seed.sql",
     "db:remote": "wrangler d1 migrations apply portfolio --remote && wrangler d1 execute portfolio --remote --file scripts/seed.sql",
     "deploy": "npm run build && wrangler deploy",
-    "setup-editor": "node scripts/setup-editor.mjs"
+    "editor": "node scripts/editor.mjs"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^14.2.0",

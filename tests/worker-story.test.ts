@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '../worker/env';
-import { totp } from '../worker/crypto';
-import { ORIGIN, startWorker, TEST } from './worker-setup';
+import { makeLink, ORIGIN, startWorker } from './worker-setup';
 
 let env: Env;
 let call: Awaited<ReturnType<typeof startWorker>>['call'];
@@ -10,9 +9,7 @@ beforeAll(async () => { ({ env, call, stop } = await startWorker()); }, 60_000);
 afterAll(async () => { await stop?.(); });
 
 async function signIn(): Promise<string> {
-  await env.DB.prepare("DELETE FROM rate_limits WHERE key = 'totp:last'").run();
-  const code = await totp(TEST.TOTP_SECRET, Math.floor(Date.now() / 30000));
-  const res = await call('/api/auth/backup', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-PF': '1', 'CF-Connecting-IP': '10.9.0.1' }, body: JSON.stringify({ setupCode: TEST.SETUP_CODE, code }) });
+  const res = await call('/api/auth/link', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-PF': '1', 'CF-Connecting-IP': '10.9.0.1' }, body: JSON.stringify({ token: await makeLink(env) }) });
   expect(res.status).toBe(200);
   return res.headers.get('set-cookie')!.split(';')[0];
 }

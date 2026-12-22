@@ -4,7 +4,7 @@ import {
   type AuthenticatorTransport,
 } from '@simplewebauthn/server';
 import type { Env } from './env';
-import { b64url, checkTotp, fromB64url, randomToken, safeEqual } from './crypto';
+import { b64url, fromB64url, randomToken, sha256 } from './crypto';
 import { error, json } from './http';
 import { allow, audit, CHALLENGE_COOKIE, clientKey, cookie, createSession, endSession, hasSession, setCookie } from './session';
 
@@ -58,27 +58,24 @@ export async function authRoute(req: Request, env: Env, path: string): Promise<R
     return error(429, 'too many attempts, try again later', { 'Retry-After': '900' });
   }
 
-  // Backup sign-in: setup code (something you know) + authenticator code (something you have).
-  if (path === '/api/auth/backup') {
-    const body = await readJson<{ setupCode?: string; code?: string }>(req, 1024);
-    if (!env.SETUP_CODE || !env.TOTP_SECRET || env.SETUP_CODE.length < 16) return error(503, 'backup sign-in is not configured');
-    const codeOk = await safeEqual(String(body?.setupCode ?? ''), env.SETUP_CODE);
-    const step = await checkTotp(env.TOTP_SECRET, String(body?.code ?? ''));
-    if (!codeOk || step === null) {
-      await audit(env, 'auth', 'login_failed', 'backup');
-      return error(401, 'sign-in failed');
+  // One-time link, made on the owner's computer (npm run editor) or by a signed-in editor for a phone.
+  // It arrives in the #fragment (never sent to servers or logs) and is deleted as it is read, so it works once.
+  if (path === '/api/auth/link') {
+    const token = (await readJson<{ token?: unknown }>(req, 1024))?.token;
+    const row = typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token)
+      ? await env.DB.prepare("DELETE FROM login_links WHERE token_hash = ? AND expires_at > datetime('now') RETURNING 1 AS ok").bind(await sha256(token)).first<{ ok: number }>()
+      : null;
+    if (!row) {
+      await audit(env, 'auth', 'login_failed', 'link');
+      return error(401, 'This link was already used or is too old. Run npm run editor again for a new one.');
     }
-    // Each authenticator code works once (stops replay of a code someone saw).
-    const last = await env.DB.prepare("SELECT count FROM rate_limits WHERE key = 'totp:last'").first<{ count: number }>();
-    if (last && step <= last.count) return error(401, 'sign-in failed');
-    await env.DB.prepare("INSERT INTO rate_limits (key, count, window_start) VALUES ('totp:last', ?1, 0) ON CONFLICT (key) DO UPDATE SET count = ?1").bind(step).run();
-    await audit(env, 'auth', 'login', 'backup');
+    await audit(env, 'auth', 'login', 'link');
     return json({ ok: true }, 200, { 'Set-Cookie': await createSession(env), 'Cache-Control': 'no-store' });
   }
 
   if (path === '/api/auth/passkey/options') {
     const creds = (await env.DB.prepare("SELECT id, transports FROM admin_credentials WHERE kind = 'passkey'").all<CredRow>()).results;
-    if (!creds.length) return error(404, 'no passkeys yet; sign in with the backup code first');
+    if (!creds.length) return error(404, 'No device is set up yet. On your laptop, run: npm run editor');
     const options = await generateAuthenticationOptions({
       rpID: rp(req).id,
       allowCredentials: creds.map((c) => ({ id: c.id, transports: transports(c.transports) })),
@@ -173,4 +170,14 @@ export async function passkeyRoute(req: Request, env: Env, path: string): Promis
     return json({ ok: true });
   }
   return error(404, 'not found');
+}
+
+/** Signed-in only: a one-time link for signing in on another device (shown as a QR code). */
+export async function newLink(env: Env): Promise<Response> {
+  const token = randomToken();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM login_links'),
+    env.DB.prepare("INSERT INTO login_links (token_hash, expires_at) VALUES (?, datetime('now', '+10 minutes'))").bind(await sha256(token)),
+  ]);
+  return json({ token }, 201, { 'Cache-Control': 'no-store' });
 }

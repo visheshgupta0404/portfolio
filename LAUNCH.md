@@ -2,21 +2,21 @@
 
 Live site: https://portfolio.visheshg990.workers.dev
 
-Until step 1 is done, the editor cannot be opened by anyone (sign-in answers "not configured").
 Run every command from the `portfolio` folder.
 
-## 1. Turn on your private editor (10 minutes, once)
+## 1. Open your private editor (1 minute, once)
 
-1. In this folder, run:
+1. Run:
    ```powershell
-   npm run setup-editor
+   npm run editor
    ```
-   It makes your sign-in keys, stores them in Cloudflare for you, and shows a QR code. The keys appear only on your screen.
-2. Scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 2FAS…), and save the setup code in your password manager.
-3. Open the site and **ring the doorbell 5 times**. Choose **First time here, or lost your device?**, then enter the setup code and the 6 digits from the app.
-4. Press **Add my fingerprint**. Do this once on your laptop and once on your phone. From then on your fingerprint, face or PIN is enough.
+   Your browser opens the site with the editor already unlocked.
+2. Press **Add my fingerprint**.
 
-Lost the keys? `npm run setup-editor -- --reset` makes new ones.
+From then on: open the site, press **Ctrl + Shift + E** (or ring the doorbell 5 times) and use your fingerprint, face or PIN.
+
+- **On your phone:** in the editor choose **Security → Sign in on my phone** and scan the QR code.
+- **Lost your device?** Run `npm run editor` again.
 
 ## 2. Change your résumé, links or projects
 

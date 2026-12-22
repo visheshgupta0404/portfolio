@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '../worker/env';
-import { totp } from '../worker/crypto';
 import { githubUser } from '../worker/github';
-import { ORIGIN, startWorker, TEST } from './worker-setup';
+import { makeLink, ORIGIN, startWorker } from './worker-setup';
 
 let env: Env;
 let call: Awaited<ReturnType<typeof startWorker>>['call'];
@@ -17,8 +16,7 @@ const post = (path: string, body: unknown, extra: Record<string, string> = {}) =
 const count = async (sql: string) => (await env.DB.prepare(sql).first<{ n: number }>())!.n;
 
 async function signIn(): Promise<string> {
-  await env.DB.prepare("DELETE FROM rate_limits WHERE key = 'totp:last'").run();
-  const res = await post('/api/auth/backup', { setupCode: TEST.SETUP_CODE, code: await totp(TEST.TOTP_SECRET, Math.floor(Date.now() / 30000)) });
+  const res = await post('/api/auth/link', { token: await makeLink(env) });
   expect(res.status).toBe(200);
   return res.headers.get('set-cookie')!.split(';')[0];
 }

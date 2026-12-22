@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '../worker/env';
-import { totp } from '../worker/crypto';
 import { escapeAttr } from '../worker/seo';
 import worker from '../worker/index';
-import { ORIGIN, startWorker, TEST } from './worker-setup';
+import { makeLink, ORIGIN, startWorker } from './worker-setup';
 
 let env: Env;
 let call: Awaited<ReturnType<typeof startWorker>>['call'];
@@ -15,8 +14,7 @@ afterAll(async () => { await stop?.(); });
 const post = (path: string, body: unknown, extra: Record<string, string> = {}) =>
   call(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-PF': '1', 'CF-Connecting-IP': `10.6.0.${++n}`, ...extra }, body: JSON.stringify(body) });
 async function signIn(): Promise<string> {
-  await env.DB.prepare("DELETE FROM rate_limits WHERE key = 'totp:last'").run();
-  const res = await post('/api/auth/backup', { setupCode: TEST.SETUP_CODE, code: await totp(TEST.TOTP_SECRET, Math.floor(Date.now() / 30000)) });
+  const res = await post('/api/auth/link', { token: await makeLink(env) });
   return res.headers.get('set-cookie')!.split(';')[0];
 }
 const as = (cookie: string, method = 'GET', body?: unknown) => ({
