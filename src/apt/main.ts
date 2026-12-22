@@ -286,7 +286,10 @@ async function boot() {
     }
   });
   const shown = (o: Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
-  addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); hoverDirty = true; tip.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`; }, { passive: true });
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); hoverDirty = true; mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); tip.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`; }, { passive: true });
+  const mouse = { x: -1, y: -1, t: 0 };
+  /** Nothing in the room lights up behind a panel or button, or under a mouse left lying still while the tour plays. */
+  const mouseBusy = (now: number) => (player.playing && now - mouse.t > 2500) || !!document.elementFromPoint(mouse.x, mouse.y)?.closest('button,a,dialog,.g-card,.a-map,.a-panel');
   const pick = () => {
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(targets.map((x) => x.obj), true);
@@ -708,7 +711,7 @@ async function boot() {
     map.update(camPos, camRoom, visited);
     if (hoverDirty || (now > hoverNext && Math.abs(ndc.x) < 2)) {   // the room moves under a resting pointer too
       hoverDirty = false; hoverNext = now + 350;
-      const h = pick();
+      const h = mouseBusy(now) ? null : pick();
       if (h !== hovered) {
         if (hovered) glow(hovered.obj, false);
         hovered = h; if (h) glow(h.obj, true);
