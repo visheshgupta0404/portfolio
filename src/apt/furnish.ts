@@ -5,6 +5,7 @@ import {
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Content } from '../data/types';
 import * as T from '../game/textures';
+import { swapPicture } from '../game/paint';
 import { codeScreen, whiteboard, woodFloor } from '../workshop/textures';
 import * as A from './textures';
 import { DOORS, ROOMS, type RoomId } from './layout';
@@ -59,8 +60,15 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const add = (geo: BufferGeometry, m: Material, x: number, y: number, z: number, parent: Object3D, shadow = true) => {
     const mesh = new Mesh(geo, m); mesh.position.set(x, y, z); mesh.castShadow = shadow; mesh.receiveShadow = true; parent.add(mesh); return mesh;
   };
+  const boxes = new Map<string, RoundedBoxGeometry>();   // identical pieces share one shape
+  const rounded = (w: number, h: number, d: number, r: number) => {
+    const key = `${w}|${h}|${d}|${r}`;
+    let g = boxes.get(key);
+    if (!g) boxes.set(key, (g = new RoundedBoxGeometry(w, h, d, 3, r)));
+    return g;
+  };
   const rbox = (w: number, h: number, d: number, m: Material, x: number, y: number, z: number, parent: Object3D, r = 0.02) =>
-    add(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m, x, y, z, parent);
+    add(rounded(w, h, d, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m, x, y, z, parent);
   const box = (w: number, h: number, d: number, m: Material, x: number, y: number, z: number, parent: Object3D, shadow = true) => add(new BoxGeometry(w, h, d), m, x, y, z, parent, shadow);
   const plane = (w: number, h: number, m: Material, x: number, y: number, z: number, ry: number, parent: Object3D) => {
     const p = add(new PlaneGeometry(w, h), m, x, y, z, parent, false); p.rotation.y = ry; return p;
@@ -286,7 +294,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
       const im = t.image as HTMLImageElement, k = im.width / im.height / 1.6;   // fill the screen, crop the rest from the bottom / right
       t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
       if (k > 1) t.repeat.set(1 / k, 1); else { t.repeat.set(1, k); t.offset.set(0, 1 - k); }
-      m.map?.dispose(); m.map = t; m.needsUpdate = true;
+      swapPicture(m, t);
     }, undefined, () => { /* keep the cover art */ });
     return m;
   };
@@ -435,7 +443,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     ],
   }) });
   // an uploaded PDF may come with a picture of its first page under the same name
-  if (/^\/files\/[a-z0-9._-]+\.pdf$/.test(pdf)) new TextureLoader().load(pdf.replace(/pdf$/, 'webp'), (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; cvM.map?.dispose(); cvM.map = t; cvM.needsUpdate = true; }, undefined, () => { /* keep the drawn page */ });
+  if (/^\/files\/[a-z0-9._-]+\.pdf$/.test(pdf)) new TextureLoader().load(pdf.replace(/pdf$/, 'webp'), (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; swapPicture(cvM, t); }, undefined, () => { /* keep the drawn page */ });
   const sheet = plane(RW, RH, cvM, 0, 0, 0.012, 0, cv);
   click('resume', sheet, pdf ? 'Download my résumé (PDF)' : 'Open my one-page résumé');
   const tag = (text: string, z: number, w: number) => plane(w, w / 8, new MeshBasicMaterial({ map: A.wallTitle(text), transparent: true, color: new Color(0.74, 0.74, 0.74) }), -3.61, 2.43, z, -Math.PI / 2, Lv);

@@ -1,7 +1,7 @@
 import {
-  ACESFilmicToneMapping, CatmullRomCurve3, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
-  PCFSoftShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Raycaster, Scene, SpotLight, SRGBColorSpace, TubeGeometry, Vector2, Vector3,
-  WebGLRenderer, WebGLRenderTarget, type Material, type Object3D,
+  ACESFilmicToneMapping, CatmullRomCurve3, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry,
+  PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Raycaster, Scene, SpotLight, SRGBColorSpace, TubeGeometry, Vector2, Vector3,
+  WebGLRenderer, WebGLRenderTarget, type Material, type Object3D, type Texture,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -12,6 +12,7 @@ import { loadContent, safeUrl } from '../data/source';
 import { Guide, STAND, mixPose, pointPose, sitPose, talkPose, walkPose, wavePose, type Pose } from '../workshop/guide';
 import { createAudio } from '../workshop/audio';
 import { createScreen } from '../game/screens';
+import { arrived as latePictures, isReplaced, paintLater, paintNow } from '../game/paint';
 import type { Sky } from '../game/acts';
 import { openTerminal } from '../ui/terminal';
 import { openGame } from '../ui/game';
@@ -57,6 +58,23 @@ const SAY: Record<string, string> = {
   height: 'Each mark is a level-up. Still growing.', drawer: 'Certificates are being sorted into this drawer.',
 };
 
+/** Every texture used inside a subtree. */
+const MAPS = ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap'] as const;
+const texturesIn = (root: Object3D) => {
+  const found = new Set<Texture>();
+  root.traverse((o) => {
+    const mats = (o as unknown as { material?: Material | Material[] }).material;
+    for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) for (const k of MAPS) {
+      const tx = (m as unknown as Record<string, Texture | null | undefined>)[k];
+      if (tx?.isTexture) found.add(tx);
+    }
+  });
+  return found;
+};
+
+/** Lets the browser draw the loading screen between two heavy steps. */
+const breathe = () => new Promise<void>((done) => setTimeout(done, 0));
+
 async function boot() {
   setupTracking();
   const ownersDoor = setupEditorEntry();   // hidden: ring the doorbell 5 times, 5 taps on VG, Ctrl+Shift+E, or the private path (no /admin)
@@ -70,9 +88,10 @@ async function boot() {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
   renderer.outputColorSpace = SRGBColorSpace;
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;   // the check waits for the graphics card, once per program
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;   // refreshed every other frame below (the sun never moves)
 
   const scene = new Scene();
@@ -83,10 +102,14 @@ async function boot() {
   scene.environmentIntensity = 0.18;
   const camera = new PerspectiveCamera(50, 1, 0.08, 200);
 
+  await breathe();
+  paintLater();
   const shell = buildShell(scene, { name: content.profile.name, line: content.profile.headline.split('·')[0].trim() || 'Portfolio' });
   bootStep(1);
   const shellMats = new Set<Material>(); materialsIn(scene, shellMats);   // walls, floors, sky: fade per panel, never shared
+  await breathe();
   const F = furnish(shell, content, acts);
+  await breathe();
   // Merge static furniture per room (big draw-call cut). Keep anything that moves, fades or is clicked.
   {
     const keep = new Set<Object3D>([
@@ -206,7 +229,8 @@ async function boot() {
   });
   const minutes = Math.max(1, Math.round((rail.segs.reduce((n, s, i) => n + s.walk * 1.6 + acts[i].steps.reduce((m, _, k) => m + dwell(i, k) + 1.2, 0), 0)) / 60));
   $('a-mins').textContent = `${minutes} min`;
-  $('a-start').addEventListener('click', () => player.play(1));
+  const startBtn = $('a-start');
+  startBtn.addEventListener('click', () => player.play(1));
   const firstProject = acts.findIndex((a) => a.project && a.project.index >= 0);
   const projBtn = $('a-projects'); projBtn.hidden = firstProject < 0; projBtn.addEventListener('click', () => jumpTo(firstProject));
 
@@ -402,7 +426,6 @@ async function boot() {
   const setQuality = (i: number) => {
     qLevel = i; Q = QUALITY[i];
     bloom.enabled = Q.bloom;
-    renderer.shadowMap.enabled = Q.shadowEvery > 0;
     if (!pixelOn) { renderer.setPixelRatio(Q.pr); composer.setPixelRatio(Q.pr); resize(); }
     document.body.dataset.quality = Q.name;
   };
@@ -412,7 +435,6 @@ async function boot() {
   const clock0 = performance.now();
   const visited = new Set<RoomId>();
   const stackProjects = shownWork(content).map((p, i) => ({ p, i })).filter(({ i }) => F.stack.keys.some((q) => q.used.includes(i)));
-  const dist2 = (r: (typeof ROOMS)[number], p: Vector3) => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.z0 - p.z, 0, p.z - r.z1));
   const ss = MathUtils.smoothstep;
   /** How far the picture moves over so the exhibit sits in the space the panel leaves free. */
   const shift = { x: 0, y: 0 };
@@ -421,17 +443,49 @@ async function boot() {
   };
   addEventListener('resize', measureShift); measureShift();
 
-  // Rehearsal: play the whole route once, a few frames per room, behind the boot screen. Every room
-  // is then already prepared by the graphics card, so nothing stalls mid-walk.
-  const rehearse: number[] = [0, 0.5];
-  rail.segs.forEach((s, i) => { for (const k of i === 0 ? [0.05, 0.2, 0.3, 0.42, 0.55, 0.7, 0.85] : s.sameRoom ? [] : [0.25, 0.45, 0.6, 0.8]) rehearse.push(s.start + s.walk * k); rehearse.push(rail.stepX(i, 0)); });
-  rehearse.push(0, 0);
-  const takes = rehearse.length, bootBar = bootEl?.querySelector<HTMLElement>('.a-boot-bar span');
+  // ---------- getting rooms ready ----------
+  // The curtain lifts as soon as the view from the front door is ready. The other rooms are painted and handed to
+  // the graphics card in small pieces while you read the title, in the order you will visit them.
+  const upload = (tx: Texture) => { if (isReplaced(tx)) return; if (paintNow(tx)) tx.needsUpdate = true; renderer.initTexture(tx); };
+  const waiting = new Map<RoomId, Texture[]>();   // rooms not painted yet, and what they still need
+  const unseen: RoomId[] = [];                    // painted, but their shapes are not on the graphics card yet
+  /** Draws one room into a tiny off-screen picture, so its shapes reach the graphics card before you walk in. */
+  const tiny = new WebGLRenderTarget(32, 32, { type: HalfFloatType }), above = new PerspectiveCamera(60, 1, 0.1, 200);
+  above.position.set(0, 30, 0.01); above.lookAt(0, 0, 0); above.updateMatrixWorld();
+  const preview = (id: RoomId) => {
+    const was = ROOMS.map((r) => shell.rooms[r.id].visible);
+    ROOMS.forEach((r) => { shell.rooms[r.id].visible = r.id === id; });
+    renderer.setRenderTarget(tiny); renderer.render(scene, above); renderer.setRenderTarget(null);
+    ROOMS.forEach((r, i) => { shell.rooms[r.id].visible = was[i]; });
+  };
+  /** You are about to see this room: whatever is still missing has to happen now. */
+  const finishRoom = (id: RoomId) => { const left = waiting.get(id); if (left) { waiting.delete(id); left.forEach(upload); } };
+  /** One small piece of preparation. */
+  const prepareNext = () => {
+    const pic = latePictures.shift();
+    if (pic) { renderer.initTexture(pic); return; }
+    if (roomsReady && unseen.length) { preview(unseen.shift()!); return; }
+    const [id, left] = waiting.entries().next().value ?? [];
+    if (!id || !left) return;
+    const tx = left.shift();
+    if (tx) upload(tx); else { waiting.delete(id); unseen.push(id); }
+  };
+  /** The graphics driver prepares the programs side by side, instead of one by one the first time each is needed.
+      They must be made for the off-screen picture the effects use; for the screen itself they'd be the wrong ones. */
+  const programs = (root: Scene) => {
+    renderer.setRenderTarget(tiny); const done = renderer.compileAsync(root, camera); renderer.setRenderTarget(null); return done;
+  };
+  const FIRST: RoomId[] = ['living', 'hall', 'gaming'];
+  const canEnter = () => roomsReady && !FIRST.some((id) => waiting.has(id) || unseen.includes(id));
+  let heldFrom = 0;
+  const later: Object3D[] = [];   // left out of the picture until you walk in
+  let roomsReady = false;   // the rooms' programs, prepared once the curtain is up
+  const bootBar = bootEl?.querySelector<HTMLElement>('.a-boot-bar span');
+  const progress = (k: number) => { if (bootBar) bootBar.style.transform = `scaleX(${k})`; };
   let prevT = performance.now(), lastBubble = '';
-  let rehearsing = true, judgeFrom = Infinity;   // frame rate only counts once loading has settled
-  const t0Boot = performance.now();
+  let opening = 2, judgeFrom = Infinity;   // frame rate only counts once loading has settled
   const curtainUp = () => {
-    performance.measure('rehearsal', { start: t0Boot, end: performance.now() });
+    performance.mark('open');
     bootStep(3);
     setTimeout(() => { bootEl?.classList.add('gone'); setTimeout(() => bootEl?.remove(), 700); }, reduced ? 0 : 250);
   };
@@ -440,7 +494,12 @@ async function boot() {
     // Time-based smoothing: same feel at 30, 60 or 144 fps (k is the per-frame amount at 60 fps).
     const dt = Math.min(0.1, Math.max(0, (now - prevT) / 1000)); prevT = now;
     const sm = (k: number) => (reduced ? 1 : 1 - Math.pow(1 - k, dt * 60));
-    const x = rehearse.length ? rehearse.shift()! : player.tick(dt);
+    // Pressing play right after opening: he holds the door for a moment, so the first rooms are ready when you walk in.
+    const early1 = lastX === 0 && !opening && player.playing && !canEnter();
+    if (early1) heldFrom ||= now;
+    const hold = early1 && now - heldFrom < 4000;
+    if (startBtn.classList.contains('wait') !== hold) startBtn.classList.toggle('wait', hold);
+    const x = opening ? 0 : player.tick(hold ? 0 : dt);
     const part: TourPart = rail.at(x);
     const moved = Math.abs(x - lastX), dir = x >= lastX ? 1 : -1; lastX = x;
     rail.sample(x, S);
@@ -514,8 +573,9 @@ async function boot() {
     const color = cA.set(P.color).lerp(cB.set(A.color), blendK);
     F.led.emissive.copy(color); F.rugGlow.emissive.copy(color);
     accentL.color.copy(color); lineMat.color.copy(color).multiplyScalar(2.2);
-    const hex = color.getHexString();
-    if (hex !== lastHex) { lastHex = hex; document.documentElement.style.setProperty('--act', `#${hex}`); }
+    // The page's accent changes once per move: rewriting it every frame restyles the whole page every frame.
+    const accent = (blendK > 0.5 ? A : P).color;
+    if (accent !== lastHex) { lastHex = accent; document.documentElement.style.setProperty('--act', accent); }
     const sa = SKY[P.sky], sb = SKY[A.sky], k = blendK;
     const mix = (p: number, q: number) => p + (q - p) * k;
     shell.sky.top.set(sa.top).lerp(cC.set(sb.top), k); shell.sky.bottom.set(sa.bottom).lerp(cC.set(sb.bottom), k);
@@ -543,11 +603,7 @@ async function boot() {
     spot.intensity = 8 + stage * 7;   // the spot sits ~1 m from its target: more washes posters out under bloom
 
     // ---------- rooms: draw only what's near; doors open before you reach them ----------
-    let shadowDue = frameNo < 2, doorsMoving = false;
-    for (const r of ROOMS) {
-      const near = dist2(r, camPos) < 5.5 || r.id === 'hall';
-      if (shell.rooms[r.id].visible !== near) { shell.rooms[r.id].visible = near; shadowDue = true; }
-    }
+    let shadowDue = frameNo === 4, doorsMoving = false;   // the first shadows can wait until the curtain is up
     rail.sample(x + 0.7 * dir, S2);
     for (const d of shell.doors) {
       const m = doorPoints(d.def).mid;
@@ -556,6 +612,14 @@ async function boot() {
       const swing = (d.want - d.open) * (moved > 0.5 ? 1 : sm(0.09));
       d.open += swing; if (Math.abs(swing) > 0.001) doorsMoving = true;
       d.leaf.rotation.y = d.open * 1.55 * d.swing;
+      d.leaf.visible = x > 0 || d.def.b === 'outside';
+    }
+    if (x > 0 && later.length) later.splice(0).forEach((o) => { o.visible = true; });
+    // A room exists only while you can see it: you stand in it, or one of its doors is open.
+    for (const r of ROOMS) {
+      const seen = r.id === camRoom || shell.doors.some((d) => (d.def.a === r.id || d.def.b === r.id) && d.open > 0.004);
+      if (seen) finishRoom(r.id);
+      if (shell.rooms[r.id].visible !== seen) { shell.rooms[r.id].visible = seen; shadowDue = true; }
     }
     const nxt = acts[Math.min(acts.length - 1, actIdx + 1)].room;
     for (const s of F.signs) { const on = s.room === nxt || s.room === A.room ? 0.78 : 0.4; s.mat.color.setScalar(s.mat.color.r + (on - s.mat.color.r) * sm(0.08)); }
@@ -666,35 +730,53 @@ async function boot() {
     // Redrawing the sun's shadows is the most expensive thing here, and the sun never moves. Do it only
     // when a room appears, a door swings, or the host moves in a sunlit room; never in the inner rooms.
     const sunlit = camRoom === 'gaming' || camRoom === 'living' || camRoom === null;
-    if (Q.shadowEvery && (shadowDue || ((doorsMoving || sunlit) && frameNo % Q.shadowEvery === 0))) renderer.shadowMap.needsUpdate = true;
+    // (Never switch shadows off to save time: that makes the graphics card rebuild every program, a long freeze.)
+    if (!opening && (shadowDue || (Q.shadowEvery && (doorsMoving || sunlit) && frameNo % Q.shadowEvery === 0))) renderer.shadowMap.needsUpdate = true;
     frameNo++;
-    // Auto quality: if the last ~3 s averaged under 30 fps, step down one level (never back up mid-visit).
+    // Auto quality: if the last ~3 s averaged under 40 fps (28 once already stepped down), step down one level (never back up mid-visit).
     // Skip gaps over 250 ms (tab in background, window covered, debugger): those aren't the GPU being slow.
     if (lastNow && now > judgeFrom && now - lastNow < 250) { fpsSum += now - lastNow; fpsN++; }
     lastNow = now;
     if (fpsSum >= 3000) {
       const fps = 1000 / (fpsSum / fpsN); fpsSum = 0; fpsN = 0;
-      if (fps < 30 && qLevel < QUALITY.length - 1 && !document.hidden && !pixelOn) setQuality(qLevel + 1);
+      if (fps < (qLevel ? 28 : 40) && qLevel < QUALITY.length - 1 && !document.hidden && !pixelOn) setQuality(qLevel + 1);
     }
     composer.render();
-    if (rehearsing) {
-      if (bootBar) bootBar.style.transform = `scaleX(${1 - rehearse.length / takes})`;
-      if (!rehearse.length) { rehearsing = false; visitedActs.clear(); visited.clear(); lastNow = 0; fpsSum = 0; fpsN = 0; arrived = -1; judgeFrom = now + 4000; curtainUp(); }
+    if (opening) { if (!--opening) { lastNow = 0; fpsSum = 0; fpsN = 0; judgeFrom = now + 8000; frameNo = 2; curtainUp(); } }
+    else if (frameNo === 3) { void programs(scene).then(() => { roomsReady = true; }); }
+    else if ((waiting.size || unseen.length || latePictures.length) && (x === 0 || frameNo % 2)) {
+      const until = performance.now() + (x === 0 ? (hold ? 24 : 10) : 3);   // at the front door there is time to spare
+      do prepareNext(); while (performance.now() < until && (waiting.size || latePictures.length));
     }
     requestAnimationFrame(frame);
   };
-  // Upload every texture behind the boot screen so rooms don't hitch the first time they're seen.
-  // (Shader warm-up was tried and dropped: compiling with every room visible left materials
-  // undrawable on Intel/ANGLE until they were recompiled.)
-  scene.traverse((o) => {
-    const mats = (o as unknown as { material?: Material | Material[] }).material;
-    for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) {
-      for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap'] as const) {
-        const tex = (m as unknown as Record<string, { isTexture?: boolean } | null>)[k];
-        if (tex?.isTexture) renderer.initTexture(tex as never);
-      }
+  // First only what the front door needs; everything else follows while you read the title.
+  {
+    const fx = new Scene(), quad = new PlaneGeometry(1, 1).deleteAttribute('normal');   // like the effects' own full-screen shape
+    for (const m of [bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]) fx.add(new Mesh(quad, m));
+    const inside = Object.values(shell.rooms);
+    inside.forEach((g) => g.removeFromParent());
+    const ready = [programs(scene), programs(fx)], outside = texturesIn(scene);   // everything that is not in a room
+    shell.group.add(...inside);
+    progress(0.4);
+    for (const id of new Set<RoomId>(['living', 'hall', 'gaming', ...acts.map((a) => a.room), ...ROOMS.map((r) => r.id)])) {
+      waiting.set(id, [...texturesIn(shell.rooms[id])]); shell.rooms[id].visible = false;
     }
-  });
+    let slice = performance.now();
+    for (const tx of outside) {
+      const room = waiting.get(tx.name as RoomId);   // the inside of a room's walls
+      if (room) room.unshift(tx); else upload(tx);
+      if (performance.now() - slice > 40) { await breathe(); slice = performance.now(); }
+    }
+    // Walls and sky that are not painted yet can't be seen from here either: leave them out until you walk in.
+    shell.group.traverse((o) => {
+      const m = (o as Mesh).material, all = Array.isArray(m) ? m : m ? [m] : [];
+      if (o.visible && all.length && all.every((q) => waiting.has((q as MeshBasicMaterial).map?.name as RoomId))) { o.visible = false; later.push(o); }
+    });
+    progress(0.8);
+    await Promise.race([Promise.all(ready), new Promise((done) => setTimeout(done, 6000))]);
+    progress(1);
+  }
   requestAnimationFrame(frame);
   (window as unknown as { __apt: unknown }).__apt = { rail, player, acts, DOORS, lights: { spot, accentL, key, hemi }, bloom, camera, guide, renderer, scene };
 }

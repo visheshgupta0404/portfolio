@@ -30,7 +30,8 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     const key = id;
     if (!paint.has(key)) {
       const col = id === 'outside' ? '#2b2d33' : ROOMS.find((r) => r.id === id)!.paint;
-      paint.set(key, new MeshStandardMaterial({ map: T.darkWall(col), color: new Color('#ffffff'), roughness: 0.95 }));
+      const map = T.darkWall(col); map.name = id;   // painted together with its room
+      paint.set(key, new MeshStandardMaterial({ map, color: new Color('#ffffff'), roughness: 0.95 }));
     }
     return paint.get(key)!;
   };
@@ -86,6 +87,13 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     }
   }
 
+  const plates = new Map<RoomId, Texture>();   // one sign per room, shared by all its doors
+  const named = (id: RoomId) => {
+    let t = plates.get(id);
+    if (!t) { const r = ROOMS.find((q) => q.id === id)!; t = doorPlate(r.name, r.sees, r.light); t.name = 'hall'; plates.set(id, t); }
+    return t;
+  };
+
   // ---------- floors, skirting and ceilings per room ----------
   const ceilings: Mesh[] = [];
   const ceilM = new MeshStandardMaterial({ color: '#d9d6cf', roughness: 1, side: DoubleSide });
@@ -95,7 +103,7 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     tex.repeat.set(w / 4, d / 4);
     const floor = new Mesh(new PlaneGeometry(w, d), new MeshStandardMaterial({ map: tex, roughness: r.floor === 'tile' || r.floor === 'steel' ? 0.35 : 0.6, metalness: r.floor === 'steel' ? 0.3 : 0 }));
     floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0, cz); floor.receiveShadow = true;
-    group.add(floor);
+    rooms[r.id].add(floor);   // comes and goes with its room
     const ceil = new Mesh(new PlaneGeometry(w, d), ceilM.clone());
     ceil.rotation.x = Math.PI / 2; ceil.position.set(cx, WALL_H, cz); ceil.castShadow = true; ceil.receiveShadow = true;
     (ceil.material as MeshStandardMaterial).color.set(r.id === 'server' || r.id === 'lab' || r.id === 'gaming' ? '#1a1c22' : '#cfcac2');
@@ -134,7 +142,6 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
       const face = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, color: new Color(0.72, 0.72, 0.72) }));
       face.position.set(d.w / 2, 1.58, side * 0.0375); if (side < 0) face.rotation.y = Math.PI; hinge.add(face);
     };
-    const named = (id: RoomId) => { const r = ROOMS.find((q) => q.id === id)!; return doorPlate(r.name, r.sees, r.light); };
     if (d.b === 'outside') plate(1, namePlate(who.name, who.line), 0.66, 0.234);
     else { const aSide = d.axis === 'x' ? (d.at < 0 ? -1 : 1) : -1; plate(aSide as 1 | -1, named(d.b), 0.8, 0.283); plate(-aSide as 1 | -1, named(d.a), 0.8, 0.283); }
     doors.push({ def: d, leaf: hinge, open: 0, want: 0, swing: d.b === 'outside' || (d.axis === 'x' && d.at < 0) ? 1 : -1 });
@@ -184,6 +191,7 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     q.clearRect(0, 0, 2048, 512);
     blds.forEach(([x, w, h]) => { for (let y = 512 - h + 8; y < 500; y += 14) for (let xx = x + 5; xx < x + w - 6; xx += 10) if (rnd() < 0.33) { q.fillStyle = rnd() < 0.8 ? '#ffcf85' : '#9fd4ff'; q.fillRect(xx, y, 5, 7); } });
   });
+  skylineTex.name = winTex.name = 'living';   // seen through its window first, not from the front door
   skylineTex.wrapS = winTex.wrapS = 1000; skylineTex.repeat.x = winTex.repeat.x = 3;
   const skyline = new MeshBasicMaterial({ map: skylineTex, color: new Color('#0a0c16'), transparent: true, side: BackSide, depthWrite: false });
   const windows = new MeshBasicMaterial({ map: winTex, transparent: true, opacity: 0.2, side: BackSide, depthWrite: false, blending: AdditiveBlending, color: new Color(1.5, 1.5, 1.5) });
