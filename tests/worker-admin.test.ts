@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '../worker/env';
-import { checkTotp, totp } from '../worker/crypto';
 import { SHAPES, validShape } from '../worker/validate';
 import { sniff } from '../worker/admin';
 import { library } from '../src/particles/shapes/library';
-import { ORIGIN, startWorker, TEST } from './worker-setup';
+import { makeLink, ORIGIN, startWorker, TEST } from './worker-setup';
 
 let env: Env;
 let call: Awaited<ReturnType<typeof startWorker>>['call'];
@@ -19,11 +18,9 @@ const visitor = () => `10.0.0.${++ipN}`;
 const post = (path: string, body: unknown, extra: Record<string, string> = {}) =>
   call(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-PF': '1', 'CF-Connecting-IP': visitor(), ...extra }, body: JSON.stringify(body) });
 
-const nowCode = () => totp(TEST.TOTP_SECRET, Math.floor(Date.now() / 30000));
-/** Signs in with the backup method. Clears the replay guard so tests can sign in more than once. */
+/** Signs in with a one-time link. */
 async function signIn(): Promise<string> {
-  await env.DB.prepare("DELETE FROM rate_limits WHERE key = 'totp:last'").run();
-  const res = await post('/api/auth/backup', { setupCode: TEST.SETUP_CODE, code: await nowCode() });
+  const res = await post('/api/auth/link', { token: await makeLink(env) });
   expect(res.status).toBe(200);
   return res.headers.get('set-cookie')!.split(';')[0];
 }
@@ -32,42 +29,39 @@ const as = (cookie: string, method = 'GET', body?: unknown) => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-describe('TOTP (RFC 6238 test vectors)', () => {
-  it('matches the published codes', async () => {
-    expect(await totp(TEST.TOTP_SECRET, Math.floor(59 / 30))).toBe('287082');
-    expect(await totp(TEST.TOTP_SECRET, Math.floor(1111111109 / 30))).toBe('081804');
-    expect(await checkTotp(TEST.TOTP_SECRET, '081804', 1111111109 * 1000)).not.toBeNull();
-    expect(await checkTotp(TEST.TOTP_SECRET, '000000', 1111111109 * 1000)).toBeNull();
-    expect(await checkTotp(TEST.TOTP_SECRET, '12345', 0)).toBeNull();
-  });
-});
-
 describe('sign-in', () => {
-  it('blocks cross-site requests (CSRF)', async () => {
-    const body = JSON.stringify({ setupCode: TEST.SETUP_CODE, code: '123456' });
-    expect((await call('/api/auth/backup', { method: 'POST', body, headers: { Origin: 'https://evil.example', 'X-PF': '1' } })).status).toBe(403);
-    expect((await call('/api/auth/backup', { method: 'POST', body, headers: { Origin: ORIGIN } })).status).toBe(403);
-    expect((await call('/api/auth/backup', { method: 'POST', body })).status).toBe(403);
+  it('blocks cross-site requests (CSRF), and does not use up the link', async () => {
+    const token = await makeLink(env), body = JSON.stringify({ token });
+    expect((await call('/api/auth/link', { method: 'POST', body, headers: { Origin: 'https://evil.example', 'X-PF': '1' } })).status).toBe(403);
+    expect((await call('/api/auth/link', { method: 'POST', body, headers: { Origin: ORIGIN } })).status).toBe(403);
+    expect((await call('/api/auth/link', { method: 'POST', body })).status).toBe(403);
+    expect((await call('/api/auth/link')).status).toBe(405);
+    expect((await post('/api/auth/link', { token })).status).toBe(200);
   });
 
-  it('rejects a wrong setup code or wrong authenticator code, and logs it', async () => {
-    expect((await post('/api/auth/backup', { setupCode: 'wrong', code: await nowCode() })).status).toBe(401);
-    expect((await post('/api/auth/backup', { setupCode: TEST.SETUP_CODE, code: '000000' })).status).toBe(401);
+  it('rejects wrong, expired and malformed links, and logs it', async () => {
+    const old = await makeLink(env, '-1 minutes');
+    for (const token of ['A'.repeat(43), old, '', 'x', null, 5, { a: 1 }, "' OR 1=1 --"]) expect((await post('/api/auth/link', { token })).status).toBe(401);
     const failed = await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'login_failed'").first<{ n: number }>();
-    expect(failed!.n).toBeGreaterThanOrEqual(2);
+    expect(failed!.n).toBeGreaterThanOrEqual(8);
   });
 
-  it('issues a locked-down session cookie and refuses replaying the same code', async () => {
-    await env.DB.prepare("DELETE FROM rate_limits WHERE key = 'totp:last'").run();
-    const code = await nowCode();
-    const res = await post('/api/auth/backup', { setupCode: TEST.SETUP_CODE, code });
-    expect(res.status).toBe(200);
+  it('works once, even when opened twice at the same moment', async () => {
+    const token = await makeLink(env);
+    const both = await Promise.all([post('/api/auth/link', { token }), post('/api/auth/link', { token })]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 401]);
+    expect((await post('/api/auth/link', { token })).status).toBe(401);
+  });
+
+  it('issues a locked-down session cookie and stores only hashes', async () => {
+    const link = await makeLink(env);
+    const plain = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_links WHERE token_hash = ?').bind(link).first<{ n: number }>();
+    expect(plain!.n).toBe(0);
+    const res = await post('/api/auth/link', { token: link });
     const c = res.headers.get('set-cookie')!;
     expect(c).toMatch(/^__Host-pf_session=[A-Za-z0-9_-]{40,}/);
     for (const flag of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/']) expect(c).toContain(flag);
     expect(c).not.toContain('Domain=');
-    expect((await post('/api/auth/backup', { setupCode: TEST.SETUP_CODE, code })).status).toBe(401);
-    // Only a hash of the token is stored.
     const token = c.split(';')[0].split('=')[1];
     const raw = await env.DB.prepare('SELECT COUNT(*) AS n FROM sessions WHERE token_hash = ?').bind(token).first<{ n: number }>();
     expect(raw!.n).toBe(0);
@@ -76,15 +70,21 @@ describe('sign-in', () => {
   it('rate-limits guessing', async () => {
     const ip = '10.9.9.9';
     let last = 0;
-    for (let i = 0; i < 12; i++) last = (await post('/api/auth/backup', { setupCode: 'x', code: '111111' }, { 'CF-Connecting-IP': ip })).status;
+    for (let i = 0; i < 12; i++) last = (await post('/api/auth/link', { token: 'x' }, { 'CF-Connecting-IP': ip })).status;
     expect(last).toBe(429);
   });
 
-  it('refuses backup sign-in when the secrets are not configured', async () => {
-    const saved = env.SETUP_CODE;
-    env.SETUP_CODE = undefined;
-    expect((await post('/api/auth/backup', { setupCode: '', code: '123456' })).status).toBe(503);
-    env.SETUP_CODE = saved;
+  it('only a signed-in editor can make a link for a phone, and it works once', async () => {
+    expect((await post('/api/admin/link', {})).status).toBe(401);
+    const res = await call('/api/admin/link', as(await signIn(), 'POST', {}));
+    expect(res.status).toBe(201);
+    const { token } = (await res.json()) as { token: string };
+    expect((await post('/api/auth/link', { token })).status).toBe(200);
+    expect((await post('/api/auth/link', { token })).status).toBe(401);
+  });
+
+  it('the old setup-code sign-in is gone', async () => {
+    expect((await post('/api/auth/backup', { setupCode: 'x', code: '123456' })).status).toBe(404);
   });
 
   it('passkey sign-in needs a registered passkey and a valid response', async () => {

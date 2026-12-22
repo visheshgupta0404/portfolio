@@ -44,8 +44,8 @@ npm test             # unit + Worker security tests (local D1, no account needed
 Open it on the site by **ringing the front doorbell 5 times**, with **5 quick taps on the "VG" logo**, **Ctrl + Shift + E**, or your private `EDITOR_PATH`.
 There is no `/admin` and no visible link; the editor code loads only when opened.
 
-- Sign in with a **passkey** (fingerprint / face / device PIN), or the **backup**: setup code + authenticator-app code.
-- First-time setup: `npm run setup-editor` (see LAUNCH.md).
+- Sign in with a **passkey** (fingerprint / face / device PIN). No passwords or codes.
+- First time, or lost your device: `npm run editor` opens a one-time link (single use, 10 minutes, only its hash is stored).
 - Sessions: 8 h, `__Host-` cookie (HttpOnly, Secure, SameSite=Strict), only a SHA-256 hash stored.
 - Every write: same-origin + custom header check, allow-list validation, database CHECK constraints, audit log.
 - Uploads: PNG/JPEG/WebP/AVIF/PDF up to 5 MB, type detected from the file bytes, served sandboxed.

@@ -1,7 +1,5 @@
 # Local-only test values for `npm run preview`. Copy to .dev.vars (git-ignored).
-# Production values are generated with `npm run setup-editor` and stored as Worker secrets, never in files.
-SETUP_CODE=
-TOTP_SECRET=
+# Production values are stored as Worker secrets, never in files.
 EDITOR_PATH=
 # Optional (Phase 5)
 GITHUB_TOKEN=

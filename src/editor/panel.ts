@@ -1,4 +1,5 @@
 import { startRegistration } from '@simplewebauthn/browser';
+import { encode } from 'uqr';
 import { h } from '../story/render';
 import { api, ApiError } from './api';
 import { bridge } from './bridge';
@@ -440,16 +441,34 @@ let noPasskey = false;
 function addPasskey(done: () => void): HTMLElement {
   const add = h('button', { type: 'button', class: 'btn primary' }, 'Add my fingerprint');
   add.addEventListener('click', async () => {
-    const label = prompt('Name this device (e.g. "Laptop" or "Phone")', 'Laptop');
-    if (label === null) return;
+    const label = matchMedia('(pointer: coarse)').matches ? 'Phone' : 'Laptop';
     try {
       const options = await api<Parameters<typeof startRegistration>[0]['optionsJSON']>('/api/admin/passkeys/options', { method: 'POST', body: {} });
       const response = await startRegistration({ optionsJSON: options });
       await api('/api/admin/passkeys/verify', { method: 'POST', body: { response, label } });
-      done(); say('Added. Next time, sign in with this device.');
+      done(); say('Added. Next time, your fingerprint, face or PIN is enough.');
     } catch (e) { say(e instanceof ApiError ? e.message : 'Setup was cancelled.', true); }
   });
   return add;
+}
+
+/** Shows a one-time QR code: scan it with the phone's camera and the editor opens there. */
+function phoneLink(): HTMLElement {
+  const spot = h('div', {});
+  const b = h('button', { type: 'button', class: 'btn' }, 'Sign in on my phone');
+  b.addEventListener('click', async () => {
+    try {
+      const { token } = await api<{ token: string }>('/api/admin/link', { method: 'POST', body: {} });
+      const qr = encode(`${location.origin}/#editor=${token}`, { border: 3 }), px = 5;
+      const c = h('canvas', { class: 'ed-qr', role: 'img', 'aria-label': 'QR code to sign in on your phone' }) as HTMLCanvasElement;
+      c.width = c.height = qr.size * px;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+      qr.data.forEach((row, y) => row.forEach((on, x) => { if (on) g.fillRect(x * px, y * px, px, px); }));
+      spot.replaceChildren(c, h('p', { class: 'ed-hint' }, 'Scan it with your phone camera, then press “Add my fingerprint” there. It works once, for 10 minutes. Don’t share it.'));
+    } catch (e) { say(errText(e), true); }
+  });
+  return h('div', { class: 'ed-phone' }, b, spot);
 }
 
 async function securityTab() {
@@ -467,8 +486,8 @@ async function securityTab() {
     if (!keys.length) list.append(h('li', { class: 'ed-hint' }, 'No passkeys yet. Add one so you can sign in with your fingerprint or face.'));
   };
   const add = addPasskey(draw);
-  body.replaceChildren(h('section', {}, h('h3', {}, 'Passkeys'), add, list,
-    h('p', { class: 'ed-hint' }, 'Backup sign-in (setup code + authenticator app) always works if you lose your devices.')));
+  body.replaceChildren(h('section', {}, h('h3', {}, 'Your devices'), add, list, phoneLink(),
+    h('p', { class: 'ed-hint' }, 'Lost a device? Remove it here. If you can’t sign in at all, run npm run editor on your computer.')));
   await draw();
 }
 
@@ -608,10 +627,10 @@ async function show(id: string) {
   try { await TABS.find((t) => t[0] === id)![2](); } catch (e) { say(errText(e), true); }
 }
 
-export async function openEditor() {
+export async function openEditor(newDevice = false) {
   if (document.querySelector('.ed-panel')) return;
   await reload();
-  noPasskey = await api<unknown[]>('/api/admin/passkeys').then((k) => !k.length, () => false);
+  noPasskey = newDevice || await api<unknown[]>('/api/admin/passkeys').then((k) => !k.length, () => false);
   document.querySelector('meta[name=robots]') ?? document.head.append(h('meta', { name: 'robots', content: 'noindex' }));
   const tabs = h('div', { class: 'ed-tabs', role: 'tablist' }, TABS.map(([id, name]) => {
     const b = h('button', { type: 'button', role: 'tab', id: `ed-tab-${id}`, 'aria-controls': 'ed-body' }, name);
