@@ -20,7 +20,7 @@ import { setupTracking, track } from '../ui/track';
 import { loadAvatar } from './avatar';
 import { materialsIn, mergeStatic, shareMaterials } from './merge';
 import { setupEditorEntry } from '../editor/entry';
-import { buildAptActs, githubSteps, type AptAct } from './acts';
+import { buildAptActs, githubSteps, resumePicture, type AptAct } from './acts';
 import { createGithubBoard } from './board';
 import { shownWork } from './stack';
 import { buildShell } from './shell';
@@ -29,6 +29,8 @@ import { DOORS, ROOMS, doorPoints, roomAt, room as roomDef, type RoomId } from '
 import { buildRail, roomName, type Sample, type TourPart } from './rail';
 import { createPlayer } from './player';
 import { createCard, openCaseStudy } from './card';
+import { createSharp, openPicture } from './sharp';
+import { fitDistance, fovOf, frameStops, stacked } from './fit';
 import { loadIcons } from './logos';
 import { wordCount, type Block } from '../data/casestudy';
 import type { GithubStats } from '../data/types';
@@ -176,7 +178,7 @@ async function boot() {
 
   // ---------- the tour timeline ----------
   const chair = new Vector3(-7.4, 0, -5.55);
-  const rail = buildRail(acts.map((a) => ({ cam: (innerWidth < innerHeight && a.camPhone) || a.cam, look: (innerWidth < innerHeight && a.lookPhone) || a.lookAt, at: a.at, steps: a.steps.length })));
+  const rail = buildRail(frameStops(acts, innerWidth, innerHeight));
   document.getElementById('g-scroll')!.style.height = `calc(${rail.units.toFixed(2)} * max(60vh, 420px) + 100vh)`;
   history.scrollRestoration = 'manual'; scrollTo(0, 0);
   // A thin line of light on the floor runs ahead of you to the next stop.
@@ -210,7 +212,8 @@ async function boot() {
   const dip = $('a-dip');
   const dwell = (i: number, s: number) => {
     const words = wordCount((acts[i].steps[s]?.blocks ?? []).filter((b): b is Block => ['p', 'ul', 'stats', 'flow'].includes(b.t)));
-    return Math.min(11, Math.max(3.6, words / 4 + 1.5));
+    // Short enough to keep moving; anyone who wants to read on taps to stop.
+    return acts[i].key === 'prologue' ? Math.min(4, Math.max(2.8, words / 9 + 1)) : Math.min(6.8, Math.max(3, words / 6 + 1));
   };
   const pauseBtn = $('a-pause'); pauseBtn.addEventListener('click', () => player.toggle());
   let pauseLabel = '', toured = false;   // has the tour played by itself yet?
@@ -233,7 +236,7 @@ async function boot() {
     const i = acts.findIndex((a) => a.room === r);
     if (i >= 0) jumpTo(i);
   });
-  const minutes = Math.max(1, Math.round((rail.segs.reduce((n, s, i) => n + s.walk * 1.6 + acts[i].steps.reduce((m, _, k) => m + dwell(i, k) + 1.2, 0), 0)) / 60));
+  const minutes = Math.max(1, Math.round((rail.segs.reduce((n, s, i) => n + s.walk * 1.1 + acts[i].steps.reduce((m, _, k) => m + dwell(i, k) + 1.6, 0), 0)) / 60));
   $('a-mins').textContent = `${minutes} min`;
   const startBtn = $('a-start');
   startBtn.addEventListener('click', () => player.play(1));
@@ -360,7 +363,7 @@ async function boot() {
     if (h.key === 'chair') return jumpTo(0);
     if (h.key === 'desk') return openTerminal(content, { game: () => openGame(content, () => {}), theme: () => {}, go: () => {}, morph: () => {} });
     if (h.key === 'arcade') return openGame(content, () => {});
-    if (h.key === 'resume') return openUrl(resumeUrl());
+    if (h.key === 'resume') { const pic = resumePicture(content.profile.resume); return pic ? openPicture(pic, 'My résumé', resumeUrl()) : openUrl(resumeUrl()); }
     if (h.key.startsWith('link:')) return openUrl(h.key.slice(5));
     if (h.key.startsWith('skill:')) { pressed = Number(h.key.slice(6)); pressedAt = performance.now(); return say(h.label); }
     if (h.key === 'speaker') return speaker();
@@ -392,11 +395,13 @@ async function boot() {
     if (e.key === 'ArrowLeft' || e.key === 'a') { e.preventDefault(); player.pause(); player.prev(); }
   });
 
+  const builtFor = fitDistance(1.2, 1, innerWidth, innerHeight, 40);
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     // Wide windows: cap the sideways angle, or everything at the edges stretches like a fisheye.
-    camera.fov = innerWidth < innerHeight ? 66 : Math.min(50, MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(43)) / camera.aspect)));
+    camera.fov = fovOf(innerWidth, innerHeight);
+    camera.zoom = MathUtils.clamp(builtFor / fitDistance(1.2, 1, innerWidth, innerHeight, 40), 0.55, 1);   // the window got smaller since the camera path was made: see more, so pictures still fit
     camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize); resize();
@@ -443,9 +448,9 @@ async function boot() {
   const stackProjects = shownWork(content).map((p, i) => ({ p, i })).filter(({ i }) => F.stack.keys.some((q) => q.used.includes(i)));
   const ss = MathUtils.smoothstep;
   /** How far the picture moves over so the exhibit sits in the space the panel leaves free. */
-  const shift = { x: 0, y: 0 };
+  const shift = { x: 0, y: 0 }, sharp = createSharp(renderer.domElement);
   const measureShift = () => {
-    if (innerWidth < 760) { shift.x = 0; shift.y = 0.21; } else { shift.x = Math.min(0.2, (card.offsetLeft + card.offsetWidth) / 2 / innerWidth); shift.y = 0; }
+    if (stacked(innerWidth, innerHeight)) { shift.x = 0; shift.y = 0.21; } else { shift.x = Math.min(0.2, (card.offsetLeft + card.offsetWidth) / 2 / innerWidth); shift.y = 0; }
   };
   addEventListener('resize', measureShift); measureShift();
 
@@ -722,17 +727,18 @@ async function boot() {
     camera.position.copy(camPos);
     sway.x += ((!reduced && Math.abs(ndc.x) < 2 ? ndc.x : 0) - sway.x) * sm(0.03); sway.y += ((!reduced && Math.abs(ndc.y) < 2 ? ndc.y : 0) - sway.y) * sm(0.03);
     camera.rotation.set(S.pitch + sway.y * 0.012, S.yaw + Math.PI - sway.x * 0.022, 0, 'YXZ');
-    const doorway = innerWidth < 760 ? 0 : 0.2 * (1 - ss(x, 0, 0.8));   // the front door stands beside the title, not behind it
+    const doorway = stacked(innerWidth, innerHeight) ? 0 : 0.2 * (1 - ss(x, 0, 0.8));   // the front door stands beside the title, not behind it
     camera.setViewOffset(innerWidth, innerHeight, -(shift.x * S.stage + doorway) * innerWidth, shift.y * S.stage * innerHeight, innerWidth, innerHeight);
     camera.updateMatrixWorld();
+    sharp.update(holding && !moving && !pixelOn ? F.sharp[A.key] ?? null : null, camera);
     const sp = tmp.copy(head).setY(2.0).project(camera);
     // Just right of the head; on the left when he stands left of what he presents; higher up when the screen edge
     // pushes it back over the wall. It must never hide the thing being shown.
-    headSeen = innerWidth >= 760 || (sp.z < 1 && Math.abs(sp.x) < 0.95);   // on a phone he is often outside the picture
-    const hx = (sp.x * 0.5 + 0.5) * innerWidth, wantX = A.bubbleLeft && innerWidth >= 760 ? hx - bubble.offsetWidth - 14 : hx + 14;
-    const bx = MathUtils.clamp(wantX, 12, innerWidth - 262), by = wantX > bx + 40 && innerWidth >= 760 ? 104 : MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight - 6, 130, innerHeight - 60);
+    headSeen = !stacked(innerWidth, innerHeight) || (sp.z < 1 && Math.abs(sp.x) < 0.95);   // on a phone he is often outside the picture
+    const hx = (sp.x * 0.5 + 0.5) * innerWidth, wantX = A.bubbleLeft && !stacked(innerWidth, innerHeight) ? hx - bubble.offsetWidth - 14 : hx + 14;
+    const bx = MathUtils.clamp(wantX, 12, innerWidth - 262), by = wantX > bx + 40 && !stacked(innerWidth, innerHeight) ? 104 : MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight - 6, 130, innerHeight - 60);
     // never half-hidden behind the panel
-    if (stopIdx >= 0 && innerWidth >= 760 && now >= sayUntil && bx < card.offsetLeft + card.offsetWidth + 6 && by + 60 > card.offsetTop) bubble.classList.remove('on');
+    if (stopIdx >= 0 && !stacked(innerWidth, innerHeight) && now >= sayUntil && bx < card.offsetLeft + card.offsetWidth + 6 && by + 60 > card.offsetTop) bubble.classList.remove('on');
     const bt = `translate(${Math.round(bx)}px, ${Math.round(sp.z > 1 ? innerHeight * 0.3 : by)}px) translate(0, -100%)`;
     if (bt !== lastBubble) { lastBubble = bt; bubble.style.transform = bt; }
     // Redrawing the sun's shadows is the most expensive thing here, and the sun never moves. Do it only

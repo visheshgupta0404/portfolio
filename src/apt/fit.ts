@@ -1,0 +1,37 @@
+import { MathUtils } from 'three';
+import type { AptAct } from './acts';
+import type { Stop } from './rail';
+
+/**
+ * How far away the camera stands so a wall picture is as big as the free part of the window allows.
+ * On a wide window the explanation panel covers the left side; on a phone it covers the bottom half.
+ */
+export const fovOf = (w: number, h: number) => (w < h ? 66 : Math.min(50, MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(43)) / (w / h)))));
+/** Phones, upright tablets and near-square windows: picture on top, explanation panel below (the same rule as in apt.css). */
+export const stacked = (w: number, h: number) => w <= 760 || w / h <= 1.2;
+/** Right edge of the explanation panel (the same numbers as .g-card in apt.css). */
+const panelRight = (w: number) => Math.min(40, Math.max(14, w * 0.026)) + Math.max(380, Math.min(460, w * 0.37));
+
+/** w × h metres to show; `keep`: pixels to leave free on the right for the host. */
+export function fitDistance(w: number, h: number, winW: number, winH: number, keep = 0): number {
+  const phone = stacked(winW, winH), freeW = phone ? winW - 20 : winW - panelRight(winW) - 32 - keep, freeH = phone ? winH * 0.42 : winH - 24;
+  const pxPerM = Math.max(60, Math.min(freeW / w, freeH / h));
+  return winH / (2 * Math.tan(MathUtils.degToRad(fovOf(winW, winH) / 2)) * pxPerM);
+}
+
+const PUSH_IN = 0.05;
+/** Where the camera stands at every stop, for this window. Wall pictures: straight in front, as close as the window allows. */
+export function frameStops(acts: Pick<AptAct, 'cam' | 'lookAt' | 'camPhone' | 'lookPhone' | 'at' | 'steps' | 'frame'>[], winW: number, winH: number): Stop[] {
+  const top = stacked(winW, winH);
+  return acts.map((a) => {
+    const base = { at: a.at, steps: a.steps.length };
+    if (!a.frame) { const tall = winW < winH; return { ...base, cam: (tall && a.camPhone) || a.cam, look: (tall && a.lookPhone) || a.lookAt }; }
+    const { w, h, at, faces } = a.frame, keep = winW < 1000 ? 0 : a.frame.keep ?? 0;
+    const d = Math.min(faces === 's' ? 5.2 : 6.2, fitDistance(w, h, winW, winH, keep) + PUSH_IN);   // never through the wall behind
+    // the picture moves a little left, to leave the host his place
+    const side = top ? 0 : (keep / 2) * ((2 * d * Math.tan(MathUtils.degToRad(fovOf(winW, winH) / 2))) / winH);
+    return faces === 's'
+      ? { ...base, push: PUSH_IN, cam: [at[0] + side, at[1], at[2] + d], look: [at[0] + side, at[1], at[2]] }
+      : { ...base, push: PUSH_IN, cam: [at[0] - d, at[1], at[2] + side], look: [at[0], at[1], at[2] + side] };
+  });
+}

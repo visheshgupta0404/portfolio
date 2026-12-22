@@ -95,8 +95,8 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
     if (hooks.reduced) { x = target; v = 0; }
     else {
       // Speed limit: a walking pace; more if you scrolled far ahead, so it always catches up.
-      const far = Math.abs(target - x), lim = (rate * (playing ? 1.15 : gliding ? 1.6 : 1.9 + Math.max(0, far - 2) * 1.4)) / UNIT_S;
-      const w = gliding || playing ? 2.6 : 5.5, acc = playing ? 1.1 * rate : gliding ? 1.8 : 7;   // a walk you asked for is brisker than the self-playing tour
+      const far = Math.abs(target - x), lim = (rate * (playing ? 1.55 : gliding ? 1.6 : 1.9 + Math.max(0, far - 2) * 1.4)) / UNIT_S;
+      const w = gliding || playing ? 2.6 : 5.5, acc = playing ? 1.7 * rate : gliding ? 1.8 : 7;   // a walk you asked for is brisker than the self-playing tour
       for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 120) {
         const h = Math.min(left, 1 / 120);
         let a = (target - x) * w * w - 2 * w * v;
@@ -107,7 +107,9 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
     }
     const there = Math.abs(target - x) < 0.012 && Math.abs(v) < 0.02;
     if (gliding || playing) { if (!there) toScroll(); }
-    if (gliding && there) { gliding = false; toScroll(); resting = true; wait = read(); }
+    // The self-playing tour starts counting reading time while the picture is still settling: the text is up already.
+    const arrived = there || (playing && Math.abs(target - x) < 0.14 && Math.abs(v) < 0.4);
+    if (gliding && arrived) { gliding = false; toScroll(); resting = true; wait = read(); }
     if (playing && !gliding) {
       wait -= dt;
       if (wait <= 0) {

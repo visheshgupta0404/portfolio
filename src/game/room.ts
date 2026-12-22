@@ -158,7 +158,7 @@ export function buildGameRoom(scene: Scene, c: Content, acts: Act[]): GameRoom {
   for (const s of [-1, 1]) rbox(0.06, 0.04, 0.3, black, s * 0.32, 0.72, 0.02, 0.02, chair);
   click('chair', chair, 'Back to the start');
   // neon sign
-  const neon = new MeshBasicMaterial({ map: T.neon('VISHESH.exe'), color: new Color('#ff4fd8').multiplyScalar(2.2), transparent: true, depthWrite: false });
+  const neon = new MeshBasicMaterial({ map: T.neon('VISHESH GUPTA'), color: new Color('#ff4fd8').multiplyScalar(2.2), transparent: true, depthWrite: false });
   plane(2.6, 0.65, neon, -3.8, 3.35, -4.97);
   // clock, calendar, fridge
   const ck = document.createElement('canvas'); ck.width = 512; ck.height = 192;
@@ -166,8 +166,7 @@ export function buildGameRoom(scene: Scene, c: Content, acts: Act[]): GameRoom {
   const drawClock = () => {
     const q = ck.getContext('2d')!, d = new Date();
     q.fillStyle = '#05060a'; q.fillRect(0, 0, 512, 192);
-    q.fillStyle = '#ff4fd8'; q.font = '700 120px ui-monospace, Consolas, monospace'; q.textAlign = 'center'; q.textBaseline = 'middle';
-    q.fillText(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, 256, 100);
+    T.clockFace(q, d);
     clockTex.needsUpdate = true;
   };
   drawClock();

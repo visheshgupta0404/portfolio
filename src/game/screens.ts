@@ -32,7 +32,7 @@ export function createScreen() {
       case 'menu': {
         const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#1b0f3a'); grd.addColorStop(1, '#05030c');
         g.fillStyle = grd; g.fillRect(0, 0, W, H);
-        g.fillStyle = '#fff'; g.font = `italic 900 96px ${FONT}`; g.textAlign = 'center'; g.fillText('VISHESH.exe', W / 2, 220);
+        g.fillStyle = '#fff'; g.font = `italic 900 96px ${FONT}`; g.textAlign = 'center'; g.fillText('VISHESH GUPTA', W / 2, 220, W - 80);
         g.font = `700 34px ${MONO}`; g.fillStyle = blink ? '#ffd34d' : 'rgba(255,211,77,.25)'; g.fillText('PRESS START', W / 2, 330);
         g.font = `500 26px ${MONO}`; g.fillStyle = '#b9a8ff';
         ['▶ STORY MODE', '  SPEEDRUN', '  RECRUITER MODE'].forEach((t, i) => g.fillText(t, W / 2, 410 + i * 40));
