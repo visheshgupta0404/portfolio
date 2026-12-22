@@ -3,6 +3,7 @@ import { sha256 } from './crypto';
 import { error, json } from './http';
 import { allow, audit, createSession, endSession, sessionState } from './session';
 import { readJson } from './auth';
+import { trust, trustedId } from './trusted';
 
 /** What the browser sends: 32 stretched bytes (never the password), and a 16-byte random salt when choosing a new one. */
 const PROOF = /^[A-Za-z0-9_-]{43}$/, SALT = /^[A-Za-z0-9_-]{22}$/;
@@ -11,7 +12,7 @@ const TRIES = 'pass:all';
 
 const saved = (env: Env) => env.DB.prepare('SELECT salt, proof_hash FROM editor_password WHERE id = 1').first<{ salt: string; proof_hash: string }>();
 
-/** What a half-signed-in browser must do next. Only shown to someone who already passed the first lock. */
+/** What this browser must do next. Only shown to someone who passed the first lock (link, fingerprint, or a browser set up before). */
 export async function nextStep(env: Env): Promise<{ step: 'password'; salt: string } | { step: 'new' }> {
   const row = await saved(env);
   return row ? { step: 'password', salt: row.salt } : { step: 'new' };
@@ -30,16 +31,25 @@ async function check(env: Env, proof: unknown): Promise<Response | null> {
   return null;
 }
 
-/** Swaps the locked session for a fresh open one (new token, so the old cookie is worthless). */
+/** A fresh open session, and this browser is remembered so the password is enough next time. */
+async function opened(req: Request, env: Env): Promise<Response> {
+  const res = json({ ok: true }, 200, NO_STORE);
+  res.headers.append('Set-Cookie', await createSession(env, false));
+  res.headers.append('Set-Cookie', await trust(req, env));
+  return res;
+}
+
+/** Swaps the locked session for an open one (new token, so the old cookie is worthless). */
 async function unlock(req: Request, env: Env): Promise<Response> {
   await endSession(req, env);
   await audit(env, 'auth', 'login', 'password');
-  return json({ ok: true }, 200, { 'Set-Cookie': await createSession(env, false), ...NO_STORE });
+  return opened(req, env);
 }
 
-/** POST /api/auth/password (unlock) and /api/auth/password/new (first time only). Needs a locked session. */
+/** POST /api/auth/password (unlock) and /api/auth/password/new (first time only). Unlocking needs a locked session or a browser that was set up before; setting the first password always needs a locked session. */
 export async function passwordRoute(req: Request, env: Env, path: string): Promise<Response> {
-  if ((await sessionState(req, env)) !== 'locked') return error(401, 'That took too long. Sign in again.');
+  const locked = (await sessionState(req, env)) === 'locked';
+  if (!locked && !(path === '/api/auth/password' && await trustedId(req, env))) return error(401, 'That took too long. Close this box and sign in again.');
   const body = await readJson<{ salt?: unknown; proof?: unknown }>(req, 1024);
   if (path === '/api/auth/password') return (await check(env, body?.proof)) ?? unlock(req, env);
   if (path !== '/api/auth/password/new') return error(404, 'not found');
@@ -64,8 +74,8 @@ export async function changePassword(req: Request, env: Env): Promise<Response> 
   if (wrong) return wrong.status === 401 ? error(400, 'The current password is wrong.') : wrong;
   await env.DB.batch([
     env.DB.prepare("UPDATE editor_password SET salt = ?, proof_hash = ?, updated_at = datetime('now') WHERE id = 1").bind(b.salt, await sha256(b.proof)),
-    env.DB.prepare('DELETE FROM sessions'), env.DB.prepare('DELETE FROM login_links'),
+    env.DB.prepare('DELETE FROM sessions'), env.DB.prepare('DELETE FROM login_links'), env.DB.prepare('DELETE FROM trusted_browsers'),
   ]);
   await audit(env, 'auth', 'update', 'password');
-  return json({ ok: true }, 200, { 'Set-Cookie': await createSession(env, false), ...NO_STORE });
+  return opened(req, env);
 }

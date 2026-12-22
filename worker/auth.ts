@@ -8,6 +8,7 @@ import { b64url, fromB64url, randomToken, sha256 } from './crypto';
 import { error, json } from './http';
 import { allow, audit, CHALLENGE_COOKIE, clientKey, cookie, createSession, endSession, sessionState, setCookie } from './session';
 import { nextStep, passwordRoute } from './password';
+import { trustedId } from './trusted';
 
 interface CredRow { id: string; public_key: string; counter: number; transports: string; label: string; created_at: string; last_used_at: string | null }
 
@@ -47,7 +48,12 @@ export async function authRoute(req: Request, env: Env, path: string): Promise<R
 
   if (path === '/api/auth/session' && req.method === 'GET') {
     const s = await sessionState(req, env);
-    return json({ admin: s === 'open', ...(s === 'locked' ? await nextStep(env) : {}) }, 200, { 'Cache-Control': 'no-store' });
+    const step = async () => {
+      if (s === 'locked') return nextStep(env);
+      const next = s === 'none' && await trustedId(req, env) ? await nextStep(env) : null;
+      return next?.step === 'password' ? next : {};
+    };
+    return json({ admin: s === 'open', ...(await step()) }, 200, { 'Cache-Control': 'no-store' });
   }
   if (req.method !== 'POST') return error(405, 'method not allowed');
 
@@ -83,7 +89,7 @@ export async function authRoute(req: Request, env: Env, path: string): Promise<R
 
   if (path === '/api/auth/passkey/options') {
     const creds = (await env.DB.prepare("SELECT id, transports FROM admin_credentials WHERE kind = 'passkey'").all<CredRow>()).results;
-    if (!creds.length) return error(404, 'No device is set up yet. On your laptop, run: npm run editor');
+    if (!creds.length) return error(404, 'no fingerprint saved');
     const options = await generateAuthenticationOptions({
       rpID: rp(req).id,
       allowCredentials: creds.map((c) => ({ id: c.id, transports: transports(c.transports) })),

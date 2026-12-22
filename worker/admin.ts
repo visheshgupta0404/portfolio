@@ -7,6 +7,7 @@ import { error, json } from './http';
 import { readJson, newLink, passkeyRoute } from './auth';
 import { audit } from './session';
 import { changePassword } from './password';
+import { trustedRoute } from './trusted';
 import { validate, type Table } from './validate';
 
 const LISTS = ['chapters', 'projects', 'skills', 'activities', 'timeline', 'testimonials', 'certificates'] as const;
@@ -110,6 +111,7 @@ export async function adminRoute(req: Request, env: Env, path: string): Promise<
   let res: Response | null = null;
   if (path.startsWith('/api/admin/passkeys')) return passkeyRoute(req, env, path);
   if (path === '/api/admin/link' && m === 'POST') return newLink(env);
+  if (path.startsWith('/api/admin/browsers')) return trustedRoute(req, env, path);
   if (path === '/api/admin/password') return changePassword(req, env);
 
   if (path === '/api/admin/data' && m === 'GET') {
