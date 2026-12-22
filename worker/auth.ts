@@ -54,8 +54,11 @@ export async function authRoute(req: Request, env: Env, path: string): Promise<R
   }
 
   // Every sign-in attempt counts: 10 per 15 minutes per visitor, 60 per hour overall.
-  if (!(await allow(env, `login:${ip}`, 10, 900)) || !(await allow(env, 'login:all', 60, 3600))) {
-    return error(429, 'too many attempts, try again later', { 'Retry-After': '900' });
+  // One-time links (256 random bits, so not guessable) are counted apart: failed sign-ins must not lock the owner out of them.
+  const allowed = path === '/api/auth/link' ? await allow(env, `link:${ip}`, 10, 900)
+    : (await allow(env, `login:${ip}`, 10, 900)) && (await allow(env, 'login:all', 60, 3600));
+  if (!allowed) {
+    return error(429, 'Too many tries. Wait 15 minutes, then try again.', { 'Retry-After': '900' });
   }
 
   // One-time link, made on the owner's computer (npm run editor) or by a signed-in editor for a phone.

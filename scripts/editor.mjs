@@ -11,7 +11,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..'), cli = join(roo
 
 const token = randomBytes(32).toString('base64url');
 const hash = createHash('sha256').update(token).digest('hex');
-const sql = `DELETE FROM login_links; INSERT INTO login_links (token_hash, expires_at) VALUES ('${hash}', datetime('now', '+10 minutes'));`;
+// Also clears the "too many tries" lock: whoever runs this already owns the Cloudflare account.
+const sql = `DELETE FROM rate_limits WHERE key LIKE 'login:%' OR key LIKE 'link:%'; DELETE FROM login_links; INSERT INTO login_links (token_hash, expires_at) VALUES ('${hash}', datetime('now', '+10 minutes'));`;
 
 console.log('\nOpening your editor…');
 const code = await new Promise((done) => {
