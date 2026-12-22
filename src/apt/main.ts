@@ -125,7 +125,7 @@ async function boot() {
   // GitHub room: the wall shows the real contribution graph, the panel explains it
   const board = createGithubBoard(); F.screens.server.map = board.texture; F.screens.server.color.setScalar(0.76); F.screens.server.needsUpdate = true;
   let onGithub = () => {};
-  fetch('/api/github', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d: GithubStats | null) => {
+  fetch('/api/github', { credentials: 'same-origin', cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d: GithubStats | null) => {
     if (!d?.recent || !d.languages) throw new Error('no data');
     board.draw(d);
     const live = acts.find((a) => a.key === 'live');
