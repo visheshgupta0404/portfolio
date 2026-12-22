@@ -99,5 +99,7 @@ export interface GithubStats {
   weeks: number[];
   /** GitHub's own contribution graph, day by day. Missing if GitHub couldn't be read. */
   calendar?: Calendar;
+  /** True when both the repos and the graph were read; otherwise the site tries again after a few minutes. */
+  complete?: boolean;
   updated: string;
 }

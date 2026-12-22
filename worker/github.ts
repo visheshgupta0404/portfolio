@@ -3,6 +3,8 @@ import type { Calendar, GithubStats } from '../src/data/types';
 import { parseCalendar } from '../src/data/calendar';
 
 const TTL = 3600;
+/** A refresh that only half worked is tried again much sooner. */
+const RETRY = 300;
 const USER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 const clip = (s: unknown, n: number) => (typeof s === 'string' ? s.slice(0, n) : '');
 
@@ -56,9 +58,9 @@ async function calendar(user: string): Promise<Calendar | null> {
 async function build(env: Env, user: string, old: GithubStats | null): Promise<GithubStats> {
   const cal = calendar(user).catch((e) => { console.warn('github calendar', e); return null; });
   // Repos can be rate-limited while the graph still works (and the other way round): keep whichever half is good.
-  const repos = await listRepos(env, user).catch((e) => { if (old) return null; throw e; });
+  const repos = await listRepos(env, user).catch((e) => { if (!old) throw e; console.warn('github repos', e); return null; });
   const c = (await cal) ?? old?.calendar;
-  if (!repos) return { ...old!, ...(c ? { calendar: c } : {}), updated: new Date().toISOString() };
+  if (!repos) return { ...old!, ...(c ? { calendar: c } : {}), complete: false, updated: new Date().toISOString() };
   const w = c ? Array.from({ length: 12 }, (_, i) => { const n = Math.ceil(c.counts.length / 7) - 12 + i; return c.counts.slice(n * 7, n * 7 + 7).reduce((a, b) => a + b, 0); })
     : await weeks(env, user).catch(() => new Array(12).fill(0));
   const own = repos.filter((r) => !r.fork && !r.archived);
@@ -75,6 +77,7 @@ async function build(env: Env, user: string, old: GithubStats | null): Promise<G
     })),
     weeks: w.map((x) => Math.max(0, Math.min(10000, x | 0))),
     ...(c ? { calendar: c } : {}),
+    complete: !!(await cal),
     updated: new Date().toISOString(),
   };
 }
@@ -85,7 +88,7 @@ export async function githubStats(env: Env, profileUrl: string): Promise<GithubS
   if (!user) return null;
   const key = `cache:github:${user.toLowerCase()}`;
   const fresh = await env.FILES.get<GithubStats>(key, 'json');
-  if (fresh?.calendar && Date.now() - Date.parse(fresh.updated) < TTL * 1000) return fresh;
+  if (fresh?.calendar && Date.now() - Date.parse(fresh.updated) < (fresh.complete ? TTL : RETRY) * 1000) return fresh;
   try {
     const stats = await build(env, user, fresh);
     await env.FILES.put(key, JSON.stringify(stats), { metadata: { type: 'application/json' } });
