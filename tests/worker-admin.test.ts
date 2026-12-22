@@ -74,6 +74,14 @@ describe('sign-in', () => {
     expect(last).toBe(429);
   });
 
+  it('a sign-in lock does not block a real one-time link', async () => {
+    const from = { 'CF-Connecting-IP': '10.9.9.8' };
+    let last = 0;
+    for (let i = 0; i < 12; i++) last = (await post('/api/auth/passkey/options', {}, from)).status;
+    expect(last).toBe(429);
+    expect((await post('/api/auth/link', { token: await makeLink(env) }, from)).status).toBe(200);
+  });
+
   it('only a signed-in editor can make a link for a phone, and it works once', async () => {
     expect((await post('/api/admin/link', {})).status).toBe(401);
     const res = await call('/api/admin/link', as(await signIn(), 'POST', {}));
