@@ -4,7 +4,9 @@ import { DOORS, ROOMS, doorPoints, roomAt, route } from '../src/apt/layout';
 import { buildRail, UNIT_S, type Sample } from '../src/apt/rail';
 import { buildAptActs } from '../src/apt/acts';
 import { parseDetails } from '../src/data/casestudy';
-import type { Content } from '../src/data/types';
+import type { Calendar, Content } from '../src/data/types';
+import { calendarStats, monthLabels, parseCalendar } from '../src/data/calendar';
+import { groupSkills, uses } from '../src/apt/stack';
 
 describe('apartment layout', () => {
   it('rooms tile the floor plan without overlapping centres', () => {
@@ -59,7 +61,7 @@ describe('camera rail', () => {
     expect(jMax).toBeLessThan(260);
   });
   it('is just as smooth with the phone framing', () => {
-    const r = buildRail(acts.map((a) => ({ cam: a.cam, look: a.lookPhone ?? a.lookAt, at: a.at, steps: a.steps.length })));
+    const r = buildRail(acts.map((a) => ({ cam: a.camPhone ?? a.cam, look: a.lookPhone ?? a.lookAt, at: a.at, steps: a.steps.length })));
     let w = 0, p = r.sample(0, {} as Sample).yaw;
     for (let x = H; x < r.units; x += H) { const y = r.sample(x, {} as Sample).yaw; w = Math.max(w, (Math.abs(y - p) * 180) / Math.PI / (H * UNIT_S)); p = y; }
     expect(w).toBeLessThan(95);
@@ -105,5 +107,45 @@ describe('case studies', () => {
   it('every visible project explains problem, build, how it works and result', () => {
     const c = raw as unknown as Content;
     for (const p of c.projects.filter((x) => x.visible !== false)) expect(parseDetails(p.details).length, p.slug).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('GitHub contribution graph', () => {
+  const page = (days: number, start = '2025-12-21', extra = '') => Array.from({ length: days }, (_, i) => {
+    const date = new Date(Date.parse(`${start}T00:00:00Z`) + i * 864e5).toISOString().slice(0, 10), id = `contribution-day-component-${i % 7}-${Math.floor(i / 7)}`, n = i % 5;
+    return { i, html: `<td tabindex="0" data-date="${date}" id="${id}" data-level="${n}" class="ContributionCalendar-day"></td><tool-tip id="t${i}" for="${id}" class="sr-only">${n ? (n === 4 ? '1,200' : n) : 'No'} contribution${n === 1 ? '' : 's'} on some day.</tool-tip>` };
+  }).sort((a, b) => (a.i % 7) - (b.i % 7)).map((x) => x.html).join('\n') + extra;   // GitHub lists it weekday by weekday
+  it('reads real numbers and shades, in date order', () => {
+    const c = parseCalendar(page(367))!;
+    expect(c.from).toBe('2025-12-21'); expect(c.counts).toHaveLength(367);
+    expect(c.counts.slice(0, 5)).toEqual([0, 1, 2, 3, 1200]); expect(c.levels.slice(0, 5)).toBe('01234');
+    expect(c.total).toBe(c.counts.reduce((a, b) => a + b, 0));
+  });
+  it('refuses pages that are not a full, unbroken year', () => {
+    expect(parseCalendar('<html>rate limited</html>')).toBeNull();
+    expect(parseCalendar(page(40))).toBeNull();
+    expect(parseCalendar(page(367, '2025-12-22'))).toBeNull();
+    expect(parseCalendar(page(367).replace(/<td[^>]*2026-03-01[^>]*>/, ''))).toBeNull();
+  });
+  it('works out streaks, and an empty today does not end one', () => {
+    const c: Calendar = { total: 9, from: '2025-12-21', counts: [1, 1, 1, 1, 0, 2, 3, 0], levels: '11110230' };
+    expect(calendarStats(c)).toEqual({ total: 9, active: 6, current: 2, longest: 4 });
+    expect(monthLabels(parseCalendar(page(367))!).map((m) => m.name).slice(0, 3)).toEqual(['Jan', 'Feb', 'Mar']);
+  });
+});
+
+describe('rooms and tech stack', () => {
+  const c = raw as unknown as Content;
+  it('every room name says what is inside', () => {
+    for (const r of ROOMS) { if (r.id !== 'hall') expect(r.name).toMatch(/ ROOM$/); expect(r.sees.length).toBeGreaterThan(5); expect(r.name).not.toMatch(/LIVING|SERVER|LOUNGE|CLOSET/); }
+  });
+  it('places every skill once, and only claims a project that lists it', () => {
+    expect(groupSkills(c.skills).flatMap((g) => g.tags).sort()).toEqual([...c.skills].sort());
+    const p = (slug: string) => c.projects.find((x) => x.slug === slug)!;
+    expect(uses(p('syncora'), 'React')).toBe(true); expect(uses(p('roleradar'), 'SQL')).toBe(false); expect(uses(p('scholarship-keep'), 'Java')).toBe(false);
+  });
+  it('the last stop offers the r\u00e9sum\u00e9 and every link', () => {
+    const links = buildAptActs({ ...c, profile: { ...c.profile, resume: '/files/cv.pdf' } }).at(-1)!.steps[0].blocks.find((b) => b.t === 'links');
+    expect(links?.t === 'links' && links.items.map((x) => x.label)).toEqual(['Download r\u00e9sum\u00e9 (PDF)', 'Email', 'Book a meeting', 'LinkedIn', 'GitHub', 'LeetCode']);
   });
 });

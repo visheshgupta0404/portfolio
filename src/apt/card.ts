@@ -1,5 +1,7 @@
 import { safeUrl } from '../data/source';
 import type { AptAct, StepBlock } from './acts';
+import type { Calendar } from '../data/types';
+import { dayOf, monthLabels } from '../data/calendar';
 
 type Kid = Node | string | null | false;
 export function h(tag: string, cls: string, ...kids: Kid[]): HTMLElement {
@@ -11,8 +13,23 @@ export function link(label: string, url: string, cls: string): HTMLAnchorElement
   const u = safeUrl(url);
   if (!u) return null;
   const a = document.createElement('a'); a.className = cls; a.href = u; a.textContent = label;
+  if (/^\/files\/.+\.pdf$/.test(u)) a.download = u.slice(7);   // save it instead of opening it
   if (u.startsWith('https:')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
   return a;
+}
+
+/** The contribution graph as a small, sharp drawing. Hover a day for its count. */
+function heat(c: Calendar): HTMLElement {
+  const NS = 'http://www.w3.org/2000/svg', P = 8, cols = Math.ceil(c.counts.length / 7);
+  const el = (tag: string, a: Record<string, string | number>) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, String(a[k])); return e; };
+  const svg = el('svg', { viewBox: `0 0 ${cols * P} ${7 * P + 12}`, role: 'img', 'aria-label': `${c.total} contributions in the last year` });
+  for (const m of monthLabels(c)) { const t = el('text', { x: m.week * P, y: 8 }); t.textContent = m.name; svg.append(t); }
+  c.counts.forEach((n, i) => {
+    const r = el('rect', { x: Math.floor(i / 7) * P, y: 12 + (i % 7) * P, width: P - 1.4, height: P - 1.4, rx: 1.2, class: `h${c.levels[i]}` }), t = el('title', {});
+    t.textContent = `${n || 'No'} contribution${n === 1 ? '' : 's'} on ${dayOf(c, i).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`;
+    r.append(t); svg.append(r);
+  });
+  const d = h('div', 'c-heat'); d.append(svg); return d;
 }
 
 /** Turns explanation blocks into elements. Text only, never HTML. */
@@ -25,6 +42,7 @@ export function renderBlocks(blocks: StepBlock[]): HTMLElement[] {
       case 'stats': return [h('dl', 'c-stats', ...b.items.map((x) => h('div', '', h('dt', '', x.value), h('dd', '', x.label))))];
       case 'groups': return [h('div', 'c-groups', ...b.items.map((g) => h('div', '', h('strong', '', g.name), h('div', 'c-chips', ...g.tags.map((t) => h('span', 'c-chip', t))))))];
       case 'pairs': return [h('ul', `c-pairs${b.items.some((x) => x.url) ? ' tall' : ''}`, ...b.items.map((x) => h('li', '', (x.url && link(x.name, x.url, 'c-a')) || h('strong', '', x.name), h('span', '', x.text))))];
+      case 'heat': return [heat(b.cal)];
       case 'links': return [h('div', 'c-links', ...b.items.map((x) => link(x.label, x.url, `c-btn${x.primary ? ' primary' : ''}`)))];
       case 'img': {
         const src = safeUrl(b.src);
@@ -37,8 +55,9 @@ export function renderBlocks(blocks: StepBlock[]): HTMLElement[] {
 }
 
 /** The explanation panel at a stop. All steps share one box, so its size never jumps between them. */
-export function createCard(host: HTMLElement, onStep: (s: number) => void, onFull: (a: AptAct) => void) {
+export function createCard(host: HTMLElement, onStep: (s: number) => void, onFull: (a: AptAct) => void, onNext: () => void) {
   let act: AptAct | null = null, tabs: HTMLButtonElement[] = [], panes: HTMLElement[] = [], step = -1;
+  const nextBtn = h('button', 'c-next') as HTMLButtonElement; nextBtn.type = 'button'; nextBtn.addEventListener('click', onNext);
   const setStep = (s: number) => {
     if (s === step) return;
     step = s;
@@ -58,15 +77,17 @@ export function createCard(host: HTMLElement, onStep: (s: number) => void, onFul
     const foot = [full, ...a.links.map((l) => link(l.label, l.url, `c-btn${l.primary ? ' primary' : ''}`))].filter(Boolean) as HTMLElement[];
     host.replaceChildren(
       h('p', 'c-eyebrow', a.eyebrow), h('h2', 'c-title', a.title), ...(a.project ? [h('p', 'c-sub', a.project.subtitle)] : []),
-      ...(tabs.length ? [h('nav', 'c-tabs', ...tabs)] : []), h('div', 'c-panes', ...panes), ...(foot.length ? [h('div', 'c-links c-foot', ...foot)] : []),
+      ...(tabs.length ? [h('nav', 'c-tabs', ...tabs)] : []), h('div', 'c-panes', ...panes), ...(foot.length ? [h('div', 'c-links c-foot', ...foot)] : []), nextBtn,
     );
     host.querySelector('.c-tabs')?.setAttribute('aria-label', 'Steps');
   };
   return {
-    show(a: AptAct | null, s: number) {
+    /** `next`: what comes after this step, shown as a quiet button in the panel. */
+    show(a: AptAct | null, s: number, next: string) {
       if (!a) { host.classList.remove('on'); host.inert = true; return; }
       if (a !== act) fill(a);
       setStep(s);
+      if (nextBtn.textContent !== next) { nextBtn.textContent = next; nextBtn.hidden = !next; }
       host.classList.add('on'); host.inert = false;
     },
     refresh() { const a = act, s = step; if (a) { fill(a); setStep(Math.max(0, s)); } },

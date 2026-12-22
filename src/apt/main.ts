@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, CanvasTexture, LinearFilter, CatmullRomCurve3, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
+  ACESFilmicToneMapping, CatmullRomCurve3, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
   PCFSoftShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Raycaster, Scene, SpotLight, SRGBColorSpace, TubeGeometry, Vector2, Vector3,
   WebGLRenderer, WebGLRenderTarget, type Material, type Object3D,
 } from 'three';
@@ -19,13 +19,15 @@ import { setupTracking, track } from '../ui/track';
 import { loadAvatar } from './avatar';
 import { materialsIn, mergeStatic, shareMaterials } from './merge';
 import { setupEditorEntry } from '../editor/entry';
-import { buildAptActs, githubBlocks, type AptAct } from './acts';
+import { buildAptActs, githubSteps, type AptAct } from './acts';
+import { createGithubBoard } from './board';
+import { shownProjects } from './stack';
 import { buildShell } from './shell';
 import { furnish } from './furnish';
 import { DOORS, ROOMS, doorPoints, roomAt, room as roomDef, type RoomId } from './layout';
 import { buildRail, roomName, type Sample, type TourPart } from './rail';
 import { createPlayer } from './player';
-import { createCard, h as mk, openCaseStudy } from './card';
+import { createCard, openCaseStudy } from './card';
 import { wordCount, type Block } from '../data/casestudy';
 import type { GithubStats } from '../data/types';
 import { createMinimap } from './minimap';
@@ -78,7 +80,7 @@ async function boot() {
   scene.environmentIntensity = 0.18;
   const camera = new PerspectiveCamera(50, 1, 0.08, 200);
 
-  const shell = buildShell(scene);
+  const shell = buildShell(scene, { name: content.profile.name, line: content.profile.headline.split('·')[0].trim() || 'Portfolio' });
   bootStep(1);
   const shellMats = new Set<Material>(); materialsIn(scene, shellMats);   // walls, floors, sky: fade per panel, never shared
   const F = furnish(shell, content, acts);
@@ -86,7 +88,7 @@ async function boot() {
   {
     const keep = new Set<Object3D>([
       ...shell.doors.map((d) => d.leaf), ...F.clickables.map((c) => c.obj), ...shell.ceilings,
-      ...F.trophies.map((t) => t.mesh), ...F.carts.map((c) => c.mesh),
+      ...F.trophies.map((t) => t.mesh), ...F.stack.keys.map((q) => q.mesh), ...F.carts.map((c) => c.mesh),
     ]);
     // Materials that animate, fade or glow on hover keep their own instance.
     const live = new Set<Material>(shellMats);
@@ -94,7 +96,7 @@ async function boot() {
     const Fm = F as unknown as Record<string, unknown>;
     for (const k of ['led', 'rugGlow', 'neon']) if (Fm[k]) live.add(Fm[k] as Material);
     Object.values(F.screens).forEach((m) => live.add(m));
-    [...F.stationGlow, ...F.skillNodes, ...F.rackLeds].forEach((m) => live.add(m as unknown as Material));
+    [...F.stationGlow, ...F.rackLeds].forEach((m) => live.add(m as unknown as Material));
     F.frames.forEach((f) => live.add(f.mat)); F.signs.forEach((f) => live.add(f.mat)); F.trophies.forEach((t) => live.add(t.glow));
     const shared = Object.values(shell.rooms).reduce((n, g) => n + shareMaterials(g, live), 0);
     let b = 0, a2 = 0;
@@ -116,38 +118,23 @@ async function boot() {
   const spot = new SpotLight('#ffffff', 0, 9, 0.45, 0.7, 1.3); spot.position.set(-7, 3.1, -3); scene.add(spot, spot.target);
 
   // ---------- screens ----------
-  type SId = AptAct['screenId'];
-  const scr = Object.fromEntries((['gaming', 'study', 'lab', 'trophy', 'server', 'living'] as SId[]).map((id) => {
+  type SId = NonNullable<AptAct['screenId']>;
+  const scr = Object.fromEntries((['gaming', 'lab', 'trophy'] as SId[]).map((id) => {
     const s = createScreen(); F.screens[id].map = s.texture; F.screens[id].needsUpdate = true; return [id, s];
   })) as Record<SId, ReturnType<typeof createScreen>>;
-  // living-room TV: news ticker until the epilogue
-  const tk = document.createElement('canvas'); tk.width = 1024; tk.height = 576;
-  const tickTex = new CanvasTexture(tk); tickTex.colorSpace = SRGBColorSpace;
-  tickTex.generateMipmaps = false; tickTex.minFilter = LinearFilter;   // redrawn live: no mipmap rebuilds
-  const news = [`NOW: ${content.profile.openTo}`, ...content.projects.filter((p) => p.visible !== false).slice(0, 3).map((p) => `SHIPPED: ${p.title}, ${p.subtitle}`), 'WEATHER: clear skies, 100% chance of code'];
-  let latest = '';
-  const drawTicker = (t: number) => {
-    const q = tk.getContext('2d')!;
-    q.fillStyle = '#0a1020'; q.fillRect(0, 0, 1024, 576);
-    q.fillStyle = '#ef4444'; q.fillRect(0, 0, 1024, 90); q.fillStyle = '#fff'; q.font = '900 52px Inter, "Segoe UI", sans-serif'; q.fillText('VG NEWS · LIVE', 34, 64);
-    q.fillStyle = '#e8ecf4'; q.font = '800 46px Inter, "Segoe UI", sans-serif';
-    const head = news[Math.floor(Math.max(0, t) / 5) % news.length] ?? '';
-    q.fillText(head.slice(0, 34), 40, 230); q.fillText(head.slice(34, 68), 40, 290);
-    q.fillStyle = '#1e293b'; q.fillRect(0, 470, 1024, 106);
-    q.fillStyle = '#facc15'; q.font = '700 38px ui-monospace, Consolas, monospace';
-    const line = `${latest ? `LATEST COMMIT: ${latest}   ·   ` : ''}${news.join('   ·   ')}   ·   `;
-    const w = q.measureText(line).width, off = (t * 120) % w;
-    q.fillText(line + line, 20 - off, 536);
-    tickTex.needsUpdate = true;
-  };
-  let weeks: number[] | null = null;
+  // GitHub room: the wall shows the real contribution graph, the panel explains it
+  const board = createGithubBoard(); F.screens.server.map = board.texture; F.screens.server.color.setScalar(0.76); F.screens.server.needsUpdate = true;
   let onGithub = () => {};
   fetch('/api/github', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d: GithubStats | null) => {
-    if (Array.isArray(d?.weeks)) weeks = d.weeks.map(Number);
-    if (d?.recent?.[0]?.name) latest = String(d.recent[0].name).slice(0, 40);
+    if (!d?.recent || !d.languages) throw new Error('no data');
+    board.draw(d);
     const live = acts.find((a) => a.key === 'live');
-    if (live && d?.recent?.length && d.languages?.length) { live.steps[0].blocks.push(...githubBlocks(d)); onGithub(); }
-  }).catch(() => {});
+    if (live) { live.steps = githubSteps(d); onGithub(); }
+  }).catch(() => {
+    board.draw(null, true);
+    const live = acts.find((a) => a.key === 'live');
+    if (live) { live.steps[0].blocks = [{ t: 'p', text: 'The live graph is unavailable right now. You can see it on my GitHub profile.' }]; onGithub(); }
+  });
 
   const guide = new Guide(content.settings.accent);
   scene.add(guide.root);
@@ -163,7 +150,7 @@ async function boot() {
 
   // ---------- the tour timeline ----------
   const chair = new Vector3(-7.4, 0, -5.55);
-  const rail = buildRail(acts.map((a) => ({ cam: a.cam, look: (innerWidth < innerHeight && a.lookPhone) || a.lookAt, at: a.at, steps: a.steps.length })));
+  const rail = buildRail(acts.map((a) => ({ cam: (innerWidth < innerHeight && a.camPhone) || a.cam, look: (innerWidth < innerHeight && a.lookPhone) || a.lookAt, at: a.at, steps: a.steps.length })));
   document.getElementById('g-scroll')!.style.height = `calc(${rail.units.toFixed(2)} * max(60vh, 420px) + 100vh)`;
   history.scrollRestoration = 'manual'; scrollTo(0, 0);
   // A thin line of light on the floor runs ahead of you to the next stop.
@@ -199,33 +186,19 @@ async function boot() {
     const words = wordCount((acts[i].steps[s]?.blocks ?? []).filter((b): b is Block => ['p', 'ul', 'stats', 'flow'].includes(b.t)));
     return Math.min(11, Math.max(3.6, words / 4 + 1.5));
   };
-  const playBtn = $('p-play'), playIcon = $('p-icon');
+  const pauseBtn = $('a-pause'); pauseBtn.addEventListener('click', () => player.pause());
   const player = createPlayer(rail, {
     dwell, reduced,
-    onPlay: (on) => { document.body.classList.toggle('playing', on); playBtn.setAttribute('aria-label', on ? 'Pause the tour' : 'Play the tour'); playIcon.setAttribute('d', on ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M7 4.5v15l13-7.5z'); },
+    onPlay: (on) => { document.body.classList.toggle('playing', on); pauseBtn.hidden = !on; },
     cut: (run) => { dip.classList.add('on'); setTimeout(() => { run(); setTimeout(() => dip.classList.remove('on'), 90); }, reduced ? 0 : 260); },
   });
   const jumpTo = (i: number) => (i < 0 ? player.top() : player.go(i, 0));
-  const cardUi = createCard(card, (s) => { player.pause(); if (curAct >= 0) player.go(curAct, s); }, (a) => { player.pause(); track('project', a.project ? content.projects.filter((p) => p.visible !== false)[a.project.index]?.slug ?? '' : ''); openCaseStudy(a); });
+  const cardUi = createCard(card, (s) => { player.pause(); if (curAct >= 0) player.go(curAct, s); }, (a) => { player.pause(); track('project', a.project ? content.projects.filter((p) => p.visible !== false)[a.project.index]?.slug ?? '' : ''); openCaseStudy(a); }, () => { player.pause(); player.next(); });
   onGithub = () => cardUi.refresh();
   const map = createMinimap($('a-map'), (r: RoomId) => {
     const i = acts.findIndex((a) => a.room === r);
     if (i >= 0) jumpTo(i);
   });
-  // chapter bar: one block per stop, grouped by room, filled as you go
-  const chapters = $('p-chapters'), fills: HTMLElement[] = [], chapBtns: HTMLButtonElement[] = [];
-  acts.forEach((a, i) => {
-    let g = chapters.lastElementChild as HTMLElement | null;
-    if (!g || g.dataset.room !== a.room) { g = mk('div', 'p-room', mk('span', 'p-room-n', roomName(a.room)), mk('div', 'p-segs')); g.dataset.room = a.room; chapters.append(g); }
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'p-seg'; b.setAttribute('aria-label', `Go to ${a.stop}`); b.title = a.stop;
-    const f = mk('span', 'p-fill'); b.append(f); b.style.flexGrow = String(Math.sqrt(a.steps.length));
-    b.addEventListener('click', () => { player.pause(); jumpTo(i); });
-    g.style.flexGrow = String(Number(g.style.flexGrow || 0) + Math.sqrt(a.steps.length));
-    g.lastElementChild!.append(b); fills.push(f); chapBtns.push(b);
-  });
-  playBtn.addEventListener('click', () => player.toggle());
-  $('p-next').addEventListener('click', () => { player.pause(); player.next(); });
-  $('p-prev').addEventListener('click', () => { player.pause(); player.prev(); });
   const minutes = Math.max(1, Math.round((rail.segs.reduce((n, s, i) => n + s.walk * 1.6 + acts[i].steps.reduce((m, _, k) => m + dwell(i, k) + 1.2, 0), 0)) / 60));
   $('a-mins').textContent = `${minutes} min`;
   $('a-start').addEventListener('click', () => player.play(1));
@@ -238,10 +211,9 @@ async function boot() {
     const sec = document.createElement('section');
     sec.append(el('h3', '', `${roomName(a.room)}: ${a.title}`));
     if (a.project) sec.append(el('p', '', a.project.subtitle));
-    for (const b of (a.project ? [] : [a.body])) sec.append(el('p', '', b));
-    for (const s of a.project?.sections ?? a.steps.slice(1)) {
+    for (const s of a.project?.sections ?? a.steps) {
       const text = 'title' in s ? s.title : s.label;
-      sec.append(el('h4', '', text), ...s.blocks.flatMap((b) => (b.t === 'p' ? [b.text] : b.t === 'ul' ? b.items : b.t === 'flow' ? b.items.map((x) => `${x.name}: ${x.text}`) : b.t === 'stats' ? b.items.map((x) => `${x.value} ${x.label}`) : b.t === 'pairs' ? b.items.map((x) => `${x.name}: ${x.text}`) : b.t === 'groups' ? b.items.map((x) => `${x.name}: ${x.tags.join(', ')}`) : [])).map((t) => el('p', '', t)));
+      sec.append(el('h4', '', text), ...s.blocks.flatMap((b) => (b.t === 'p' ? [b.text] : b.t === 'ul' ? b.items : b.t === 'flow' ? b.items.map((x) => `${x.name}: ${x.text}`) : b.t === 'stats' ? b.items.map((x) => `${x.value} ${x.label}`) : b.t === 'pairs' ? b.items.map((x) => `${x.name}: ${x.text}`) : b.t === 'groups' ? b.items.map((x) => `${x.name}: ${x.tags.join(', ')}`) : b.t === 'links' ? b.items.map((x) => `${x.label}: ${x.url.replace(/^mailto:|\?.*$/g, '')}`) : [])).map((t) => el('p', '', t)));
     }
     return [sec];
   }), (() => { const p = el('p', '', 'Short on time? '); const l = document.createElement('a'); l.href = '/resume'; l.textContent = 'Read the one-page essentials.'; p.append(l); return p; })());
@@ -287,7 +259,7 @@ async function boot() {
     }
     return null;
   };
-  let closeUp = -1, closeUntil = 0;
+  let headSeen = true, closeUp = -1, closeUntil = 0, pressed = -1, pressedAt = 0;
   let dingCtx: AudioContext | null = null;
   const ding = () => {
     if (!soundOn()) return;
@@ -299,9 +271,9 @@ async function boot() {
       o.connect(g).connect(dingCtx.destination); o.start(t0 + d); o.stop(t0 + d + 0.65);
     }
   };
-  const ACT_OF: Record<string, string> = { desk: 'prologue', origin: 'origin', skills: 'skills', coop: 'coop', live: 'live', player2: 'player2', labscreen: 'gameover', tv: 'player2' };
+  const ACT_OF: Record<string, string> = { desk: 'prologue', skills: 'skills', coop: 'coop', live: 'live', player2: 'player2', labscreen: 'gameover' };
   const speaker = () => openPanel('Smart speaker', 'Ask me where to go.', acts.filter((a, i) => i === 0 || a.act !== acts[i - 1].act).map((a) => ({
-    label: { prologue: 'Who are you?', origin: 'How did it start?', skills: 'What can you do?', 'project:0': 'Show me the projects', gameover: 'Ever failed?', coop: 'Beyond code?', live: 'What are you building now?', player2: 'How do I reach you?' }[a.key] ?? a.title,
+    label: { prologue: 'Who are you?', skills: 'What can you do?', 'project:0': 'Show me the projects', gameover: 'Ever failed?', coop: 'Beyond code?', live: 'What are you building now?', player2: 'How do I reach you?' }[a.key] ?? a.title,
     run: () => jumpTo(acts.indexOf(a)),
   })));
   // ---------- secrets ----------
@@ -329,8 +301,14 @@ async function boot() {
     if (v && typeof v.total === 'number' && v.total > 0 && end) end.tags = [...(end.tags ?? []), `You're visitor #${v.total.toLocaleString()}`];
   }).catch(() => {});
   const resumeUrl = () => safeUrl(content.profile.resume) || '/resume';
+  const openUrl = (url: string) => {
+    const u = safeUrl(url); if (!u) return;
+    const a = document.createElement('a'); a.href = u; a.rel = 'noopener noreferrer';
+    if (/^\/files\/.+\.pdf$/.test(u)) a.download = u.slice(7); else if (!u.startsWith('mailto:')) a.target = '_blank';
+    a.click();
+  };
   addEventListener('click', (e) => {
-    if ((e.target as Element).closest('button,a,dialog,.g-card,.a-map,.a-panel,.a-player')) return;
+    if ((e.target as Element).closest('button,a,dialog,.g-card,.a-map,.a-panel')) return;
     const h = pick();
     if (!h) return;
     track('apt-click', h.key.split(':')[0], true);
@@ -342,7 +320,9 @@ async function boot() {
     if (h.key === 'chair') return jumpTo(0);
     if (h.key === 'desk') return openTerminal(content, { game: () => openGame(content, () => {}), theme: () => {}, go: () => {}, morph: () => {} });
     if (h.key === 'arcade') return openGame(content, () => {});
-    if (h.key === 'resume') { window.open(resumeUrl(), '_blank', 'noopener,noreferrer'); return; }
+    if (h.key === 'resume') return openUrl(resumeUrl());
+    if (h.key.startsWith('link:')) return openUrl(h.key.slice(5));
+    if (h.key.startsWith('skill:')) { pressed = Number(h.key.slice(6)); pressedAt = performance.now(); return say(h.label); }
     if (h.key === 'speaker') return speaker();
     if (h.key === 'drawer' && content.certificates?.length) {
       return openPanel('Certificate drawer', 'Things I studied for and finished.', content.certificates.map((c) => ({
@@ -400,10 +380,10 @@ async function boot() {
   };
   let frameNo = 0, pixelOn = 0;
   setQuality(qLevel);
-  let lastHex = '', lastX = 0, facing = Math.PI, curAct = -1, lastClock = 0, lastTick = 0, arrivedAt = 0, arrived = -1, lastWhere = '';
+  let lastHex = '', lastX = 0, facing = Math.PI, curAct = -1, lastClock = 0, arrivedAt = 0, arrived = -1;
   const clock0 = performance.now();
   const visited = new Set<RoomId>();
-  const where = $('p-where'), cue = $('p-cue');
+  const stackProjects = shownProjects(content).map((p, i) => ({ p, i })).filter(({ i }) => F.stack.keys.some((q) => q.used.includes(i)));
   const dist2 = (r: (typeof ROOMS)[number], p: Vector3) => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.z0 - p.z, 0, p.z - r.z1));
   const ss = MathUtils.smoothstep;
   /** How far the picture moves over so the exhibit sits in the space the panel leaves free. */
@@ -524,37 +504,42 @@ async function boot() {
       const near = dist2(r, camPos) < 5.5 || r.id === 'hall';
       if (shell.rooms[r.id].visible !== near) { shell.rooms[r.id].visible = near; shadowDue = true; }
     }
-    rail.sample(x + 1.0 * dir, S2);
+    rail.sample(x + 0.7 * dir, S2);
     for (const d of shell.doors) {
       const m = doorPoints(d.def).mid;
       const nearC = Math.hypot(camPos.x - m[0], camPos.z - m[1]), soon = Math.hypot(S2.x - m[0], S2.z - m[1]);
-      d.want = d.def.b === 'outside' ? (part.kind === 'door' ? ss(part.k, 0.3, 0.9) : 1) : nearC < 1.7 || soon < 1.5 ? 1 : 0;
-      const swing = (d.want - d.open) * (moved > 0.5 ? 1 : sm(0.07));
+      d.want = d.def.b === 'outside' ? (part.kind === 'door' ? ss(part.k, 0.3, 0.9) : 1) : nearC < 1.45 || soon < 1.0 ? 1 : 0;   // late enough to read the plate first
+      const swing = (d.want - d.open) * (moved > 0.5 ? 1 : sm(0.09));
       d.open += swing; if (Math.abs(swing) > 0.001) doorsMoving = true;
-      d.leaf.rotation.y = d.open * 1.55;
+      d.leaf.rotation.y = d.open * 1.55 * d.swing;
     }
     const nxt = acts[Math.min(acts.length - 1, actIdx + 1)].room;
-    for (const s of F.signs) { const on = s.room === A.room ? 1.5 : s.room === nxt ? 0.9 : 0.35; s.mat.color.setScalar(s.mat.color.r + (on - s.mat.color.r) * sm(0.08)); }
+    for (const s of F.signs) { const on = s.room === nxt || s.room === A.room ? 0.78 : 0.4; s.mat.color.setScalar(s.mat.color.r + (on - s.mat.color.r) * sm(0.08)); }
     for (const f of F.frames) { const near = Math.abs(camPos.x - f.x) < 2.2 && Math.abs(camPos.z) < 2.2 ? 0.55 : 0.04; f.mat.emissiveIntensity += (near - f.mat.emissiveIntensity) * sm(0.06); }
 
     // ---------- screens ----------
     const blink = Math.floor(t * 2) % 2 === 0;
     const idle = (id: SId) => acts.find((a) => a.screenId === id)!;
-    for (const id of ['gaming', 'study', 'lab', 'trophy', 'server'] as SId[]) {
+    for (const id of ['gaming', 'lab', 'trophy'] as SId[]) {
       const a = !early && A.screenId === id ? A : acts.slice(0, actIdx + 1).reverse().find((q) => q.screenId === id) ?? idle(id);
       if (!a) continue;
       const hp = a.screen === 'boss' && a === A ? (stopIdx === actIdx ? 1 - holdK * 0.9 : 1) : a.screen === 'boss' && acts.indexOf(a) < actIdx ? 0.1 : 1;
-      if (shell.rooms[a.room].visible) scr[id].draw(a, hp, blink, weeks);
-    }
-    if (A.key === 'player2' && !early) { if (F.screens.living.map !== scr.living.texture) { F.screens.living.map = scr.living.texture; F.screens.living.needsUpdate = true; } scr.living.draw(A, 1, blink, weeks); }
-    else {
-      if (F.screens.living.map !== tickTex) { F.screens.living.map = tickTex; F.screens.living.needsUpdate = true; }
-      if (shell.rooms.living.visible && now - lastTick > 80) { lastTick = now; drawTicker(t); }
+      if (shell.rooms[a.room].visible) scr[id].draw(a, hp, blink, null);
     }
     F.wallScreens.forEach((m, i) => { const on = A.project?.index === i && blendK > 0.4 ? 0.82 : 0.34; m.color.setScalar(m.color.r + (on - m.color.r) * sm(0.07)); });
-    const skillsIdx = acts.findIndex((a) => a.key === 'skills');
-    const skillP = actIdx > skillsIdx ? 1 : actIdx === skillsIdx && stopIdx === actIdx ? holdK * 1.6 : 0;
-    F.skillNodes.forEach((m, i) => m.color.set('#22d3ee').multiplyScalar(skillP * F.skillNodes.length > i ? 2.4 : 0.25));
+    // tech-stack wall: keys light up one by one, then project by project, so you see what was used where
+    if (shell.rooms.study.visible) {
+      const here = A.key === 'skills' && stopIdx === actIdx, since = (now - arrivedAt) / 1000;
+      const label = here ? A.steps[step].label : '', cyc = stackProjects.length ? stackProjects[Math.floor(t / 2.6) % stackProjects.length] : null;
+      const show = label === 'Where I used it' ? cyc : null;
+      F.stack.head(show ? `${show.p.title} uses` : 'My tech stack', show ? show.p.color || '#22d3ee' : '#22d3ee');
+      F.stack.keys.forEach((q, i) => {
+        const hit = i === pressed && now - pressedAt < 1400, on = show ? q.used.includes(show.i) : !here || reduced || since * 9 > i;
+        const down = (hit && now - pressedAt < 220) || (here && !show && !reduced && Math.abs(since * 9 - i) < 0.6);
+        q.mat.color.setScalar(q.mat.color.r + ((hit ? 0.95 : on ? 0.74 : 0.13) - q.mat.color.r) * sm(0.16));
+        q.mesh.position.z += ((down ? q.z - 0.035 : show && on ? q.z + 0.03 : q.z) - q.mesh.position.z) * sm(0.25);
+      });
+    }
     const coop = A.key === 'coop' && stopIdx === actIdx;
     F.trophies.forEach((tr, i) => {
       tr.glow.emissiveIntensity += (((coop && holdK * F.trophies.length * 1.6 > i) || i === closeUp ? 0.9 : 0) - tr.glow.emissiveIntensity) * sm(0.1);
@@ -571,15 +556,11 @@ async function boot() {
     if (now - lastClock > 10000) { lastClock = now; F.clock.draw(); }
 
     // ---------- HUD ----------
-    cardUi.show(stopIdx >= 0 ? A : null, step);
+    const next = acts[actIdx + 1];
+    cardUi.show(stopIdx >= 0 ? A : null, step, step < A.steps.length - 1 ? `Scroll for: ${A.steps[step + 1].label}` : next ? `Scroll to walk to: ${next.room === A.room ? next.stop : roomName(next.room)}` : '');
     if (holding) visitedActs.add(actIdx);
     if (stopIdx !== arrived) { arrived = stopIdx; arrivedAt = now; }
     showTitle(part.kind === 'walk' && !seg.sameRoom && part.k > 0.04 && part.k < 0.8 ? actIdx : -1);
-    const next = acts[actIdx + 1];
-    const w = part.kind === 'door' ? 'Front door|Scroll to open the door' : !holding ? `Walking to: ${A.stop}|${seg.sameRoom ? '' : roomName(A.room)}`
-      : `${A.stop}${A.steps.length > 1 ? ` · ${A.steps[step].label}` : ''}|${step < A.steps.length - 1 ? `Scroll for: ${A.steps[step + 1].label}` : next ? `Scroll to walk to: ${next.stop}` : 'End of the tour'}`;
-    if (w !== lastWhere) { lastWhere = w; const [p, q] = w.split('|'); where.textContent = p; cue.textContent = q; chapBtns.forEach((b, i) => b.setAttribute('aria-current', String(i === curAct))); }
-    fills.forEach((f, i) => { const s = rail.segs[i], h0 = s.start + s.walk * 0.88, p = MathUtils.clamp((x - h0) / (s.end - h0), 0, 1); f.style.transform = `scaleX(${p.toFixed(3)})`; });
     const wantPixel = eightBit ? 0.3 : 0;
     if (wantPixel !== pixelOn) {
       pixelOn = wantPixel;
@@ -595,7 +576,7 @@ async function boot() {
     const greet = stopIdx >= 0 && step === 0 && now - arrivedAt < 4600 && !(A.project && A.project.index > 0);
     const line = now < sayUntil ? sayLine : greet ? A.bubble : '';
     if (line) bubble.textContent = line;
-    bubble.classList.toggle('on', !!line);
+    bubble.classList.toggle('on', !!line && (now < sayUntil || headSeen));
     if (toastUntil && now > toastUntil) { toast.classList.remove('on'); toastUntil = 0; }
     intro.classList.toggle('gone', x > 0.12);
     document.body.classList.toggle('at-door', x < 0.12);
@@ -628,8 +609,11 @@ async function boot() {
     camera.setViewOffset(innerWidth, innerHeight, -(shift.x * S.stage + doorway) * innerWidth, shift.y * S.stage * innerHeight, innerWidth, innerHeight);
     camera.updateMatrixWorld();
     const sp = tmp.copy(head).setY(2.0).project(camera);
-    // Anchored by its tail (bottom-left) just right of the head, so it never hides what the host presents.
-    const bx = MathUtils.clamp((sp.x * 0.5 + 0.5) * innerWidth + 14, 12, innerWidth - 262), by = MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight - 6, 130, innerHeight - 60);
+    // Just right of the head; on the left when he stands left of what he presents; higher up when the screen edge
+    // pushes it back over the wall. It must never hide the thing being shown.
+    headSeen = innerWidth >= 760 || (sp.z < 1 && Math.abs(sp.x) < 0.95);   // on a phone he is often outside the picture
+    const hx = (sp.x * 0.5 + 0.5) * innerWidth, wantX = A.bubbleLeft && innerWidth >= 760 ? hx - bubble.offsetWidth - 14 : hx + 14;
+    const bx = MathUtils.clamp(wantX, 12, innerWidth - 262), by = wantX > bx + 40 && innerWidth >= 760 ? 104 : MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight - 6, 130, innerHeight - 60);
     const bt = `translate(${Math.round(bx)}px, ${Math.round(sp.z > 1 ? innerHeight * 0.3 : by)}px) translate(0, -100%)`;
     if (bt !== lastBubble) { lastBubble = bt; bubble.style.transform = bt; }
     // Redrawing the sun's shadows is the most expensive thing here, and the sun never moves. Do it only

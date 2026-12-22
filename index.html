@@ -26,6 +26,7 @@
     <span class="brand a-brand" aria-hidden="true">VG</span>
     <span class="a-gap"></span>
     <a class="g-btn a-ess" href="/resume" aria-label="Essentials (one page, no 3D)">⚡<span class="a-ess-t"> Essentials</span></a>
+    <button id="a-pause" class="g-btn" type="button" hidden>Pause tour</button>
     <button id="a-menu" class="g-btn" type="button" aria-label="Menu (Esc)">☰</button>
     <button id="g-sound" class="g-btn" type="button" aria-pressed="false">♪ OFF</button>
   </header>
@@ -46,17 +47,6 @@
   <div id="g-bubble" class="g-bubble" aria-live="polite"></div>
   <article id="g-card" class="g-card" aria-live="polite" inert></article>
   <div id="g-toast" class="g-toast" role="status"></div>
-  <div id="a-player" class="a-player" role="group" aria-label="Tour controls">
-    <div class="p-ctl">
-      <button id="p-prev" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button id="p-play" class="p-main" type="button" aria-label="Play the tour"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="p-icon" d="M7 4.5v15l13-7.5z"/></svg></button>
-      <button id="p-next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-    </div>
-    <div class="p-mid">
-      <p class="p-now" aria-live="off"><strong id="p-where"></strong><span id="p-cue"></span></p>
-      <div id="p-chapters" class="p-chapters"></div>
-    </div>
-  </div>
   <div id="a-dip" class="a-dip" aria-hidden="true"></div>
   <div id="g-scroll" class="g-scroll"></div>
   <script type="module" src="/src/apt/main.ts"></script>

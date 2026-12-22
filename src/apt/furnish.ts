@@ -8,7 +8,8 @@ import * as T from '../game/textures';
 import { codeScreen, whiteboard, woodFloor } from '../workshop/textures';
 import * as A from './textures';
 import { DOORS, ROOMS, type RoomId } from './layout';
-import { SIGN, type AptAct } from './acts';
+import { meetingLink, type AptAct } from './acts';
+import { capOf, groupSkills, shownProjects, techOf, uses } from './stack';
 import type { Shell } from './shell';
 
 type Mat = MeshStandardMaterial;
@@ -27,11 +28,12 @@ export interface Furniture {
   rugGlow: Mat;
   neon: MeshBasicMaterial;
   /** One screen material per room; main.ts puts a canvas texture on each. */
-  screens: Record<AptAct['screenId'], MeshBasicMaterial>;
+  screens: Record<'gaming' | 'lab' | 'trophy' | 'server', MeshBasicMaterial>;
   codeTex: Texture;
   carts: { mesh: Object3D; home: Vector3 }[];
   slot: Vector3;
-  skillNodes: MeshBasicMaterial[];
+  /** The tech-stack keyboard: one key per skill (and which projects use it), plus the title strip above it. */
+  stack: { keys: { mat: MeshBasicMaterial; mesh: Object3D; z: number; used: number[] }[]; head(text: string, color: string): void };
   trophies: { mesh: Object3D; glow: Mat; home: Vector3 }[];
   frames: { mat: Mat; x: number }[];
   signs: { mat: MeshBasicMaterial; room: RoomId }[];
@@ -77,15 +79,15 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const glass = std({ color: '#a8c4ff', rough: 0.05, metal: 0.2, transparent: true, opacity: 0.06 });
   const accent = c.settings.accent || '#7c3aed';
   const scr = () => new MeshBasicMaterial({ color: new Color(1.1, 1.1, 1.1) });
-  const screens = { gaming: scr(), study: scr(), lab: scr(), trophy: scr(), server: scr(), living: scr() };
-  const projects = c.projects.filter((p) => p.visible !== false).slice(0, 4);
+  const screens = { gaming: scr(), lab: scr(), trophy: scr(), server: scr() };
+  const projects = shownProjects(c);
   const plant = (parent: Object3D, x: number, z: number, s = 1) => {
     add(new CylinderGeometry(0.16 * s, 0.12 * s, 0.32 * s, 16), std({ color: '#c2683d', rough: 0.8 }), x, 0.16 * s, z, parent);
     for (let i = 0; i < 5; i++) add(new SphereGeometry((0.2 + (i % 2) * 0.05) * s, 12, 10), std({ color: i % 2 ? '#2f7a3a' : '#3c8f46', rough: 0.9 }), x + Math.cos(i * 1.3) * 0.12 * s, (0.5 + i * 0.12) * s, z + Math.sin(i * 1.3) * 0.12 * s, parent);
   };
   const rug = (parent: Object3D, x: number, z: number, w: number, d: number, m: Material) => { const p = plane(w, d, m, x, 0.006, z, 0, parent); p.rotation.x = -Math.PI / 2; return p; };
 
-  // ============ GAMING ROOM (x −10.5…−3.5, z −7.25…−1.25) ============
+  // ============ ABOUT ME ROOM (x −10.5…−3.5, z −7.25…−1.25) ============
   const G = R.gaming;
   box(6.9, 0.03, 0.03, led, -7, 3.12, -7.15, G, false);
   box(0.03, 0.03, 5.9, led, -10.4, 3.12, -4.25, G, false);
@@ -203,66 +205,75 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   // ============ STUDY (x −3.5…3.5, z −7.25…−1.25) ============
   const S = R.study;
   rug(S, 0, -4.4, 3.2, 2.2, std({ map: A.floorTex('carpet'), rough: 1, color: '#c9a27a' }));
-  // the kid's desk with an old CRT (Act I) that later shows the RPG skill menu (Act II)
-  rbox(1.4, 0.05, 0.7, oak, -2.2, 0.72, -6.8, S);
-  for (const x of [-2.82, -1.58]) for (const z of [-7.08, -6.52]) box(0.05, 0.7, 0.05, oak, x, 0.35, z, S);
-  const crt = at(S, -2.2, -6.85);
-  rbox(0.62, 0.5, 0.5, std({ map: A.crtBezel(), rough: 0.6 }), 0, 1.0, 0, crt, 0.05);
-  const crtScreen = plane(0.5, 0.38, screens.study, 0, 1.0, 0.252, 0, crt);
-  click('origin', crtScreen, 'My first computer');
-  const calc = at(S, -1.75, -6.6); calc.position.y = 0.75; calc.rotation.x = -1.2;
-  rbox(0.16, 0.24, 0.03, std({ color: '#3d4048', rough: 0.6 }), 0, 0.12, 0, calc, 0.01);
-  plane(0.12, 0.05, std({ color: '#9fe870', emissive: '#9fe870', ei: 0.6 }), 0, 0.19, 0.016, 0, calc);
-  const dip = at(S, -2.2, -7.16); dip.position.y = 2.35;
-  rbox(0.76, 0.56, 0.03, gold, 0, 0, 0, dip, 0.01);
-  plane(0.68, 0.48, std({ map: T.diploma([c.profile.headline, c.profile.location]), rough: 0.8 }), 0, 0, 0.018, 0, dip);
-  click('origin', dip, 'Education');
-  // shelf of origins on the wall shared with the gaming room
-  const sh = at(S, -3.28, -5.1, 'e');
-  rbox(2.2, 2.2, 0.04, walnut, 0, 1.1, -0.18, sh, 0.01);
-  for (const s of [-1, 1]) rbox(0.04, 2.2, 0.4, walnut, s * 1.08, 1.1, 0, sh, 0.01);
-  for (const y of [0.05, 0.7, 1.3, 1.9, 2.18]) rbox(2.2, 0.035, 0.4, walnut, 0, y, 0, sh, 0.01);
-  const atm = at(sh, -0.05, 0); atm.position.y = 1.33;
-  rbox(0.22, 0.34, 0.18, std({ color: '#2563eb', rough: 0.5 }), 0, 0.17, 0, atm);
-  plane(0.14, 0.09, std({ color: '#0b1020', emissive: '#7cc4ff', ei: 0.9 }), 0, 0.24, 0.091, 0, atm);
-  let bx = -1.0;
-  for (let i = 0; i < 14; i++) {
-    const w = 0.04 + (i % 3) * 0.012, h = 0.24 + (i % 4) * 0.03;
-    box(w, h, 0.2, std({ color: ['#7c3aed', '#0ea5e9', '#f59e0b', '#ef4444', '#22c55e', '#e5e7eb'][i % 6], rough: 0.7 }), bx, 0.735 + h / 2, 0, sh);
-    bx += w + 0.008;
-  }
-  ['#ff4fd8', '#22d3ee', '#facc15', '#f97316'].forEach((col, i) => {
-    const f = add(new CylinderGeometry(0.035, 0.045, 0.14, 12), std({ color: col, rough: 0.5 }), 0.45 + i * 0.13, 1.4, 0, sh);
-    add(new SphereGeometry(0.045, 14, 10), std({ color: col, rough: 0.5 }), 0, 0.11, 0, f);
+  // study desk by the back wall: laptop, lamp, books
+  rbox(1.7, 0.05, 0.75, oak, -2.0, 0.74, -6.75, S);
+  for (const x of [-2.78, -1.22]) box(0.05, 0.72, 0.66, oak, x, 0.36, -6.75, S);
+  const lap = at(S, -2.0, -6.72); lap.position.y = 0.775;
+  rbox(0.5, 0.02, 0.34, metal, 0, 0, 0.06, lap, 0.008);
+  const lid = new Group(); lid.position.set(0, 0.01, -0.11); lid.rotation.x = -0.28; lap.add(lid);
+  rbox(0.5, 0.33, 0.015, metal, 0, 0.165, 0, lid, 0.006);
+  plane(0.47, 0.3, new MeshBasicMaterial({ map: codeTex }), 0, 0.165, 0.0085, 0, lid);
+  add(new CylinderGeometry(0.09, 0.1, 0.02, 20), black, -2.6, 0.775, -6.85, S);
+  add(new CylinderGeometry(0.012, 0.012, 0.42, 10), black, -2.6, 0.98, -6.85, S);
+  add(new ConeGeometry(0.1, 0.13, 20, 1, true), new MeshStandardMaterial({ color: '#f3b04a', roughness: 0.5, side: 2, emissive: '#ffb347', emissiveIntensity: 0.7 }), -2.6, 1.2, -6.85, S);
+  ['#7c3aed', '#0ea5e9', '#f59e0b'].forEach((col, i) => rbox(0.3 - i * 0.02, 0.045, 0.21, std({ color: col, rough: 0.7 }), -1.42, 0.79 + i * 0.046, -6.8, S, 0.006));
+  const st = at(S, -2.0, -5.85, 'n');
+  rbox(0.46, 0.06, 0.44, fabric, 0, 0.48, 0, st, 0.03); rbox(0.44, 0.42, 0.05, fabric, 0, 0.78, -0.22, st, 0.03);
+  for (const x of [-0.18, 0.18]) for (const z of [-0.17, 0.17]) box(0.03, 0.46, 0.03, oak, x, 0.23, z, st);
+  const dip = at(S, -2.0, -7.16); dip.position.y = 1.95;
+  rbox(1.16, 0.84, 0.03, gold, 0, 0, 0, dip, 0.01);
+  plane(1.06, 0.74, std({ map: T.diploma([c.profile.headline, c.profile.location]), rough: 0.8 }), 0, 0, 0.018, 0, dip);
+  click('skills', dip, 'Education');
+  // the tech-stack wall: a giant keyboard, one key per skill, on the wall shared with the project room
+  const groups = groupSkills(c.skills).slice(0, 5);
+  const BW = 3.0, BH = 1.95, HEAD = 0.36, rowH = (BH - HEAD - 0.04) / Math.max(1, groups.length), LABEL = 0.72;
+  const sk = at(S, 3.4, -4.72, 'w'); sk.position.y = 1.62;
+  rbox(BW + 0.08, BH + 0.08, 0.06, black, 0, 0, -0.03, sk, 0.02);
+  const rowY = (r: number) => BH / 2 - HEAD - rowH * (r + 0.5);
+  plane(BW, BH, std({ map: A.stackPlate(groups.map((q, r) => ({ name: q.name, y: 0.5 - rowY(r) / BH })), BW / BH), rough: 0.7, emissive: '#ffffff', ei: 0.05 }), 0, 0, 0.004, 0, sk);
+  const hc2 = document.createElement('canvas'); hc2.width = 1280; hc2.height = 150;
+  const headTex = new CanvasTexture(hc2); headTex.colorSpace = SRGBColorSpace; headTex.anisotropy = 4;
+  let headKey = '';
+  const drawHead = (text: string, color: string) => {
+    if (headKey === text + color) return; headKey = text + color;
+    const q = hc2.getContext('2d')!; q.fillStyle = '#12151d'; q.fillRect(0, 0, 1280, 150);
+    q.fillStyle = color; q.fillRect(20, 134, 1240, 8);
+    q.fillStyle = '#fff'; q.font = '800 78px Inter, "Segoe UI", sans-serif'; q.fillText(text, 24, 98, 1230);
+    headTex.needsUpdate = true;
+  };
+  drawHead('My tech stack', '#22d3ee');
+  plane(BW - 0.04, (BW - 0.04) * 150 / 1280, new MeshBasicMaterial({ map: headTex, color: new Color(0.74, 0.74, 0.74) }), 0, BH / 2 - HEAD / 2, 0.008, 0, sk);
+  const keysOut: Furniture['stack']['keys'] = [];
+  let kn = 0;
+  groups.forEach((q, r) => {
+    const n = Math.max(5, q.tags.length), pitch = (BW - LABEL - 0.06) / n, size = Math.min(pitch - 0.05, rowH - 0.05, 0.4);
+    q.tags.forEach((name, i) => {
+      const [letters, col] = capOf(name, kn);
+      const kg = new Group(); kg.position.set(-BW / 2 + LABEL + pitch * (i + 0.5), rowY(r), 0.05); sk.add(kg);
+      rbox(size, size, 0.09, std({ color: new Color(col).multiplyScalar(0.45).getStyle(), rough: 0.7 }), 0, 0, 0, kg, 0.035);
+      const map = A.keycap(letters, name, col), km = new MeshBasicMaterial({ map, color: new Color(0.6, 0.6, 0.6) });   // unlit, so the letters stay readable under the spotlight
+      plane(size * 0.86, size * 0.86, km, 0, 0, 0.0465, 0, kg);
+      const used = projects.map((x, j) => (uses(x, name) ? j : -1)).filter((j) => j >= 0);
+      keysOut.push({ mat: km, mesh: kg, z: 0.05, used });
+      click(`skill:${kn++}`, kg, used.length ? `${name}: used in ${used.map((j) => projects[j].title).join(', ')}` : name);
+    });
   });
-  add(new SphereGeometry(0.11, 16, 12), gold, -0.7, 2.0, 0, sh);
-  click('origin', sh, 'Shelf of origins');
-  anchor('origins', -3.1, 1.4, -5.1, S);
-  // skill-tree pegboard on the wall shared with the lab
-  const { tex: skillTex, nodes } = T.skillBoard(c.skills);
-  const sk = at(S, 3.4, -4.8, 'w'); sk.position.y = 1.75;
-  rbox(2.62, 1.82, 0.03, black, 0, 0, -0.01, sk, 0.01);
-  plane(2.56, 1.76, std({ map: skillTex, rough: 0.8, emissive: '#ffffff', ei: 0.08 }), 0, 0, 0.012, 0, sk);
-  const skillNodes = nodes.map(([u, v]) => {
-    const m = new MeshBasicMaterial({ color: new Color('#22d3ee').multiplyScalar(0.25) });
-    add(new SphereGeometry(0.05, 16, 12), m, (u - 0.5) * 2.56, (0.5 - v) * 1.76, 0.04, sk, false);
-    return m;
-  });
-  click('skills', sk, 'Skill tree');
-  anchor('skills', 3.35, 1.75, -4.8, S);
-  // certificate drawer cabinet + bookshelf + quest whiteboard
-  const cab = at(S, 2.45, -6.95);
-  rbox(1.2, 0.9, 0.5, oak, 0, 0.45, 0, cab);
-  for (let i = 0; i < 3; i++) { rbox(1.1, 0.24, 0.02, std({ color: '#8d6a45', rough: 0.6 }), 0, 0.17 + i * 0.28, 0.255, cab, 0.01); rbox(0.18, 0.025, 0.03, metal, 0, 0.17 + i * 0.28, 0.275, cab, 0.01); }
-  click('drawer', cab, 'Certificate drawer');
-  (c.certificates ?? []).slice(0, 3).forEach((cert, i) => plane(0.34, 0.24, std({ map: A.certificate(cert.title), rough: 0.8 }), 2.05 + i * 0.4, 1.35 + (i % 2) * 0.08, -7.15, 0, S));
+  anchor('skills', 3.35, 1.7, -4.72, S);
+  // certificates, once there are some
+  if (c.certificates?.length) {
+    const cab = at(S, 2.45, -6.95);
+    rbox(1.2, 0.9, 0.5, oak, 0, 0.45, 0, cab);
+    for (let i = 0; i < 3; i++) { rbox(1.1, 0.24, 0.02, std({ color: '#8d6a45', rough: 0.6 }), 0, 0.17 + i * 0.28, 0.255, cab, 0.01); rbox(0.18, 0.025, 0.03, metal, 0, 0.17 + i * 0.28, 0.275, cab, 0.01); }
+    click('drawer', cab, 'Certificate drawer');
+    c.certificates.slice(0, 3).forEach((cert, i) => plane(0.34, 0.24, std({ map: A.certificate(cert.title), rough: 0.8 }), 2.05 + i * 0.4, 1.35 + (i % 2) * 0.08, -7.15, 0, S));
+  } else plant(S, 0.9, -6.8, 1.15);
   const qb = at(S, -1.9, -1.36, 'n'); qb.position.y = 1.55;
   rbox(1.2, 0.84, 0.03, std({ color: '#c9ced6', metal: 0.6, rough: 0.3 }), 0, 0, 0, qb, 0.01);
   plane(1.1, 0.74, std({ map: T.quest([c.profile.openTo.split(/[·.]/)[0]?.trim() || 'Build this apartment', 'Ship the next project', 'Find my Player 2']), rough: 0.6 }), 0, 0, 0.018, 0, qb);
   plant(S, 3.0, -1.75, 0.9);
   anchor('room:study', 0, 1.4, -4.25, S);
 
-  // ============ PROJECT LAB (x 3.5…10.5, z −7.25…−1.25) ============
+  // ============ PROJECT ROOM (x 3.5…10.5, z −7.25…−1.25) ============
   const L = R.lab;
   const stationGlow: Mat[] = [], wallScreens: MeshBasicMaterial[] = [];
   projects.forEach((p, i) => {
@@ -314,7 +325,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   plant(L, 10.0, -1.75, 0.9);
   anchor('room:lab', 7, 1.4, -4.25, L);
 
-  // ============ TROPHY LOUNGE (x 3.5…10.5, z 1.25…7.25) ============
+  // ============ LEADERSHIP ROOM (x 3.5…10.5, z 1.25…7.25) ============
   const P = R.trophy;
   rug(P, 6.2, 4.0, 3.4, 2.4, std({ map: T.rugBase(), rough: 1, color: '#d8b46a' }));
   const tc = at(P, 7, 6.9, 'n');
@@ -348,7 +359,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const lobby = at(P, 9.35, 7.12, 'n'); lobby.position.y = 1.6;
   rbox(1.7, 0.98, 0.06, black, 0, 0, 0, lobby, 0.015);
   plane(1.6, 0.9, screens.trophy, 0, 0, 0.032, 0, lobby);
-  // testimonial letters on the wall shared with the server closet (shown once real quotes are added)
+  // testimonial letters on the wall shared with the GitHub room (shown once real quotes are added)
   const quotes = c.testimonials ?? [];
   quotes.slice(0, 3).forEach((q, i) => {
     const fr = at(P, 3.6, 3.2 + i * 1.3, 'e'); fr.position.y = 1.6;
@@ -368,13 +379,13 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   plant(P, 10.0, 6.8, 1.1);
   anchor('room:trophy', 7, 1.4, 4.25, P);
 
-  // ============ SERVER CLOSET (x −3.5…3.5, z 1.25…7.25) ============
+  // ============ GITHUB ROOM (x −3.5…3.5, z 1.25…7.25) ============
   const V = R.server;
-  const mw = at(V, 0, 7.12, 'n'); mw.position.y = 1.75;
-  rbox(2.6, 1.55, 0.06, black, 0, 0, 0, mw, 0.02);
-  const mwScreen = plane(2.5, 1.4, screens.server, 0, 0, 0.032, 0, mw);
-  click('live', mwScreen, 'Live GitHub dashboard');
-  for (const s of [-1, 1]) { const side = at(V, s * 2.1, 7.0, 'n'); side.position.y = 1.75; side.rotation.y += s * 0.35; rbox(1.0, 0.6, 0.04, black, 0, 0, 0, side, 0.01); plane(0.94, 0.54, new MeshBasicMaterial({ map: codeTex, color: new Color(0.9, 1.3, 0.9) }), 0, 0, 0.022, 0, side); }
+  const mw = at(V, 0, 7.12, 'n'); mw.position.y = 1.68;
+  rbox(3.1, 1.785, 0.06, black, 0, 0, 0, mw, 0.02);
+  const mwScreen = plane(3.0, 1.6875, screens.server, 0, 0, 0.032, 0, mw);
+  click('live', mwScreen, 'My GitHub contribution graph');
+  for (const s of [-1, 1]) { const side = at(V, s * 2.3, 6.95, 'n'); side.position.y = 1.75; side.rotation.y += s * 0.35; rbox(1.0, 0.6, 0.04, black, 0, 0, 0, side, 0.01); plane(0.94, 0.54, new MeshBasicMaterial({ map: codeTex, color: new Color(0.9, 1.3, 0.9) }), 0, 0, 0.022, 0, side); }
   anchor('monitorwall', 0, 1.7, 7.0, V);
   const rackLeds = [0, 1, 2].map(() => new MeshBasicMaterial({ color: new Color('#22c55e').multiplyScalar(2) }));
   const stack = ['Python', 'TypeScript', 'Cloudflare', 'Databases', 'AI / ML', 'Linux'].map((s, i) => c.skills[i] ?? s);
@@ -387,32 +398,59 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   }));
   anchor('room:server', 0, 1.4, 4.25, V);
 
-  // ============ LIVING ROOM (x −10.5…−3.5, z 1.25…7.25) ============
+  // ============ CONTACT ROOM (x −10.5…−3.5, z 1.25…7.25) ============
   const Lv = R.living;
-  rug(Lv, -7.0, 4.3, 3.2, 2.4, std({ map: T.rugBase(), rough: 1, color: '#9fb0c8' }));
-  const tvw = at(Lv, -3.62, 4.3, 'w'); tvw.position.y = 1.5;
-  rbox(1.8, 1.04, 0.06, black, 0, 0, 0, tvw, 0.015);
-  const livTV = plane(1.7, 0.95, screens.living, 0, 0, 0.032, 0, tvw);
-  click('tv', livTV, 'News ticker');
-  rbox(0.45, 0.45, 1.9, walnut, -3.85, 0.225, 4.3, Lv);
-  // couch facing the TV (back to the big window)
-  const couch = at(Lv, -8.1, 4.3, 'e');
-  const cm = std({ color: '#4b5563', rough: 1 });
-  rbox(2.2, 0.42, 0.9, cm, 0, 0.25, 0, couch, 0.08);
-  rbox(2.2, 0.55, 0.22, cm, 0, 0.7, -0.36, couch, 0.08);
-  for (const s of [-1, 1]) rbox(0.22, 0.6, 0.9, cm, s * 1.0, 0.4, 0, couch, 0.08);
-  for (let i = 0; i < 3; i++) rbox(0.62, 0.14, 0.72, std({ color: '#5b6474', rough: 1 }), -0.68 + i * 0.68, 0.52, 0.05, couch, 0.06);
-  rbox(0.4, 0.38, 0.12, std({ color: accent, rough: 1 }), -0.7, 0.75, -0.18, couch, 0.06).rotation.z = 0.15;
-  // coffee table: résumé save file + smart speaker
-  rbox(1.2, 0.05, 0.7, oak, -6.4, 0.42, 4.3, Lv);
-  for (const x of [-6.9, -5.9]) for (const z of [4.05, 4.55]) box(0.04, 0.4, 0.04, black, x, 0.2, z, Lv);
-  const resume = plane(0.26, 0.34, std({ map: A.saveFile(c.profile.name), rough: 0.8 }), -6.55, 0.448, 4.3, 0, Lv);
-  resume.rotation.x = -Math.PI / 2; resume.rotation.z = 0.2;
-  click('resume', resume, 'Résumé save file');
-  const spk = at(Lv, -6.05, 4.35);
-  add(new CylinderGeometry(0.07, 0.08, 0.16, 24), fabric, 0, 0.53, 0, spk);
-  const ring = add(new TorusGeometry(0.06, 0.008, 8, 24), new MeshBasicMaterial({ color: new Color('#38bdf8').multiplyScalar(2) }), 0, 0.615, 0, spk, false); ring.rotation.x = Math.PI / 2;
+  // meeting table by the big window
+  rug(Lv, -8.95, 4.3, 2.9, 3.2, std({ map: T.rugBase(), rough: 1, color: '#9fb0c8' }));
+  rbox(1.05, 0.05, 2.1, walnut, -8.95, 0.75, 4.3, Lv, 0.03);
+  for (const z of [3.55, 5.05]) { box(0.7, 0.03, 0.08, black, -8.95, 0.02, z, Lv); box(0.08, 0.72, 0.08, black, -8.95, 0.37, z, Lv); }
+  const seatC = std({ color: '#39424f', rough: 0.95 });
+  for (const [x, f] of [[-9.8, 'e'], [-8.1, 'w']] as const) for (const z of [3.75, 4.85]) {
+    const ch = at(Lv, x, z, f);
+    rbox(0.5, 0.08, 0.48, seatC, 0, 0.47, 0, ch, 0.04); rbox(0.48, 0.46, 0.06, seatC, 0, 0.8, -0.22, ch, 0.03);
+    add(new CylinderGeometry(0.025, 0.025, 0.42, 10), metal, 0, 0.23, 0, ch); add(new CylinderGeometry(0.22, 0.24, 0.025, 20), black, 0, 0.015, 0, ch);
+  }
+  for (const z of [3.75, 4.85]) for (const s of [-1, 1]) { const pad = plane(0.2, 0.28, white, -8.95 + s * 0.32, 0.777, z, 0, Lv); pad.rotation.x = -Math.PI / 2; }
+  const spk = at(Lv, -8.95, 4.3);
+  add(new CylinderGeometry(0.07, 0.08, 0.14, 24), fabric, 0, 0.845, 0, spk);
+  const ring = add(new TorusGeometry(0.06, 0.008, 8, 24), new MeshBasicMaterial({ color: new Color('#38bdf8').multiplyScalar(2) }), 0, 0.92, 0, spk, false); ring.rotation.x = Math.PI / 2;
   click('speaker', spk, 'Smart speaker: ask for directions');
+  // the contact wall: résumé on the left, one plaque per link on the right
+  const RZ = 4.0, TZ = 5.16, RW = 1.06, RH = RW * 1.414;
+  const pdf = c.profile.resume;
+  const cv = at(Lv, -3.6, RZ, 'w'); cv.position.y = 1.52;
+  rbox(RW + 0.08, RH + 0.08, 0.04, black, 0, 0, -0.01, cv, 0.012);
+  const cvM = new MeshBasicMaterial({ color: new Color(0.8, 0.8, 0.8), map: A.resumeSheet({
+    name: c.profile.name, line: c.profile.headline,
+    parts: [
+      { title: 'Education', lines: [c.chapters.find((x) => x.slug === 'fundamentals')?.meta ?? ''].filter(Boolean) },
+      { title: 'Technical skills', lines: groups.map((q) => `${q.name}: ${q.tags.join(', ')}`) },
+      { title: 'Projects', lines: projects.flatMap((x) => [`${x.title}: ${x.subtitle}`, techOf(x).join(', ')]) },
+      { title: 'Leadership', lines: c.beyond.items.map((x) => `${x.role}, ${x.org}`) },
+    ],
+  }) });
+  // an uploaded PDF may come with a picture of its first page under the same name
+  if (/^\/files\/[a-z0-9._-]+\.pdf$/.test(pdf)) new TextureLoader().load(pdf.replace(/pdf$/, 'webp'), (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; cvM.map?.dispose(); cvM.map = t; cvM.needsUpdate = true; }, undefined, () => { /* keep the drawn page */ });
+  const sheet = plane(RW, RH, cvM, 0, 0, 0.012, 0, cv);
+  click('resume', sheet, pdf ? 'Download my résumé (PDF)' : 'Open my one-page résumé');
+  const tag = (text: string, z: number, w: number) => plane(w, w / 8, new MeshBasicMaterial({ map: A.wallTitle(text), transparent: true, color: new Color(0.74, 0.74, 0.74) }), -3.61, 2.43, z, -Math.PI / 2, Lv);
+  tag('My résumé', RZ, RW); tag('Find me here', TZ, 1.06);
+  const handle = (u: string) => u.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
+  const tiles = ([
+    ['@', 'Email', c.profile.email, '#ffd28a', `mailto:${c.profile.email}`],
+    ['in', 'LinkedIn', handle(c.profile.linkedin), '#5aa9ff', c.profile.linkedin],
+    ['GH', 'GitHub', handle(c.profile.github), '#7ee2a0', c.profile.github],
+    ['LC', 'LeetCode', handle(c.profile.leetcode ?? ''), '#ffb14a', c.profile.leetcode ?? ''],
+    ['30', 'Book a meeting', 'Pick a time by email', '#c9a7ff', meetingLink(c)],
+  ] as const).filter((x) => x[4]);
+  tiles.forEach(([letters, label, detail, col, url], i) => {
+    const tg = at(Lv, -3.6, TZ, 'w'); tg.position.y = 1.52 + RH / 2 - 0.127 - i * 0.311;
+    rbox(1.08, 0.274, 0.04, black, 0, 0, -0.01, tg, 0.01);
+    const map = A.linkTile(letters, label, detail, col), tm = new MeshBasicMaterial({ map, color: new Color(0.72, 0.72, 0.72) });   // unlit: stays readable, never glows
+    plane(1.06, 0.254, tm, 0, 0, 0.012, 0, tg);
+    click(`link:${url}`, tg, label);
+  });
+  anchor('contact', -3.62, 1.5, 4.6, Lv);
   // bean bag + cat by the window, plants, coat rack by the door
   add(new SphereGeometry(0.6, 28, 20), std({ color: '#3b2a5c', rough: 0.95 }), -9.6, 0.28, 6.4, Lv).scale.set(1, 0.5, 1);
   const cat = at(Lv, -9.6, 6.3); cat.position.y = 0.56; cat.rotation.y = 0.8;
@@ -434,7 +472,6 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   anchor('room:gaming', -7, 1.4, -4.25, G);
   // ---- outside the front door: name plate, doorbell, doormat ----
   const outside = shell.group;
-  plane(0.42, 0.16, std({ map: A.namePlate(c.profile.name), rough: 0.3, metal: 0.6 }), -5.2, 1.62, 7.36, 0, outside);
   const bell = new Group(); bell.position.set(-4.45, 1.3, 7.34); outside.add(bell);
   rbox(0.08, 0.13, 0.025, white, 0, 0, 0, bell, 0.01);
   add(new CylinderGeometry(0.018, 0.018, 0.02, 16), new MeshBasicMaterial({ color: new Color('#ffd9a0').multiplyScalar(1.6) }), 0, 0.02, 0.015, bell, false).rotation.x = Math.PI / 2;
@@ -471,7 +508,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     if (d.b !== 'hall') continue;
     const r = ROOMS.find((x) => x.id === d.a)!;
     const north = d.at < 0;
-    const sm = new MeshBasicMaterial({ map: A.roomSign(r.name, SIGN[r.id as Exclude<RoomId, 'hall'>]), color: new Color(0.35, 0.35, 0.35) });
+    const sm = new MeshBasicMaterial({ map: A.roomSign(r.name, r.sees), color: new Color(0.35, 0.35, 0.35) });
     plane(0.9, 0.225, sm, d.c, 2.55, north ? -1.16 : 1.16, north ? 0 : Math.PI, H);
     signs.push({ mat: sm, room: r.id });
   }
@@ -488,7 +525,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   });
 
   return {
-    anchors, clickables, led, rugGlow, neon, screens, codeTex, carts, slot, skillNodes, trophies, frames, signs, rackLeds, stationGlow, wallScreens,
+    anchors, clickables, led, rugGlow, neon, screens, codeTex, carts, slot, stack: { keys: keysOut, head: drawHead }, trophies, frames, signs, rackLeds, stationGlow, wallScreens,
     doorbell: bell, clock: { tex: clockTex, draw: drawClock }, timeline,
   };
 }

@@ -32,18 +32,30 @@ export const floorTex = (kind: 'dark' | 'oak' | 'tile' | 'carpet' | 'steel'): Te
 export const roomSign = (name: string, sub: string): Texture => tex(512, 128, (g, w, h) => {
   g.fillStyle = '#0b0c10'; g.fillRect(0, 0, w, h);
   g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 3; g.strokeRect(4, 4, w - 8, h - 8);
-  g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.font = '800 44px Inter, "Segoe UI", sans-serif'; g.fillText(name, w / 2, 62);
-  g.fillStyle = '#b9c1d0'; g.font = '600 24px ui-monospace, Consolas, monospace'; g.fillText(sub, w / 2, 100);
+  g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.font = '800 50px Inter, "Segoe UI", sans-serif'; g.fillText(name, w / 2, 64, w - 30);
+  g.fillStyle = '#c9d2e2'; g.font = '600 25px Inter, "Segoe UI", sans-serif'; g.fillText(sub, w / 2, 102, w - 30);
+});
+
+/** Plate screwed onto a door: the room's name, and what you will see inside. */
+export const doorPlate = (name: string, sees: string, color: string): Texture => tex(768, 272, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1d212b'); gr.addColorStop(1, '#0f1218');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = color; g.fillRect(0, h - 12, w, 12);
+  g.fillStyle = 'rgba(255,255,255,.35)'; for (const x of [22, w - 22]) for (const y of [22, h - 34]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+  g.textAlign = 'center'; g.fillStyle = '#ffffff';
+  let size = 96; do { g.font = `800 ${size}px Inter, "Segoe UI", sans-serif`; size -= 4; } while (g.measureText(name).width > w - 90);
+  g.fillText(name, w / 2, 138);
+  g.fillStyle = '#c9d2e2'; g.font = '600 38px Inter, "Segoe UI", sans-serif'; g.fillText(sees, w / 2, 204, w - 80);
 });
 
 /** Brass name plate on the front door. */
-export const namePlate = (name: string): Texture => tex(512, 192, (g, w, h) => {
+export const namePlate = (name: string, line: string): Texture => tex(768, 272, (g, w, h) => {
   const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#e9c46a'); gr.addColorStop(0.5, '#b8892f'); gr.addColorStop(1, '#e2b85a');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  g.strokeStyle = 'rgba(60,40,10,0.6)'; g.lineWidth = 6; g.strokeRect(10, 10, w - 20, h - 20);
+  g.strokeStyle = 'rgba(60,40,10,0.6)'; g.lineWidth = 8; g.strokeRect(14, 14, w - 28, h - 28);
   g.fillStyle = '#2b1d08'; g.textAlign = 'center';
-  g.font = '800 46px Georgia, serif'; g.fillText(name, w / 2, 86);
-  g.font = '600 28px ui-monospace, Consolas, monospace'; g.fillText('FLAT 404 · NOT FOUND', w / 2, 140);
+  g.font = '800 76px Georgia, serif'; g.fillText(name, w / 2, 130, w - 80);
+  g.font = '600 36px Inter, "Segoe UI", sans-serif'; g.fillText(line, w / 2, 200, w - 80);
 });
 
 export const doormat = (): Texture => tex(512, 320, (g, w, h, r) => {
@@ -79,8 +91,6 @@ export const heightChart = (marks: string[]): Texture => tex(160, 1024, (g, w, h
   });
 });
 
-export const crtBezel = (): Texture => tex(256, 256, (g, w, h) => { g.fillStyle = '#d8d1bd'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(0, h - 40, w, 40); });
-
 /** A framed testimonial letter. Placeholder text until real quotes are added in the editor. */
 export const letter = (quote: string, who: string): Texture => tex(400, 520, (g, w, h) => {
   g.fillStyle = '#fbf7ee'; g.fillRect(0, 0, w, h);
@@ -108,28 +118,54 @@ export const rackFace = (label: string): Texture => tex(256, 640, (g, w, h, r) =
   g.fillStyle = '#e5e7eb'; g.font = '800 26px ui-monospace, Consolas, monospace'; g.textAlign = 'center'; g.fillText(label.toUpperCase().slice(0, 14), w / 2, 34);
 });
 
-/** Résumé "save file" on the coffee table. */
-export const saveFile = (name: string): Texture => tex(384, 512, (g, w, h) => {
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#111827'; g.font = '800 30px Inter, "Segoe UI", sans-serif'; g.fillText(name, 30, 60);
-  g.fillStyle = '#6b7280'; g.font = '600 18px ui-monospace, Consolas, monospace'; g.fillText('SAVE FILE · résumé.pdf', 30, 92);
-  g.fillStyle = '#e5e7eb'; for (let y = 130; y < h - 40; y += 26) g.fillRect(30, y, (y / 26) % 3 ? w - 60 : w - 140, 10);
-});
-
-export const stickyNotes = (notes: string[]): Texture => tex(768, 512, (g, w, h, r) => {
-  g.clearRect(0, 0, w, h);
-  notes.forEach((n, i) => {
-    const x = 20 + (i % 4) * 185, y = 20 + Math.floor(i / 4) * 240;
-    g.save(); g.translate(x + 85, y + 105); g.rotate((r() - 0.5) * 0.12);
-    g.fillStyle = ['#fde68a', '#a7f3d0', '#fbcfe8', '#bfdbfe'][i % 4]; g.fillRect(-85, -105, 170, 210);
-    g.fillStyle = '#1f2937'; g.font = '600 22px "Segoe Print", "Comic Sans MS", cursive'; wrap(g, n, -72, -70, 144, 26, 6);
-    g.restore();
-  });
-});
-
 export const certificate = (title: string): Texture => tex(512, 360, (g, w, h) => {
   g.fillStyle = '#fffdf6'; g.fillRect(0, 0, w, h);
   g.strokeStyle = '#c9a24a'; g.lineWidth = 10; g.strokeRect(14, 14, w - 28, h - 28);
   g.fillStyle = '#7a5a1a'; g.font = '700 28px Georgia, serif'; g.textAlign = 'center'; g.fillText('CERTIFICATE', w / 2, 80);
   g.fillStyle = '#222'; g.font = '600 26px Inter, "Segoe UI", sans-serif'; wrap(g, title, 50, 150, w - 100, 32, 3);
 });
+
+/** One key of the tech-stack wall. */
+export const keycap = (letters: string, name: string, color: string): Texture => tex(256, 256, (g, w, h) => {
+  g.fillStyle = color; g.fillRect(0, 0, w, h);
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.28)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.22)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#0a0d14'; g.textAlign = 'center';
+  g.font = '800 104px Inter, "Segoe UI", sans-serif'; g.fillText(letters, w / 2, 142, w - 30);
+  let size = 40; do { g.font = `700 ${size}px Inter, "Segoe UI", sans-serif`; size -= 2; } while (size > 24 && g.measureText(name).width > w - 24);
+  g.fillText(name, w / 2, 212, w - 20);
+});
+
+/** Back plate of the tech-stack wall, with a label for each row. Row centres are given from 0 (top) to 1. */
+export const stackPlate = (rows: { name: string; y: number }[], aspect: number): Texture => tex(1280, Math.round(1280 / aspect), (g, w, h) => {
+  g.fillStyle = '#12151d'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1a1e29'; rows.forEach((r) => { g.beginPath(); g.roundRect(16, r.y * h - h * 0.098, w - 32, h * 0.196, 18); g.fill(); });
+  g.fillStyle = '#dfe5f0'; g.font = '700 40px Inter, "Segoe UI", sans-serif'; g.textBaseline = 'middle';
+  rows.forEach((r) => { const [a, ...b] = r.name.split(' and '); g.fillText(a + (b.length ? ' and' : ''), 44, r.y * h - (b.length ? 24 : 0)); if (b.length) g.fillText(b.join(' and '), 44, r.y * h + 26); });
+  g.textBaseline = 'alphabetic';
+});
+
+/** A clickable link plaque on the contact wall. */
+export const linkTile = (letters: string, label: string, detail: string, color: string): Texture => tex(768, 184, (g, w, h) => {
+  g.fillStyle = '#141822'; g.fillRect(0, 0, w, h);
+  g.fillStyle = color; g.fillRect(0, 0, h, h);
+  g.fillStyle = '#0a0d14'; g.textAlign = 'center'; g.font = '800 84px Inter, "Segoe UI", sans-serif'; g.fillText(letters, h / 2, 122, h - 24);
+  g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = '800 60px Inter, "Segoe UI", sans-serif'; g.fillText(label, h + 34, 86, w - h - 60);
+  g.fillStyle = '#b9c4d6'; g.font = '500 36px Inter, "Segoe UI", sans-serif'; g.fillText(detail, h + 34, 140, w - h - 60);
+});
+
+/** The résumé as a page, drawn from the site's own content. Used until the picture of the real PDF loads. */
+export const resumeSheet = (r: { name: string; line: string; parts: { title: string; lines: string[] }[] }): Texture => tex(1024, 1448, (g, w, h) => {
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#111'; g.textAlign = 'center'; g.font = '700 60px Georgia, serif'; g.fillText(r.name, w / 2, 110);
+  g.font = '400 27px Georgia, serif'; g.fillText(r.line, w / 2, 156, w - 120); g.textAlign = 'left';
+  let y = 230;
+  for (const p of r.parts) {
+    if (y > h - 120) break;
+    g.fillStyle = '#111'; g.font = '700 34px Georgia, serif'; g.fillText(p.title, 70, y); g.fillRect(70, y + 14, w - 140, 2); y += 54;
+    g.font = '400 25px Georgia, serif'; for (const l of p.lines) { if (y > h - 60) break; g.fillText(l, 70, y, w - 140); y += 36; }
+    y += 26;
+  }
+});
+
+export const wallTitle = (text: string): Texture => tex(1024, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '800 72px Inter, "Segoe UI", sans-serif'; g.fillText(text, 4, 90, w - 8); });

@@ -2,11 +2,11 @@
  * The apartment floor plan (metres). x: -10.5 (left) … +10.5 (right); z: -7.25 (back) … +7.25 (front door side).
  *
  *   ┌──────────┬──────────┬──────────┐ z=-7.25
- *   │ gaming   ◄► study   ◄► lab      │
+ *   │ about me ◄► study   ◄► project  │  ids: gaming, study, lab
  *   ├──door────┴──door────┴──door────┤ z=-1.25
  *   │            hallway              │
  *   ├──door────┬──door────┬──door────┤ z= 1.25
- *   │ living   │ server   │ trophy   │
+ *   │ contact  │ github   │ leaders  │  ids: living, server, trophy
  *   └─FRONT────┴──────────┴──────────┘ z= 7.25
  */
 export type RoomId = 'living' | 'hall' | 'gaming' | 'study' | 'lab' | 'server' | 'trophy';
@@ -14,6 +14,8 @@ export type RoomId = 'living' | 'hall' | 'gaming' | 'study' | 'lab' | 'server' |
 export interface RoomDef {
   id: RoomId;
   name: string;
+  /** What a visitor will find there. Shown under the name on every door plate. */
+  sees: string;
   x0: number; x1: number; z0: number; z1: number;
   floor: 'wood' | 'dark' | 'oak' | 'tile' | 'carpet' | 'steel';
   paint: string;
@@ -27,13 +29,13 @@ export const DOOR_W = 1.0;
 export const DOOR_H = 2.2;
 
 export const ROOMS: RoomDef[] = [
-  { id: 'gaming', name: 'GAMING ROOM', x0: -10.5, x1: -3.5, z0: -7.25, z1: -1.25, floor: 'dark', paint: '#1b1d2b', light: '#b9a3ff' },
-  { id: 'study', name: 'STUDY', x0: -3.5, x1: 3.5, z0: -7.25, z1: -1.25, floor: 'oak', paint: '#3a3228', light: '#ffd9a8' },
-  { id: 'lab', name: 'PROJECT LAB', x0: 3.5, x1: 10.5, z0: -7.25, z1: -1.25, floor: 'tile', paint: '#161a22', light: '#cfe0ff' },
-  { id: 'hall', name: 'HALLWAY', x0: -10.5, x1: 10.5, z0: -1.25, z1: 1.25, floor: 'wood', paint: '#2c2a2f', light: '#ffe3c2' },
-  { id: 'living', name: 'LIVING ROOM', x0: -10.5, x1: -3.5, z0: 1.25, z1: 7.25, floor: 'wood', paint: '#2f2a33', light: '#ffd7a8' },
-  { id: 'server', name: 'SERVER CLOSET', x0: -3.5, x1: 3.5, z0: 1.25, z1: 7.25, floor: 'steel', paint: '#10151a', light: '#b6ffd4' },
-  { id: 'trophy', name: 'TROPHY LOUNGE', x0: 3.5, x1: 10.5, z0: 1.25, z1: 7.25, floor: 'carpet', paint: '#2a2116', light: '#ffe2a0' },
+  { id: 'gaming', name: 'ABOUT ME ROOM', sees: 'WHO I AM', x0: -10.5, x1: -3.5, z0: -7.25, z1: -1.25, floor: 'dark', paint: '#1b1d2b', light: '#b9a3ff' },
+  { id: 'study', name: 'STUDY ROOM', sees: 'MY TECH STACK', x0: -3.5, x1: 3.5, z0: -7.25, z1: -1.25, floor: 'oak', paint: '#3a3228', light: '#ffd9a8' },
+  { id: 'lab', name: 'PROJECT ROOM', sees: 'WHAT I HAVE BUILT', x0: 3.5, x1: 10.5, z0: -7.25, z1: -1.25, floor: 'tile', paint: '#161a22', light: '#cfe0ff' },
+  { id: 'hall', name: 'HALLWAY', sees: 'TO THE OTHER ROOMS', x0: -10.5, x1: 10.5, z0: -1.25, z1: 1.25, floor: 'wood', paint: '#2c2a2f', light: '#ffe3c2' },
+  { id: 'living', name: 'CONTACT ROOM', sees: 'RÉSUMÉ AND LINKS', x0: -10.5, x1: -3.5, z0: 1.25, z1: 7.25, floor: 'wood', paint: '#2f2a33', light: '#ffd7a8' },
+  { id: 'server', name: 'GITHUB ROOM', sees: 'MY LIVE CODING ACTIVITY', x0: -3.5, x1: 3.5, z0: 1.25, z1: 7.25, floor: 'steel', paint: '#10151a', light: '#b6ffd4' },
+  { id: 'trophy', name: 'LEADERSHIP ROOM', sees: 'TEAMS AND EVENTS I RUN', x0: 3.5, x1: 10.5, z0: 1.25, z1: 7.25, floor: 'carpet', paint: '#2a2116', light: '#ffe2a0' },
 ];
 export const room = (id: RoomId) => ROOMS.find((r) => r.id === id)!;
 
