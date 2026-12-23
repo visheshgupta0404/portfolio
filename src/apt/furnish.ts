@@ -7,6 +7,7 @@ import type { Content } from '../data/types';
 import * as T from '../game/textures';
 import { swapPicture } from '../game/paint';
 import type { WallPicture } from './sharp';
+import { fitDetail, type LinkWall } from './linkwall';
 import { resumePicture } from './acts';
 import { codeScreen, whiteboard, woodFloor } from '../workshop/textures';
 import * as A from './textures';
@@ -50,6 +51,7 @@ export interface Furniture {
   /** Pictures with small text, by stop: laid over the wall in full sharpness while the camera rests there. */
   sharp: Record<string, WallPicture>;
   doorbell: Object3D;
+  linkWall: LinkWall;
   clock: { tex: CanvasTexture; draw(): void };
   /** Timeline entries shown on the hallway frames (also used by the Essentials page). */
   timeline: { year: string; title: string }[];
@@ -439,7 +441,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   add(new CylinderGeometry(0.07, 0.08, 0.14, 24), fabric, 0, 0.845, 0, spk);
   const ring = add(new TorusGeometry(0.06, 0.008, 8, 24), new MeshBasicMaterial({ color: new Color('#38bdf8').multiplyScalar(2) }), 0, 0.92, 0, spk, false); ring.rotation.x = Math.PI / 2;
   click('speaker', spk, 'Smart speaker: ask for directions');
-  // the contact wall: résumé on the left, one plaque per link on the right
+  // the contact wall: resume on the left, one plaque per link on the right
   const RZ = 4.0, TZ = 5.16, RW = 1.06, RH = RW * 1.414;
   const pdf = c.profile.resume;
   const cv = at(Lv, -3.6, RZ, 'w'); cv.position.y = 1.52;
@@ -458,9 +460,9 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   if (pic) new TextureLoader().load(pic, (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 16; swapPicture(cvM, t); }, undefined, () => { /* keep the drawn page */ });
   const sheet = plane(RW, RH, cvM, 0, 0, 0.012, 0, cv);
   if (pic) sharp.player2 = { mesh: sheet, w: RW, h: RH, src: pic };
-  click('resume', sheet, pdf ? 'Read my résumé' : 'Open my one-page résumé');
-  const tag = (text: string, z: number, w: number) => plane(w, w / 8, new MeshBasicMaterial({ map: A.wallTitle(text), transparent: true, color: new Color(0.74, 0.74, 0.74) }), -3.61, 2.43, z, -Math.PI / 2, Lv);
-  tag('My résumé', RZ, RW); tag('Find me here', TZ, 1.06);
+  click('resume', sheet, pdf ? 'Read my resume' : 'Open my one-page resume');
+  const tag = (text: string, z: number, w: number) => plane(w, w / 8, new MeshBasicMaterial({ map: A.wallTitle(text), transparent: true, color: new Color(0.82, 0.82, 0.82) }), -3.61, 2.43, z, -Math.PI / 2, Lv);
+  const headResume = tag('My resume', RZ, RW), headLinks = tag('Find me here', TZ, 1.06);
   const handle = (u: string) => u.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
   const tiles = ([
     ['Email', c.profile.email, `mailto:${c.profile.email}`],
@@ -469,10 +471,17 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     ['LeetCode', handle(c.profile.leetcode ?? ''), c.profile.leetcode ?? ''],
     ['Book a meeting', 'Pick a time by email', meetingLink(c)],
   ] as const).filter((x) => x[2]);
+  const measure = document.createElement('canvas').getContext('2d')!;
+  const detailSize = fitDetail(tiles.map((x) => x[1]), (s, size) => { measure.font = `500 ${size}px Inter, "Segoe UI", sans-serif`; return measure.measureText(s).width; });
+  // the same texts as real text, laid over the wall while the camera rests here (1000 units per metre)
+  const WX = RZ - RW / 2, WW = TZ + 0.53 - WX, TOP = 2.5, WH = 1.76, wallSpot = plane(WW, WH, new MeshBasicMaterial(), -3.612, TOP - WH / 2, WX + WW / 2, -Math.PI / 2, Lv); wallSpot.visible = false; wallSpot.raycast = () => {};
+  const head = (text: string, z: number) => ({ text, x: (z - 0.53 - WX) * 1000 + 4.1, y: (TOP - 2.43 - 0.06625) * 1000 + 93.2, size: 74.5 });
+  const linkWall: LinkWall = { mesh: wallSpot, w: WW, h: WH, heads: [head('My resume', RZ), head('Find me here', TZ)], tiles: [], detailSize, hide: [headResume, headLinks] };
   tiles.forEach(([label, detail, url], i) => {
     const tg = at(Lv, -3.6, TZ, 'w'); tg.position.y = 1.52 + RH / 2 - 0.127 - i * 0.311;
     rbox(1.08, 0.274, 0.04, black, 0, 0, -0.01, tg, 0.01);
-    const map = A.linkTile(label, detail, iconOfUrl(url) ?? '/icons/web.svg'), tm = new MeshBasicMaterial({ map, color: new Color(0.72, 0.72, 0.72) });   // unlit: stays readable, never glows
+    const icon = iconOfUrl(url) ?? '/icons/web.svg'; linkWall.tiles.push({ x: (TZ - 0.53 - WX) * 1000, y: (TOP - tg.position.y - 0.127) * 1000, w: 1060, label, detail, icon });
+    const map = A.linkTile(label, detail, icon, detailSize), tm = new MeshBasicMaterial({ map, color: new Color(0.82, 0.82, 0.82) });   // unlit: stays readable, never glows
     plane(1.06, 0.254, tm, 0, 0, 0.012, 0, tg);
     click(`link:${url}`, tg, label);
   });
@@ -553,6 +562,6 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
 
   return {
     anchors, clickables, led, rugGlow, neon, screens, codeTex, carts, slot, stack: { keys: keysOut, head: drawHead }, trophies, frames, signs, rackLeds, stationGlow, wallScreens, workScreen, sharp,
-    doorbell: bell, clock: { tex: clockTex, draw: drawClock }, timeline,
+    doorbell: bell, linkWall, clock: { tex: clockTex, draw: drawClock }, timeline,
   };
 }

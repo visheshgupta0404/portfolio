@@ -29,7 +29,7 @@ export function renderResume(c: Content, origin: string): string {
   <p class="plinks">${[a(x.live, 'Live demo'), a(x.github, 'Code')].filter(Boolean).join(' · ')}</p>
 </article>`;
   const links = [a(`mailto:${p.email}`, p.email), a(p.linkedin, 'LinkedIn'), a(p.github, 'GitHub'), p.leetcode ? a(p.leetcode, 'LeetCode') : ''].filter(Boolean).join(' · ');
-  const resume = href(p.resume) ? `<a class="btn primary" href="${esc(href(p.resume))}" download>Download résumé (PDF)</a>` : '';
+  const resume = href(p.resume) ? `<a class="btn primary" href="${esc(href(p.resume))}" download>Download resume (PDF)</a>` : '';
   const tech = [...new Set(shown.flatMap((x) => x.tech))];
   const section = (id: string, title: string, inner: string) => (inner ? `<section id="${id}"><h2>${esc(title)}</h2>${inner}</section>` : '');
   const summary = [p.tagline, ...(c.chapters.find((x) => x.slug === 'curious')?.body.slice(0, 1) ?? [])].filter(Boolean).map((x) => `<p>${esc(x)}</p>`).join('');

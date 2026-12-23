@@ -176,21 +176,14 @@ export const quest = (lines: string[]): Texture => tex(768, 512, (g, w, h) => {
   lines.forEach((l) => { y += wrap(g, `☐ ${l}`, 40, y, w - 80, 40, 3) * 40 + 12; });
 });
 
-/** This month's real calendar, with today marked. */
+/** A clean day calendar with today's real date: month, a big number, weekday. Readable from across the room. */
 export const calendar = (d = new Date()): Texture => tex(800, 960, (g, w, h) => {
-  g.fillStyle = '#fafafa'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#e0245e'; g.fillRect(0, 0, w, 180);
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `800 84px ${FONT}`; g.fillText(`${d.toLocaleString('en', { month: 'long' }).toUpperCase()} ${d.getFullYear()}`, w / 2, 94, w - 60);
-  const y0 = d.getFullYear(), m = d.getMonth(), first = new Date(y0, m, 1).getDay(), days = new Date(y0, m + 1, 0).getDate(), col = (w - 60) / 7;
-  const rows = Math.ceil((first + days) / 7), row = (h - 300) / rows;
-  g.font = `700 36px ${FONT}`;
-  ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach((t, i) => { g.fillStyle = i ? '#7a8091' : '#e0245e'; g.fillText(t, 30 + (i + 0.5) * col, 234); });
-  for (let n = 1; n <= days; n++) {
-    const i = first + n - 1, x = 30 + ((i % 7) + 0.5) * col, y = 280 + (Math.floor(i / 7) + 0.5) * row, today = n === d.getDate();
-    if (today) { g.fillStyle = '#e0245e'; g.beginPath(); g.arc(x, y, 50, 0, 7); g.fill(); }
-    g.fillStyle = today ? '#fff' : i % 7 ? '#2b2f3a' : '#e0245e'; g.font = `${today ? 800 : 600} ${today ? 54 : 48}px ${FONT}`; g.fillText(String(n), x, y + 3);
-  }
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#e0245e'; g.fillRect(0, 0, w, 236);
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#fff'; g.font = `800 128px ${FONT}`; g.fillText(d.toLocaleString('en', { month: 'long' }).toUpperCase(), w / 2, 164, w - 90);
+  g.fillStyle = '#171a22'; g.font = `800 500px ${FONT}`; g.fillText(String(d.getDate()), w / 2, 700);
+  g.fillStyle = '#4a5162'; g.font = `700 112px ${FONT}`; g.fillText(d.toLocaleString('en', { weekday: 'long' }), w / 2, 876, w - 90);
 });
 
 /** The time on the wall clock, 12-hour. */

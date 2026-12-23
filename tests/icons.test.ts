@@ -23,7 +23,7 @@ describe('logos', () => {
   });
 });
 
-describe('résumé check', () => {
+describe('resume check', () => {
   it('spots phone numbers however they are written', () => {
     expect(findPhone('Vishesh | +91 98765 43210 | a@b.co')).toBe('919876543210'); expect(findPhone('(987) 654-3210')).toBe('9876543210'); expect(findPhone('9876543210')).toBe('9876543210');
   });

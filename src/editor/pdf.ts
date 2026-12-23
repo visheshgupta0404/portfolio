@@ -2,7 +2,7 @@ import * as pdfjs from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { findPhone } from './phone';
 
-/** Reads a résumé on this device: its first page as a picture for the wall, and any phone number it shows. Loaded only when a PDF is chosen. */
+/** Reads a resume on this device: its first page as a picture for the wall, and any phone number it shows. Loaded only when a PDF is chosen. */
 export async function readResume(file: File): Promise<{ page: Blob | null; phone: string | null; pages: number }> {
   pdfjs.GlobalWorkerOptions.workerSrc = worker;
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), useSystemFonts: true });

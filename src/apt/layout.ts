@@ -33,7 +33,7 @@ export const ROOMS: RoomDef[] = [
   { id: 'study', name: 'STUDY ROOM', sees: 'MY TECH STACK', x0: -3.5, x1: 3.5, z0: -7.25, z1: -1.25, floor: 'oak', paint: '#3a3228', light: '#ffd9a8' },
   { id: 'lab', name: 'PROJECT ROOM', sees: 'WHAT I HAVE BUILT', x0: 3.5, x1: 10.5, z0: -7.25, z1: -1.25, floor: 'tile', paint: '#161a22', light: '#cfe0ff' },
   { id: 'hall', name: 'HALLWAY', sees: 'TO THE OTHER ROOMS', x0: -10.5, x1: 10.5, z0: -1.25, z1: 1.25, floor: 'wood', paint: '#2c2a2f', light: '#ffe3c2' },
-  { id: 'living', name: 'CONTACT ROOM', sees: 'RÉSUMÉ AND LINKS', x0: -10.5, x1: -3.5, z0: 1.25, z1: 7.25, floor: 'wood', paint: '#2f2a33', light: '#ffd7a8' },
+  { id: 'living', name: 'CONTACT ROOM', sees: 'RESUME AND LINKS', x0: -10.5, x1: -3.5, z0: 1.25, z1: 7.25, floor: 'wood', paint: '#2f2a33', light: '#ffd7a8' },
   { id: 'server', name: 'GITHUB ROOM', sees: 'MY LIVE CODING ACTIVITY', x0: -3.5, x1: 3.5, z0: 1.25, z1: 7.25, floor: 'steel', paint: '#10151a', light: '#b6ffd4' },
   { id: 'trophy', name: 'LEADERSHIP ROOM', sees: 'TEAMS AND EVENTS I RUN', x0: 3.5, x1: 10.5, z0: 1.25, z1: 7.25, floor: 'carpet', paint: '#2a2116', light: '#ffe2a0' },
 ];

@@ -145,6 +145,6 @@ describe('rooms and tech stack', () => {
   });
   it('the last stop offers the r\u00e9sum\u00e9 and every link', () => {
     const links = buildAptActs({ ...c, profile: { ...c.profile, resume: '/files/cv.pdf' } }).at(-1)!.steps[0].blocks.find((b) => b.t === 'links');
-    expect(links?.t === 'links' && links.items.map((x) => x.label)).toEqual(['Read my résumé', 'Email', 'Book a meeting', 'LinkedIn', 'GitHub', 'LeetCode']);
+    expect(links?.t === 'links' && links.items.map((x) => x.label)).toEqual(['Read my resume', 'Email', 'Book a meeting', 'LinkedIn', 'GitHub', 'LeetCode']);
   });
 });
