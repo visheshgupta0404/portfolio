@@ -1,6 +1,7 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
 import type { GithubStats } from '../data/types';
 import { calendarStats, monthLabels } from '../data/calendar';
+import { CPU } from '../game/paint';
 
 const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
 export const SHADES = ['#1b2430', '#0e5a31', '#148a45', '#2fbf5f', '#5cf08a'];
@@ -8,7 +9,7 @@ export const SHADES = ['#1b2430', '#0e5a31', '#148a45', '#2fbf5f', '#5cf08a'];
 /** The GitHub room's wall: the real contribution graph, drawn once when the data arrives. */
 export function createGithubBoard() {
   const W = 2048, H = 1152, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', CPU)!;
   const texture = new CanvasTexture(c); texture.colorSpace = SRGBColorSpace; texture.anisotropy = 16;
   texture.minFilter = LinearMipmapLinearFilter; texture.magFilter = LinearFilter;
   const text = (s: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = 'left') => { g.font = `${font} ${FONT}`; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); };

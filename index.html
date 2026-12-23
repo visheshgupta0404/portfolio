@@ -12,16 +12,15 @@
 <body class="g at-door">
   <a class="skip a-skip" href="/resume">Skip to the essentials (no 3D)</a>
   <canvas id="g-gl" aria-hidden="true"></canvas>
-  <div id="a-boot" class="a-boot" role="status" aria-live="polite">
-    <p class="a-boot-os">VISHESH GUPTA</p>
-    <ul class="a-boot-list">
-      <li>loading profile.json</li>
-      <li>building apartment.map</li>
-      <li>furnishing rooms.dll</li>
-      <li>opening the door</li>
-    </ul>
-    <div class="a-boot-bar"><span></span></div>
-    <a class="a-boot-skip" href="/resume">In a hurry? One-page summary</a>
+  <div id="a-night" class="a-night" aria-hidden="true"></div>
+  <div id="a-boot" class="a-boot">
+    <canvas id="a-film-3d" class="a-film" aria-hidden="true"></canvas><canvas id="a-film" class="a-film" aria-hidden="true"></canvas>
+    <div class="a-boot-foot">
+      <p role="status">Loading Vishesh Gupta’s portfolio <b id="a-boot-n" aria-hidden="true">0%</b></p>
+      <a class="a-boot-link" href="/resume">In a hurry? One-page summary</a>
+      <button id="a-boot-go" class="a-boot-link" type="button">Skip intro</button>
+      <div class="a-boot-bar" aria-hidden="true"><span id="a-boot-bar"></span></div>
+    </div>
   </div>
   <header class="g-hud">
     <span class="brand a-brand" aria-hidden="true">VG</span>
@@ -32,7 +31,7 @@
     <button id="g-sound" class="g-btn" type="button" aria-pressed="true">♪ ON</button>
   </header>
   <div id="g-intro" class="g-intro a-intro">
-    <p class="g-press">PORTFOLIO</p><h1></h1><p></p>
+    <h1><b>Vishesh</b> <b>Gupta</b></h1><i class="a-line" aria-hidden="true"></i><p class="g-press">PORTFOLIO</p><p class="a-role">Software Developer · B.Tech CSE '28</p>
     <div class="a-choose">
       <button id="a-start" class="a-btn primary" type="button">▶ Play the tour <small id="a-mins"></small></button>
       <button id="a-projects" class="a-btn" type="button">See my projects</button>
@@ -50,6 +49,6 @@
   <div id="g-toast" class="g-toast" role="status"></div>
   <div id="a-dip" class="a-dip" aria-hidden="true"></div>
   <div id="g-scroll" class="g-scroll"></div>
-  <script type="module" src="/src/apt/main.ts"></script>
+  <script type="module" src="/src/intro/start.ts"></script>
 </body>
 </html>

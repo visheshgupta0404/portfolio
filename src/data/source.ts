@@ -65,3 +65,7 @@ export async function loadContent(): Promise<Content & { source: ContentSource }
     return { ...sanitize(await getJson('/content.json', 8000)), source: 'fallback' };
   }
 }
+
+let once: ReturnType<typeof loadContent> | null = null;
+/** The same content for the opening and for the tour, asked for once. */
+export const contentOnce = () => (once ??= loadContent());
