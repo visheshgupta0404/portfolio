@@ -1,4 +1,5 @@
 import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
+import { CPU } from './paint';
 import { wrap } from './textures';
 import type { Act } from './acts';
 
@@ -12,15 +13,26 @@ const W = 1024, H = 576;
 const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
 const MONO = 'ui-monospace, "Cascadia Code", Consolas, monospace';
 
-export function createScreen() {
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d')!;
+/** Both halves of the blink are painted once and then only swapped, so blinking costs nothing. `texture` is the one to show after `draw`. */
+export function createBlinkingScreen() {
+  const pair = [createScreen(true), createScreen(true)];
+  return {
+    texture: pair[0].texture,
+    draw(a: Act, hp: number, blink: boolean, weeks: number[] | null) { const s = pair[blink ? 0 : 1]; s.draw(a, hp, blink, weeks); return (this.texture = s.texture); },
+    both(a: Act, hp: number) { pair.forEach((s, i) => s.draw(a, hp, i === 0, null)); return pair.map((s) => s.texture); },
+  };
+}
+
+export function createScreen(steady = false) {
+  const K = steady ? 1.5 : 1, c = document.createElement('canvas'); c.width = W * K; c.height = H * K;
+  const g = c.getContext('2d', CPU)!; g.scale(K, K);
   const texture = new CanvasTexture(c); texture.colorSpace = SRGBColorSpace;
   // Redrawn live: skip mipmaps, rebuilding them on every upload is what made frames hitch.
-  texture.generateMipmaps = false; texture.minFilter = LinearFilter;
+  // Painted once and then left alone (steady), they are what keeps small letters clean.
+  if (steady) texture.anisotropy = 16; else { texture.generateMipmaps = false; texture.minFilter = LinearFilter; }
   let key = '';
 
-  const scan = () => { for (let y = 0; y < H; y += 4) { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, y, W, 2); } };
+  const scan = () => { if (steady) return; for (let y = 0; y < H; y += 4) { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, y, W, 2); } };
 
   /** Draw act `a` (hp = boss health 0..1, blink toggles every half second). Only redraws when something changed. */
   function draw(a: Act, hp: number, blink: boolean, weeks: number[] | null) {
@@ -32,10 +44,10 @@ export function createScreen() {
       case 'menu': {
         const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#1b0f3a'); grd.addColorStop(1, '#05030c');
         g.fillStyle = grd; g.fillRect(0, 0, W, H);
-        g.fillStyle = '#fff'; g.font = `italic 900 96px ${FONT}`; g.textAlign = 'center'; g.fillText('VISHESH GUPTA', W / 2, 220, W - 80);
-        g.font = `700 34px ${MONO}`; g.fillStyle = blink ? '#ffd34d' : 'rgba(255,211,77,.25)'; g.fillText('PRESS START', W / 2, 330);
-        g.font = `500 26px ${MONO}`; g.fillStyle = '#b9a8ff';
-        ['▶ STORY MODE', '  SPEEDRUN', '  RECRUITER MODE'].forEach((t, i) => g.fillText(t, W / 2, 410 + i * 40));
+        g.fillStyle = '#fff'; g.font = `italic 900 112px ${FONT}`; g.textAlign = 'center'; g.fillText('VISHESH GUPTA', W / 2, 190, W - 80);
+        g.font = `800 56px ${MONO}`; g.fillStyle = blink ? '#ffd34d' : 'rgba(255,211,77,.25)'; g.fillText('PRESS START', W / 2, 305);
+        g.font = `700 44px ${MONO}`; g.fillStyle = '#c9bbff';
+        ['▶ STORY MODE', 'SPEEDRUN', 'RECRUITER MODE'].forEach((t, i) => g.fillText(t, W / 2, 395 + i * 58));
         break;
       }
       case 'pixel': {

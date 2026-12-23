@@ -9,9 +9,10 @@ import { CPU, swapPicture } from '../game/paint';
 import type { WallPicture } from './sharp';
 import { fitDetail, type LinkWall } from './linkwall';
 import { resumePicture } from './acts';
-import { codeScreen, whiteboard, woodFloor } from '../workshop/textures';
+import { codeScreen, walnut as walnutTex, whiteboard } from '../workshop/textures';
+import { SHELF, armchair, buildChair, buildDesk, buildShelf, curtain, pool, wash, plant as growPlant, slatWall, type Chair, type Kit, type PlantKind } from './setup';
 import * as A from './textures';
-import { DOORS, ROOMS, type RoomId } from './layout';
+import { DOORS, ROOMS, room, type RoomId } from './layout';
 import { meetingLink, type AptAct } from './acts';
 import { capOf, groupSkills, shownExperience, shownProjects, shownWork, station, techOf, uses } from './stack';
 import type { Shell } from './shell';
@@ -51,11 +52,25 @@ export interface Furniture {
   /** Pictures with small text, by stop: laid over the wall in full sharpness while the camera rests there. */
   sharp: Record<string, WallPicture>;
   doorbell: Object3D;
+  /** Fetches the picture of the resume: the largest picture and the last one you get to, so it lets everything else go first. */
+  loadResume: () => void;
   linkWall: LinkWall;
   clock: { tex: CanvasTexture; draw(): void };
+  /** The chair he gets up from: the part that turns, and the wheels below it. */
+  chair: Chair;
+  /** Turning fans and drifting wax. */
+  fans: Object3D[]; blobs: Object3D[];
   /** Timeline entries shown on the hallway frames (also used by the Essentials page). */
   timeline: { year: string; title: string }[];
 }
+
+/** The hallway runner: a woven border and a quiet diamond pattern. */
+const hallRunner = () => T.tex(2048, 256, (g, w, h, r) => {
+  g.fillStyle = '#4c2f38'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(214,170,120,.32)'; g.lineWidth = 2.5; for (let x = -h; x < w + h; x += 64) { g.beginPath(); g.moveTo(x, 40); g.lineTo(x + 176, h - 40); g.moveTo(x + 176, 40); g.lineTo(x, h - 40); g.stroke(); }
+  for (let i = 0; i < 26000; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,230,210,.05)' : 'rgba(0,0,0,.10)'; g.fillRect(r() * w, r() * h, 1.5, 3); }
+  for (const [y, t, c] of [[0, 14, '#2c1a21'], [20, 5, '#c39a64'], [32, 2.5, '#c39a64']] as const) { g.fillStyle = c; g.fillRect(0, y, w, t); g.fillRect(0, h - y - t, w, t); }
+}, 9, [7.5, 1]);
 
 export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const anchors: Record<string, Object3D> = {};
@@ -73,8 +88,11 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     if (!g) boxes.set(key, (g = new RoundedBoxGeometry(w, h, d, 3, r)));
     return g;
   };
-  const rbox = (w: number, h: number, d: number, m: Material, x: number, y: number, z: number, parent: Object3D, r = 0.02) =>
-    add(rounded(w, h, d, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m, x, y, z, parent);
+  const sameBox = new Map<string, ReturnType<typeof rounded>>();   // the same box is only worked out once
+  const rbox = (w: number, h: number, d: number, m: Material, x: number, y: number, z: number, parent: Object3D, r = 0.02) => {
+    const k = `${w},${h},${d},${r}`; let g = sameBox.get(k); if (!g) sameBox.set(k, g = rounded(w, h, d, Math.min(r, w / 2.1, h / 2.1, d / 2.1)));
+    return add(g, m, x, y, z, parent);
+  };
   const box = (w: number, h: number, d: number, m: Material, x: number, y: number, z: number, parent: Object3D, shadow = true) => add(new BoxGeometry(w, h, d), m, x, y, z, parent, shadow);
   const plane = (w: number, h: number, m: Material, x: number, y: number, z: number, ry: number, parent: Object3D) => {
     const p = add(new PlaneGeometry(w, h), m, x, y, z, parent, false); p.rotation.y = ry; return p;
@@ -89,6 +107,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const black = std({ color: '#121318', rough: 0.45, metal: 0.4 });
   const metal = std({ color: '#9aa1ad', rough: 0.3, metal: 0.85 });
   const walnut = std({ color: '#5a3b26', rough: 0.55 });
+  const walnutM = std({ color: '#b98a66', map: walnutTex(), rough: 0.5 });
   const oak = std({ color: '#a27b52', rough: 0.6 });
   const white = std({ color: '#e9e6df', rough: 0.6 });
   const fabric = std({ color: '#3d4452', rough: 1 });
@@ -98,10 +117,8 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const scr = () => new MeshBasicMaterial({ color: new Color(1.1, 1.1, 1.1) });
   const screens = { gaming: scr(), lab: scr(), trophy: scr(), server: scr() };
   const projects = shownProjects(c), work = shownExperience(c), allWork = shownWork(c);
-  const plant = (parent: Object3D, x: number, z: number, s = 1) => {
-    add(new CylinderGeometry(0.16 * s, 0.12 * s, 0.32 * s, 16), std({ color: '#c2683d', rough: 0.8 }), x, 0.16 * s, z, parent);
-    for (let i = 0; i < 5; i++) add(new SphereGeometry((0.2 + (i % 2) * 0.05) * s, 12, 10), std({ color: i % 2 ? '#2f7a3a' : '#3c8f46', rough: 0.9 }), x + Math.cos(i * 1.3) * 0.12 * s, (0.5 + i * 0.12) * s, z + Math.sin(i * 1.3) * 0.12 * s, parent);
-  };
+  const plant = (parent: Object3D, x: number, z: number, s = 1, kind: PlantKind = 'broad', pot = '#b9653f', seed = 1) => growPlant(add, parent, x, 0, z, s, kind, pot, seed);
+  const kit: Kit = { led, black, metal, walnut: walnutM, glass, put: add };
   const rug = (parent: Object3D, x: number, z: number, w: number, d: number, m: Material) => { const p = plane(w, d, m, x, 0.006, z, 0, parent); p.rotation.x = -Math.PI / 2; return p; };
 
   // ============ ABOUT ME ROOM (x −10.5…−3.5, z −7.25…−1.25) ============
@@ -111,64 +128,31 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   box(0.03, 0.03, 5.9, led, -3.6, 3.12, -4.25, G, false);
   const rugGlow = new MeshStandardMaterial({ map: T.rugBase(), roughness: 1, emissive: new Color('#8b5cf6'), emissiveMap: T.rugMask(), emissiveIntensity: 1.4 });
   rug(G, -7, -4.1, 3.8, 2.6, rugGlow);
-  // battle station
-  const DZ = -6.75, DX = -7.4;
-  rbox(2.7, 0.06, 0.9, black, DX, 0.76, DZ, G);
-  for (const x of [DX - 1.3, DX + 1.3]) rbox(0.06, 0.73, 0.8, black, x, 0.365, DZ, G, 0.01);
-  box(2.6, 0.02, 0.02, led, DX, 0.72, DZ + 0.44, G, false);
-  box(2.8, 0.02, 0.02, led, DX, 1.3, -7.14, G, false);
-  rbox(1.4, 0.006, 0.45, std({ color: '#0d0e12', rough: 1 }), DX + 0.15, 0.793, DZ + 0.25, G, 0.003);
-  rbox(0.78, 0.03, 0.25, black, DX - 0.05, 0.81, DZ + 0.22, G, 0.01);
-  const keys = plane(0.74, 0.21, led, DX - 0.05, 0.827, DZ + 0.22, 0, G); keys.rotation.x = -Math.PI / 2;
-  rbox(0.07, 0.035, 0.12, black, DX + 0.6, 0.81, DZ + 0.25, G, 0.02);
+  // what those strips do to the walls, the floor and the slats
+  const V0 = '#8b5cf6';
+  wash(G, V0, 0.42, -7, -7.142, 6.9, 0); wash(G, V0, 0.36, -10.41, -4.25, 5.9, Math.PI / 2); wash(G, V0, 0.36, -3.59, -4.25, 5.9, -Math.PI / 2);
+  wash(G, V0, 0.55, -7.41, -7.118, 3.3, 0, 0.86, -0.75); plane(4.6, 1.9, pool('#ff4fd8', 0.34), -7.4, 2.60, -7.139, 0, G);
+  const spill = plane(5.6, 4.2, pool(V0, 0.20), -7, 0.011, -4.1, 0, G); spill.rotation.x = -Math.PI / 2; spill.receiveShadow = false;
+  curtain(kit, G, -5.42, -4.92, -10.30, 0.03, 2.82, '#4a3f63'); curtain(kit, G, -3.08, -2.62, -10.30, 0.03, 2.82, '#4a3f63');
+  add(new CylinderGeometry(0.014, 0.014, 3.0, 12), black, -10.30, 2.84, -4.02, G).rotation.x = Math.PI / 2;
+  // battle station: desk, computer, chair
+  const DX = -7.4;
+  slatWall(kit, G, DX - 1.72, DX + 1.70, 0.02, 2.26, -7.168);
   const codeTex = codeScreen(); codeTex.wrapT = RepeatWrapping; codeTex.repeat.set(1, 0.92);
   const status = T.tex(768, 432, (q, w, h) => {
     q.fillStyle = '#0b1020'; q.fillRect(0, 0, w, h);
-    q.fillStyle = '#7cc4ff'; q.font = '800 34px ui-monospace, Consolas, monospace'; q.fillText('> CURRENTLY', 32, 64);
-    q.fillStyle = '#e8ecf4'; q.font = '500 28px Inter, "Segoe UI", sans-serif';
-    T.wrap(q, c.profile.openTo || c.profile.headline, 32, 130, w - 64, 38, 6);
+    q.fillStyle = '#7cc4ff'; q.font = '800 50px ui-monospace, Consolas, monospace'; q.fillText('> CURRENTLY', 36, 82);
+    q.fillStyle = '#f2f5fb'; q.font = '700 42px Inter, "Segoe UI", sans-serif';
+    (c.profile.openTo || c.profile.headline).split('·').slice(0, 3).reduce((y, part) => y + T.wrap(q, part.trim(), 36, y, w - 72, 50, 3) * 50 + 16, 166);
   });
-  const monitor = (x: number, ry: number, m: Material, w: number, h: number) => {
-    const grp = new Group(); grp.position.set(x, 1.27, -6.98 + Math.abs(ry) * 0.18); grp.rotation.y = ry; G.add(grp);
-    rbox(w + 0.04, h + 0.04, 0.035, black, 0, 0, 0, grp, 0.012);
-    plane(w, h, m, 0, 0, 0.019, 0, grp);
-    add(new CylinderGeometry(0.025, 0.025, 0.42, 12), metal, 0, -h / 2 - 0.17, -0.06, grp);
-    rbox(0.32, 0.015, 0.2, metal, 0, -0.5, -0.04, grp, 0.007);
-    return grp;
-  };
-  const mainMon = monitor(DX, 0, screens.gaming, 1.12, 0.63);
-  monitor(DX - 1.18, 0.42, new MeshBasicMaterial({ map: codeTex }), 0.9, 0.52);
-  monitor(DX + 1.18, -0.42, new MeshBasicMaterial({ map: status }), 0.9, 0.52);
-  click('desk', mainMon, 'Battle station: open my terminal');
+  const desk = buildDesk(kit, G, DX, { main: screens.gaming, code: new MeshBasicMaterial({ map: codeTex }), status: new MeshBasicMaterial({ map: status }) });
+  click('desk', desk.main, 'Battle station: open my terminal');
   anchor('desk', DX, 1.1, -6.9, G);
-  // headset, lava lamp, energy can
-  add(new CylinderGeometry(0.06, 0.08, 0.02, 20), black, DX - 1.2, 0.8, DZ + 0.2, G);
-  add(new CylinderGeometry(0.012, 0.012, 0.36, 10), black, DX - 1.2, 0.98, DZ + 0.2, G);
-  const hs = add(new TorusGeometry(0.1, 0.02, 10, 24, Math.PI), black, DX - 1.2, 1.12, DZ + 0.2, G); hs.rotation.y = Math.PI / 2;
-  for (const s of [-1, 1]) add(new CylinderGeometry(0.045, 0.045, 0.05, 16), led, DX - 1.2, 1.07, DZ + 0.2 + s * 0.1, G).rotation.x = Math.PI / 2;
-  add(new ConeGeometry(0.06, 0.1, 16), metal, DX + 1.2, 0.84, DZ + 0.15, G);
-  add(new CylinderGeometry(0.035, 0.055, 0.24, 16), std({ color: '#ff5fa2', emissive: '#ff3d7f', ei: 1.4, transparent: true, opacity: 0.85, rough: 0.1 }), DX + 1.2, 1.01, DZ + 0.15, G);
-  add(new ConeGeometry(0.035, 0.06, 16), metal, DX + 1.2, 1.16, DZ + 0.15, G);
-  const can = add(new CylinderGeometry(0.028, 0.028, 0.12, 16), std({ color: '#22c55e', metal: 0.8, rough: 0.3 }), DX + 0.95, 0.85, DZ + 0.35, G);
-  click('can', can, '3 AM fuel');
-  const pc = at(G, -9.25, -6.85);
-  rbox(0.26, 0.55, 0.5, black, 0, 0.3, 0, pc, 0.01);
-  for (const y of [0.18, 0.42]) add(new TorusGeometry(0.065, 0.012, 8, 24), led, 0, y, 0.2, pc, false);
-  plane(0.24, 0.52, glass, 0, 0.3, 0.252, 0, pc);
-  click('pc', pc, 'PC build: my stack');
-  const chair = at(G, DX, -5.55);
-  const seatM = std({ color: '#16171d', rough: 0.7 }), trim = std({ color: accent, rough: 0.6 });
-  rbox(0.58, 0.11, 0.56, seatM, 0, 0.5, 0, chair, 0.05);
-  rbox(0.56, 0.9, 0.1, seatM, 0, 1.05, 0.31, chair, 0.05).rotation.x = 0.1;
-  for (const s of [-1, 1]) rbox(0.06, 0.8, 0.12, trim, s * 0.29, 1.03, 0.3, chair, 0.03).rotation.x = 0.1;
-  rbox(0.26, 0.12, 0.1, trim, 0, 1.38, 0.24, chair, 0.05);
-  add(new CylinderGeometry(0.03, 0.03, 0.4, 12), metal, 0, 0.27, 0, chair);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    rbox(0.3, 0.035, 0.05, black, Math.cos(a) * 0.15, 0.07, Math.sin(a) * 0.15, chair, 0.015).rotation.y = -a;
-    add(new SphereGeometry(0.03, 10, 8), black, Math.cos(a) * 0.29, 0.03, Math.sin(a) * 0.29, chair);
-  }
-  click('chair', chair, 'Back to the start');
+  click('can', desk.can, '3 AM fuel');
+  click('pc', desk.pc, 'PC build: my stack');
+  const chair = buildChair(kit, G);
+  for (const o of [chair.top, chair.base]) o.position.set(DX, 0, -5.95); chair.top.rotation.y = Math.PI;
+  click('chair', chair.top, 'Back to the start');
   const neon = new MeshBasicMaterial({ map: T.neon(c.profile.name.toUpperCase()), color: new Color('#ff4fd8').multiplyScalar(2.2), transparent: true, depthWrite: false });
   plane(2.88, 0.72, neon, DX, 2.65, -7.15, 0, G);
   const ck = document.createElement('canvas'); ck.width = 512; ck.height = 192;
@@ -189,17 +173,11 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   rbox(0.03, 0.3, 0.03, metal, 0.22, 0.55, 0.3, fridge, 0.01);
   plane(0.3, 0.15, new MeshBasicMaterial({ map: T.fridgeLogo(), color: new Color('#22d3ee').multiplyScalar(1.6), transparent: true }), -0.05, 0.62, 0.292, 0, fridge);
   click('fridge', fridge, 'Mini fridge');
-  // console + cartridge rack (the chapter menu)
-  rbox(0.9, 0.55, 0.45, walnut, -5.0, 0.275, -6.95, G);
-  rbox(0.46, 0.1, 0.3, std({ color: '#2a2d38', rough: 0.4 }), -5.0, 0.6, -6.95, G, 0.03);
-  box(0.2, 0.012, 0.04, led, -5.0, 0.652, -6.87, G, false);
-  const slot = new Vector3(-5.0, 0.72, -6.95);
-  const rows = Math.ceil(acts.length / 4);
-  rbox(1.02, 0.42 * rows + 0.2, 0.06, walnut, -5.0, 2.45 - (rows - 1) * 0.21, -7.15, G);
-  for (let r = 0; r < rows; r++) rbox(0.98, 0.025, 0.14, walnut, -5.0, 2.45 - r * 0.42 - 0.115, -7.07, G, 0.01);
+  // the shelf unit: a console the cartridges plug into, and the cartridges themselves (the chapter menu)
+  const { slot } = buildShelf(kit, G);
   const carts: Furniture['carts'] = [];
   acts.forEach((a, i) => {
-    const home = new Vector3(-5.36 + (i % 4) * 0.24, 2.45 - Math.floor(i / 4) * 0.42, -7.05);
+    const home = new Vector3(SHELF.x - 0.55 + (i % 4) * 0.215, SHELF.boards[4 - Math.min(2, Math.floor(i / 4))] + 0.103, SHELF.z + 0.03);
     const cart = new Group(); cart.position.copy(home); G.add(cart);
     rbox(0.17, 0.2, 0.035, std({ color: '#262833', rough: 0.5 }), 0, 0, 0, cart, 0.012);
     plane(0.14, 0.17, std({ map: T.cartLabel(a.cart, a.color), rough: 0.6 }), 0, 0.005, 0.019, 0, cart);
@@ -208,7 +186,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   });
   // arcade cabinet on the wall shared with the study
   const arc = at(G, -3.95, -5.7, 'w');
-  const arcBody = std({ color: '#1b1430', rough: 0.5 });
+  const arcBody = std({ color: '#231a3d', rough: 0.4 });
   rbox(0.8, 1.15, 0.75, arcBody, 0, 0.575, 0.02, arc);
   rbox(0.8, 0.8, 0.5, arcBody, 0, 1.55, -0.1, arc);
   plane(0.6, 0.46, new MeshBasicMaterial({ map: T.arcadeScreen(), color: new Color(1.3, 1.3, 1.3) }), 0, 1.52, 0.155, 0, arc).rotation.x = -0.18;
@@ -217,6 +195,15 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   ['#ef4444', '#22d3ee', '#facc15'].forEach((col, i) => add(new CylinderGeometry(0.022, 0.022, 0.02, 14), std({ color: col, emissive: col, ei: 0.8 }), 0.05 + i * 0.08, 1.22, 0.44, arc));
   for (const s of [-1, 1]) box(0.01, 1.9, 0.02, led, s * 0.405, 1.0, 0.4, arc, false);
   click('arcade', arc, 'Arcade: Guess the Stack');
+
+  // Hidden light along the top of the walls in the other rooms, each in the colour of its room.
+  const cove = (g: Object3D, id: 'study' | 'lab' | 'living' | 'server' | 'trophy', color: string, k: number) => {
+    const r = room(id), cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, w = r.x1 - r.x0 - 0.2, d = r.z1 - r.z0 - 0.2, m = new MeshBasicMaterial({ color: new Color(color).multiplyScalar(1.15) });
+    for (const [x, z, len, ry] of [[cx, r.z0 + 0.1, w, 0], [cx, r.z1 - 0.1, w, Math.PI], [r.x0 + 0.1, cz, d, Math.PI / 2], [r.x1 - 0.1, cz, d, -Math.PI / 2]] as const) {
+      box(ry % Math.PI ? 0.02 : len, 0.02, ry % Math.PI ? len : 0.02, m, x, 3.13, z, g, false); wash(g, color, k, x + Math.sin(ry) * 0.006, z + Math.cos(ry) * 0.006, len, ry, 3.12, 1.5);
+    }
+  };
+  cove(R.study, 'study', '#ffb765', 0.24); cove(R.lab, 'lab', '#6aa2ff', 0.26); cove(R.trophy, 'trophy', '#ffc04d', 0.19); cove(R.server, 'server', '#35e08a', 0.11); cove(R.living, 'living', '#ffab66', 0.20);
 
   // ============ STUDY (x −3.5…3.5, z −7.25…−1.25) ============
   const S = R.study;
@@ -369,9 +356,10 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const P = R.trophy;
   rug(P, 6.2, 4.0, 3.4, 2.4, std({ map: T.rugBase(), rough: 1, color: '#d8b46a' }));
   const items = c.beyond.items.slice(0, 6);
-  const LW = 2.6, LH = LW * 0.65, tc = at(P, 7, 7.2, 'n'); tc.position.y = 1.62;
+  const LW = 2.6, LH = LW * 0.65, tc = at(P, 7, 7.04, 'n'); tc.position.y = 1.62;
   rbox(LW + 0.08, LH + 0.08, 0.06, walnut, 0, 0, 0, tc, 0.015);
   plane(LW, LH, new MeshBasicMaterial({ map: A.rosterBoard('Teams I help run', items), color: new Color(0.76, 0.76, 0.76) }), 0, 0, 0.034, 0, tc);
+  const back = at(P, 7, 7.13, 'n'); slatWall(kit, back, -1.75, 1.75, 0.02, 2.62, 0, 0.66);
   const trophies: Furniture['trophies'] = [], rosterH = (LH * (832 - 150)) / 832 / Math.max(items.length, 4);
   items.forEach((it, i) => {
     const tg = gold.clone(); tg.emissive = new Color('#ffcc55'); tg.emissiveIntensity = 0;
@@ -397,17 +385,15 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   add(new CylinderGeometry(0.45, 0.45, 0.04, 28), walnut, 5.4, 0.55, 3.7, P);
   add(new CylinderGeometry(0.05, 0.08, 0.53, 12), metal, 5.4, 0.27, 3.7, P);
   for (const [x, z, f] of [[4.4, 3.7, 'e'], [6.4, 3.7, 'w']] as const) {
-    const ch = at(P, x, z, f);
-    rbox(0.8, 0.42, 0.75, std({ color: '#7a2e2e', rough: 0.9 }), 0, 0.3, 0, ch, 0.08);
-    rbox(0.8, 0.55, 0.16, std({ color: '#7a2e2e', rough: 0.9 }), 0, 0.72, -0.3, ch, 0.08);
-    for (const s of [-1, 1]) rbox(0.14, 0.3, 0.7, std({ color: '#6a2525', rough: 0.9 }), s * 0.36, 0.58, 0, ch, 0.06);
+    armchair(kit, at(P, x, z, f), '#7a3f3a');
   }
   plant(P, 10.0, 6.8, 1.1);
   anchor('room:trophy', 7, 1.4, 4.25, P);
 
   // ============ GITHUB ROOM (x −3.5…3.5, z 1.25…7.25) ============
   const V = R.server;
-  const mw = at(V, 0, 7.12, 'n'); mw.position.y = 1.68;
+  const mb = at(V, 0, 7.13, 'n'); slatWall(kit, mb, -1.95, 1.95, 0.02, 2.75, 0, 0.68);
+  const mw = at(V, 0, 7.03, 'n'); mw.position.y = 1.68;
   rbox(3.1, 1.785, 0.06, black, 0, 0, 0, mw, 0.02);
   const mwScreen = plane(3.0, 1.6875, screens.server, 0, 0, 0.032, 0, mw);
   click('live', mwScreen, 'My GitHub contribution graph');
@@ -457,7 +443,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   }) });
   // an uploaded PDF may come with a picture of its first page under the same name
   const pic = resumePicture(pdf);
-  if (pic) new TextureLoader().load(pic, (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 16; swapPicture(cvM, t); }, undefined, () => { /* keep the drawn page */ });
+  const loadResume = () => { if (pic) new TextureLoader().load(pic, (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 16; swapPicture(cvM, t); }, undefined, () => { /* keep the drawn page */ }); };
   const sheet = plane(RW, RH, cvM, 0, 0, 0.012, 0, cv);
   if (pic) sharp.player2 = { mesh: sheet, w: RW, h: RH, src: pic };
   click('resume', sheet, pdf ? 'Read my resume' : 'Open my one-page resume');
@@ -549,7 +535,28 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     signs.push({ mat: sm, room: r.id });
   }
   for (let x = -9; x <= 9; x += 3) add(new CylinderGeometry(0.08, 0.1, 0.06, 16), new MeshBasicMaterial({ color: new Color('#fff1d6').multiplyScalar(1.5) }), x, 3.16, 0, H, false);
-  rug(H, 0, 0, 18, 1.2, std({ map: woodFloor(), rough: 0.9, color: '#5b3a3a' }));
+  rug(H, 0, 0, 18, 1.2, std({ map: hallRunner(), rough: 1 }));
+  // panelled lower walls, wall lamps with their light on the wall, and two plants
+  const panelM = std({ color: '#5f5457', rough: 0.6 }), edgeM = std({ color: '#74676a', rough: 0.5 }), warm = new MeshBasicMaterial({ color: new Color('#ffd9a0').multiplyScalar(1.7) }), onWall = pool('#ffb870', 0.34);
+  for (const side of [-1, 1]) {
+    const z = side * 1.158;
+    for (const [a, b] of [[-10.38, side < 0 ? -7.84 : -7.6], [-6.4, -0.6], [0.6, 6.4], [7.6, 10.38]] as const) {
+      const w = b - a, cx = (a + b) / 2, n = Math.max(1, Math.round(w / 0.95)), pw = w / n;
+      box(w, 0.92, 0.014, panelM, cx, 0.46, z, H, false); rbox(w, 0.045, 0.034, edgeM, cx, 0.94, z - side * 0.008, H, 0.01).castShadow = false; box(w, 0.12, 0.024, edgeM, cx, 0.06, z - side * 0.004, H, false);
+      for (let i = 0; i < n; i++) {
+        const px = a + pw * (i + 0.5), hw = pw / 2 - 0.09;
+        for (const y of [0.20, 0.82]) box(hw * 2, 0.018, 0.012, edgeM, px, y, z - side * 0.011, H, false);
+        for (const s of [-1, 1]) box(0.018, 0.62, 0.012, edgeM, px + s * hw, 0.51, z - side * 0.011, H, false);
+      }
+    }
+    for (const x of side < 0 ? [-5.7, -3.2, 3.2, 5.7] : [-5.0, -1.9, 1.9, 5.0]) {
+      const zz = side * 1.165, f = side < 0 ? 0 : Math.PI;
+      add(new CylinderGeometry(0.036, 0.036, 0.20, 20), gold, x, 1.78, zz - side * 0.075, H, false); rbox(0.05, 0.05, 0.08, gold, x, 1.78, zz - side * 0.03, H, 0.01).castShadow = false;
+      for (const s of [-1, 1]) add(new CylinderGeometry(0.030, 0.030, 0.012, 20), warm, x, 1.78 + s * 0.101, zz - side * 0.075, H, false);
+      plane(1.0, 2.2, onWall, x, 1.78, zz - side * 0.012, f, H).renderOrder = 2;
+    }
+  }
+  plant(H, -3.45, 0.93, 0.72, 'blade', '#d9d2c6', 4); plant(H, 3.45, 0.93, 0.72, 'broad', '#d9d2c6', 5);
 
   // small props only receive shadows (keeps the shadow pass cheap)
   shell.group.updateMatrixWorld(true);
@@ -562,6 +569,6 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
 
   return {
     anchors, clickables, led, rugGlow, neon, screens, codeTex, carts, slot, stack: { keys: keysOut, head: drawHead }, trophies, frames, signs, rackLeds, stationGlow, wallScreens, workScreen, sharp,
-    doorbell: bell, linkWall, clock: { tex: clockTex, draw: drawClock }, timeline,
+    doorbell: bell, loadResume, linkWall, chair, fans: desk.fans, blobs: desk.blobs, clock: { tex: clockTex, draw: drawClock }, timeline,
   };
 }

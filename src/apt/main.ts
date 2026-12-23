@@ -4,20 +4,22 @@ import {
   WebGLRenderer, WebGLRenderTarget, type Material, type Object3D, type Texture,
 } from 'three';
 import { Walker } from './walker';
+import { ON_FEET, REST, STOOD, rising } from './rise';
 import { fullDensity, Pace, Picture } from './picture';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { contentOnce, safeUrl } from '../data/source';
 import { intro as film } from '../intro';
 import { Guide, STAND, mixPose, pointPose, sitPose, talkPose, walkPose, wavePose, type Pose } from '../workshop/guide';
 import { createTourSound, soundWish, songFor } from './sound';
-import { createScreen } from '../game/screens';
+import { createBlinkingScreen } from '../game/screens';
 import { arrived as latePictures, isReplaced, paintLater, setDetail, paintNow } from '../game/paint';
 import type { Sky } from '../game/acts';
 import { openTerminal } from '../ui/terminal';
 import { openGame } from '../ui/game';
 import { setupTracking, track } from '../ui/track';
 import type { Avatar } from './me';
-import { materialsIn, mergeStatic, shareMaterials } from './merge';
+import { fetchModel } from './model';
+import { materialsIn, mergePlain, mergeStatic, shareMaterials } from './merge';
 import { setupEditorEntry } from '../editor/entry';
 import { buildAptActs, githubSteps, resumePicture, type AptAct } from './acts';
 import { createGithubBoard } from './board';
@@ -41,6 +43,8 @@ import { openPanel, openTimeline } from './panel';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Light that comes from everywhere, by room: enough to see what is there, dark enough for the screens and lamps to shine. */
+const AMBIENT: Record<RoomId, number> = { gaming: 0.95, study: 0.75, lab: 0.85, hall: 0.7, living: 0.7, server: 0.9, trophy: 0.95 };
 const SKY: Record<Sky, { top: string; bottom: string; sun: string; si: number; hemi: number; sunVis: number; moon: number; city: number }> = {
   sunset: { top: '#3b2a6b', bottom: '#ff8a5b', sun: '#ffb070', si: 2.4, hemi: 0.55, sunVis: 1, moon: 0, city: 0.15 },
   dusk: { top: '#1e1745', bottom: '#b0567c', sun: '#e39ab0', si: 1.2, hemi: 0.45, sunVis: 0.3, moon: 0.3, city: 0.5 },
@@ -60,6 +64,7 @@ const SAY: Record<string, string> = {
 };
 
 /** Every texture used inside a subtree. */
+fetchModel();   // on its way as soon as the code is here, while the rooms are being built
 const MAPS = ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap'] as const;
 const texturesIn = (root: Object3D) => {
   const found = new Set<Texture>();
@@ -114,23 +119,26 @@ async function boot() {
   {
     const keep = new Set<Object3D>([
       ...shell.doors.map((d) => d.leaf), ...F.clickables.map((c) => c.obj), ...shell.ceilings,
-      ...F.trophies.map((t) => t.mesh), ...F.stack.keys.map((q) => q.mesh), ...F.carts.map((c) => c.mesh),
+      ...F.trophies.map((t) => t.mesh), ...F.stack.keys.map((q) => q.mesh), ...F.carts.map((c) => c.mesh), F.chair.top, F.chair.base, ...F.fans, ...F.blobs,
     ]);
     // Materials that animate, fade or glow on hover keep their own instance.
     const live = new Set<Material>(shellMats);
-    keep.forEach((o) => materialsIn(o, live));
     const Fm = F as unknown as Record<string, unknown>;
     for (const k of ['led', 'rugGlow', 'neon']) if (Fm[k]) live.add(Fm[k] as Material);
     Object.values(F.screens).forEach((m) => live.add(m));
     [...F.stationGlow, ...F.rackLeds].forEach((m) => live.add(m as unknown as Material));
     F.frames.forEach((f) => live.add(f.mat)); F.signs.forEach((f) => live.add(f.mat)); F.trophies.forEach((t) => live.add(t.glow));
+    let plain = 0;
+    for (const g of Object.values(shell.rooms)) plain += mergePlain(g, keep, live);
+    for (const o of keep) plain += mergePlain(o, new Set([...keep].filter((x) => x !== o)), live, true);
+    keep.forEach((o) => materialsIn(o, live));
     const shared = Object.values(shell.rooms).reduce((n, g) => n + shareMaterials(g, live), 0);
     let b = 0, a2 = 0;
     const add = (r: { before: number; after: number }) => { b += r.before; a2 += r.after; };
     for (const g of Object.values(shell.rooms)) add(mergeStatic(g, keep));
     for (const o of keep) add(mergeStatic(o, new Set([...keep].filter((x) => x !== o))));   // inside each moving/clickable piece
     keepCrisp(scene);
-    if (import.meta.env.DEV) console.info(`shared ${shared} materials · merged ${b} → ${a2} meshes`);
+    if (import.meta.env.DEV) console.info(`${plain} plain parts joined · shared ${shared} materials · merged ${b} → ${a2} meshes`);
   }
   film.progress(0.34);
 
@@ -147,8 +155,10 @@ async function boot() {
   // ---------- screens ----------
   type SId = NonNullable<AptAct['screenId']>;
   const scr = Object.fromEntries((['gaming', 'lab', 'trophy'] as SId[]).map((id) => {
-    const s = createScreen(); F.screens[id].map = s.texture; F.screens[id].needsUpdate = true; return [id, s];
-  })) as Record<SId, ReturnType<typeof createScreen>>;
+    const s = createBlinkingScreen(); F.screens[id].map = s.texture; F.screens[id].needsUpdate = true; return [id, s];
+  })) as Record<SId, ReturnType<typeof createBlinkingScreen>>;
+  const inRooms = materialsIn(scene), shownScreens = (['gaming', 'lab', 'trophy'] as SId[]).filter((id) => inRooms.has(F.screens[id]));   // some only exist when their story is switched on
+  latePictures.push(...scr.gaming.both(acts[0], 1));
   // GitHub room: the wall shows the real contribution graph, the panel explains it
   const board = createGithubBoard(); F.screens.server.map = board.texture; F.screens.server.color.setScalar(0.76); F.screens.server.needsUpdate = true;
   let onGithub = () => {};
@@ -168,7 +178,7 @@ async function boot() {
   // The simple figure stays as the shape you can click; it is only seen if the owner's character cannot be loaded.
   const standIn = [...guide.root.children];
   standIn.forEach((o) => { o.visible = false; o.traverse((m) => { m.userData.hit = true; }); });
-  let avatar: Avatar | null = null, hostReady = false, talkUntil = 0, talkKey = '', hostAct = 0, hostAt: RoomId | null = null, sitting = 1;
+  let avatar: Avatar | null = null, hostReady = false, talkUntil = 0, talkKey = '', hostAct = 0, hostAt: RoomId | null = null, riseU = 0;
   const walker = new Walker();
   const eyeAt = new Vector3(), aimAt = new Vector3(), UP = new Vector3(0, 1, 0);
   const audio = createTourSound(), rung = new Set<string>();
@@ -176,7 +186,6 @@ async function boot() {
   const picture = new Picture(renderer, scene, camera), pace = new Pace();
 
   // ---------- the tour timeline ----------
-  const chair = new Vector3(-7.4, 0, -5.55);
   const rail = buildRail(frameStops(acts, innerWidth, innerHeight));
   document.getElementById('g-scroll')!.style.height = `calc(${rail.units.toFixed(2)} * max(60vh, 420px) + 100vh)`;
   history.scrollRestoration = 'manual'; scrollTo(0, 0);
@@ -510,12 +519,13 @@ async function boot() {
     renderer.setRenderTarget(tiny); const done = renderer.compileAsync(a.root, camera, scene); renderer.setRenderTarget(null);
     await done;
     guide.root.add(a.root); avatar = a;
-  }).catch((err) => { console.warn('character not loaded, using the simple figure', err); standIn.forEach((o) => { o.visible = true; }); }).finally(() => { hostReady = true; renderer.shadowMap.needsUpdate = true; });
+  }).catch((err) => { console.warn('character not loaded, using the simple figure', err); standIn.forEach((o) => { o.visible = true; }); }).finally(() => { hostReady = true; F.loadResume(); renderer.shadowMap.needsUpdate = true; });
   const FIRST: RoomId[] = ['living', 'hall', 'gaming'];
   const canEnter = () => roomsReady && hostReady && !FIRST.some((id) => waiting.has(id) || unseen.includes(id));
   let heldFrom = 0;
   const later: Object3D[] = [];   // left out of the picture until you walk in
   let roomsReady = false;   // the rooms' programs, prepared once the curtain is up
+  let ambient = 0.1;
   let prevT = performance.now(), lastBubble = '';
   let opening = 2, judgeFrom = Infinity;   // frame rate only counts once loading has settled
   // ---------- while the opening film covers the page ----------
@@ -581,24 +591,30 @@ async function boot() {
 
     // ---------- the host: always waiting at the next stop, never in the way ----------
     const toCam = () => Math.atan2(camPos.x - walker.g.x, camPos.z - walker.g.z);
-    let pose: Pose = STAND, goX: number, goZ: number, free = 1;
+    let pose: Pose = STAND, goX: number, goZ: number;
     // Same room: he walks there himself. Another room: he changes places while out of sight.
     const show = part.kind === 'walk' && actIdx > 0 && part.k < (seg.sameRoom ? 0.06 : seg.swap < 0 ? 0.5 : seg.swap) ? actIdx - 1 : actIdx;
     const seated = early && (part.kind === 'walk' ? part.k : 0) < 0.68;
-    if (seated) { goX = chair.x; goZ = chair.z; } else [goX, goZ] = acts[show].at;
+    [goX, goZ] = seated ? [STOOD.x, STOOD.z] : acts[show].at;
     const elsewhere = hostAt !== acts[show].room; hostAt = acts[show].room; hostAct = show;
-    if (elsewhere || reduced || (moved > 3 && !mv.on)) walker.place(goX, goZ, seated ? Math.PI : guide.root.rotation.y);
-    if (seated) {   // at his desk until you come through the door, then he gets up to greet you
-      const home = walker.left < 0.1 && walker.speed < 0.1; facing = Math.PI; pose = home ? sitPose(t) : STAND; free = 1;
-    } else {
+    const put = elsewhere || reduced || (moved > 3 && !mv.on);
+    if (put) { walker.place(goX, goZ, guide.root.rotation.y); riseU = seated ? 0 : REST; }
+    // At his desk until you come through the door, then he gets up to greet you. If you go back, he walks back and sits down again.
+    if (!seated) riseU = Math.min(REST, riseU + dt);
+    else if (riseU > ON_FEET) riseU = Math.max(ON_FEET, riseU - dt);
+    else if (riseU < ON_FEET || (walker.left < 0.06 && Math.abs(Math.atan2(Math.sin(walker.g.yaw - STOOD.yaw), Math.cos(walker.g.yaw - STOOD.yaw))) < 0.12)) riseU = Math.max(0, riseU - dt * 0.9);
+    const R = rising(riseU), inChair = riseU < ON_FEET;
+    if (hostAt === 'gaming') { const { top, base } = F.chair; top.position.set(R.chair.x, -R.chair.sink, R.chair.z); top.rotation.y = R.chair.yaw; base.position.set(R.chair.x, 0, R.chair.z); }
+    if (inChair) { pose = R.sit > 0.5 ? sitPose(t) : STAND; facing = R.yaw; }
+    else if (seated) { facing = STOOD.yaw; pose = STAND; }
+    else {
       const a = acts[show], c = toCam(); facing = c;
       if (a.look !== 'camera') { F.anchors[a.look].getWorldPosition(tmp); const l = Math.atan2(tmp.x - walker.g.x, tmp.z - walker.g.z); facing = c + Math.atan2(Math.sin(l - c), Math.cos(l - c)) * 0.42; }
-      pose = sitting > 0.12 || (a.pose === 'wave' && walker.left > 0.5) ? STAND : a.pose === 'wave' ? wavePose(t) : a.pose === 'point' ? pointPose(t) : talkPose(t);
-      free = 1 - ss(sitting, 0.04, 0.5);
+      pose = a.pose === 'wave' && walker.left > 0.5 ? STAND : a.pose === 'wave' ? wavePose(t) : a.pose === 'point' ? pointPose(t) : talkPose(t);
     }
-    sitting += ((pose.kSit > 0.5 ? 1 : 0) - sitting) * (walker.g.snap ? 1 : sm(0.06));
     if (now < sayUntil && !early && walker.left < 0.3) { pose = wavePose(t); facing = toCam(); }
-    if (walker.g.snap) walker.place(goX, goZ, facing); else walker.step(goX, goZ, facing, dt, free);
+    if (walker.g.snap) { if (inChair) walker.place(R.x, R.z, R.yaw); else walker.place(goX, goZ, facing); }
+    else if (inChair) walker.carry(R.x, R.z, R.yaw, dt); else walker.step(goX, goZ, facing, dt);
     const gait = walker.g.amount;
     if (gait > 0.001) pose = mixPose(pose, walkPose(walker.phase), gait);
     guide.root.position.set(walker.g.x, 0, walker.g.z); guide.root.rotation.y = walker.g.yaw;
@@ -608,7 +624,7 @@ async function boot() {
       if (key !== talkKey) { talkKey = key; talkUntil = now + 6500; }
       const from = guide.root.position, turnTo = (v: Vector3) => v.sub(from).applyAxisAngle(UP, -guide.root.rotation.y).divideScalar(avatar!.root.scale.x);
       const show = acts[hostAct].frame?.at ?? acts[hostAct].lookAt; aimAt.set(...show); turnTo(aimAt); turnTo(eyeAt.copy(camPos));
-      avatar.update(pose, { t, dt, talk: now < talkUntil || now < sayUntil ? pose.talk : 0, still: reduced, hello: now < sayUntil && !early, eye: eyeAt, aim: Math.hypot(aimAt.x, aimAt.z) > 0.6 ? aimAt : null, gait: walker.g });
+      avatar.update(pose, { t, dt, talk: now < talkUntil || now < sayUntil ? pose.talk : 0, still: reduced, hello: now < sayUntil && !early, eye: eyeAt, aim: Math.hypot(aimAt.x, aimAt.z) > 0.6 ? aimAt : null, gait: walker.g, seat: inChair ? R : null });
     }
     walker.g.snap = false;
     head.copy(guide.root.position).setY(1.45);
@@ -629,11 +645,12 @@ async function boot() {
     shell.sky.windows.opacity = mix(sa.city, sb.city);
     shell.sky.skyline.color.copy(shell.sky.bottom).multiplyScalar(0.12);
     const stage = 0.2 + 0.8 * S.stage;
-    hemi.intensity = mix(sa.hemi, sb.hemi) * (1.15 - stage * 0.35);
+    hemi.intensity = mix(sa.hemi, sb.hemi) * (1.15 - stage * 0.35) + ambient;
 
     // lights follow the camera's room (key) and the act's room (accent + spot)
     const camRoom = roomAt(camPos.x, camPos.z);
     const kr = roomDef(camRoom ?? 'hall');
+    ambient += ((camRoom ? AMBIENT[camRoom] : 0.1) - ambient) * sm(0.05);
     keyAt.lerp(tmp2.set(early ? -5 : (kr.x0 + kr.x1) / 2, 2.9, (kr.z0 + kr.z1) / 2), sm(0.06));
     key.position.copy(keyAt); key.color.lerp(cC.set(kr.light), sm(0.08));
     key.intensity += ((camRoom === 'hall' ? 5 : camRoom === null ? 3 : 8 - stage * 2) - key.intensity) * sm(0.08);
@@ -686,11 +703,11 @@ async function boot() {
     // ---------- screens ----------
     const blink = Math.floor(t * 2) % 2 === 0;
     const idle = (id: SId) => acts.find((a) => a.screenId === id)!;
-    for (const id of ['gaming', 'lab', 'trophy'] as SId[]) {
+    for (const id of shownScreens) {
       const a = !early && A.screenId === id ? A : acts.slice(0, actIdx + 1).reverse().find((q) => q.screenId === id) ?? idle(id);
       if (!a) continue;
       const hp = a.screen === 'boss' && a === A ? (stopIdx === actIdx ? 1 - holdK * 0.9 : 1) : a.screen === 'boss' && acts.indexOf(a) < actIdx ? 0.1 : 1;
-      if (shell.rooms[a.room].visible) scr[id].draw(a, hp, blink, null);
+      if (shell.rooms[a.room].visible) F.screens[id].map = scr[id].draw(a, hp, blink, null);
     }
     F.wallScreens.forEach((m, i) => { const on = A.project?.index === i && blendK > 0.4 ? 0.82 : 0.34; m.color.setScalar(m.color.r + (on - m.color.r) * sm(0.07)); });
     if (F.workScreen) { const on = A.key === 'experience' && blendK > 0.4 ? 0.8 : 0.34; F.workScreen.color.setScalar(F.workScreen.color.r + (on - F.workScreen.color.r) * sm(0.07)); }
@@ -718,6 +735,10 @@ async function boot() {
     F.rackLeds.forEach((m, i) => m.color.set(Math.sin(t * (5 + i * 3) + i) > 0 ? '#22c55e' : '#0b3d1e').multiplyScalar(2));
     F.stationGlow.forEach((m, i) => { const on = A.key === `project:${i}` ? 2.4 : acts.findIndex((a) => a.key === `project:${i}`) < actIdx ? 1.2 : 0.3; m.emissiveIntensity += (on - m.emissiveIntensity) * sm(0.08); });
     F.carts.forEach((c, i) => c.mesh.position.lerp(!early && i === actIdx ? F.slot : c.home, sm(0.08)));
+    if (!reduced && shell.rooms.gaming.visible) {
+      for (const f of F.fans) f.rotation.z = (f.rotation.z - dt * 7.5) % (Math.PI * 2);
+      for (const b of F.blobs) { const { y, r, i } = b.userData as { y: number; r: number; i: number }, w = Math.sin(t * (0.16 + i * 0.045) + i * 1.9); b.position.set(Math.sin(t * 0.21 + i * 2) * 0.008, y + w * 0.045 * (i % 2 ? 1 : 0.5), Math.cos(t * 0.18 + i) * 0.006); b.scale.set(1 - w * 0.10, 1 + Math.abs(w) * 0.25, 1 - w * 0.10); void r; }
+    }
     F.neon.color.set('#ff4fd8').multiplyScalar(2.2 * (0.96 + Math.sin(t * 3) * 0.04));
     F.codeTex.offset.y = reduced ? 0 : (t * 0.035) % 1;
     if (now - lastClock > 10000) { lastClock = now; F.clock.draw(); }
@@ -751,7 +772,7 @@ async function boot() {
     intro.classList.toggle('gone', x > 0.12);
     document.body.classList.toggle('at-door', x < 0.12);
     document.body.classList.toggle('at-stop', stopIdx >= 0);
-    audio.setTyping(part.kind === 'walk' && early && part.k < 0.66); audio.tick(now);
+    audio.setTyping(part.kind === 'walk' && early && riseU < 0.1); audio.tick(now);
     if (camRoom) visited.add(camRoom);
     map.update(camPos, camRoom, visited);
     if (hoverDirty || (now > hoverNext && Math.abs(ndc.x) < 2)) {   // the room moves under a resting pointer too

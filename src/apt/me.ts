@@ -5,6 +5,7 @@ import {
 import type { Pose } from '../workshop/guide';
 import { buildBones, Motion, type Bones, type MoveInput, type RigBones } from './motion';
 import { CPU } from '../game/paint';
+import { MODEL, takeModel } from './model';
 
 /**
  * The host: a character inspired by the owner's general look (hair, brows, beard, outfit). Sculpted in code by
@@ -16,7 +17,7 @@ interface Rig extends RigBones { eye: { at: [number, number, number]; r: number 
 export class Parts {
   private constructor(private buf: ArrayBuffer, private base: number, private info: Record<string, PartInfo>, readonly rig: Rig) {}
   static async load(url: string): Promise<Parts> {
-    const res = await fetch(url);
+    const res = await takeModel(url);
     if (!res.ok) throw new Error(`avatar ${res.status}`);
     let buf = await res.arrayBuffer();
     const sig = new Uint8Array(buf, 0, 2);   // shipped squeezed to half its size; some servers unpack it on the way
@@ -164,7 +165,7 @@ export class Avatar {
   private motion: Motion;
   private nextBlink = 2; private blinkAt = -1; private gaze = { x: 0, y: 0 };
 
-  static async load(url = '/models/me.bin'): Promise<Avatar> { return new Avatar(await Parts.load(url)); }
+  static async load(url = MODEL): Promise<Avatar> { return new Avatar(await Parts.load(url)); }
 
   private constructor(parts: Parts) {
     const { root, map, list, rest, spread } = buildBones(parts.rig); this.b = map; this.root.add(root); spread();

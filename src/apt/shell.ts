@@ -102,8 +102,9 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
   for (const r of ROOMS) {
     const w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
     const tex: Texture = r.floor === 'wood' ? woodFloor() : floorTex(r.floor);
-    tex.repeat.set(w / 4, d / 4);
-    const floor = new Mesh(new PlaneGeometry(w, d), new MeshStandardMaterial({ map: tex, roughness: r.floor === 'tile' || r.floor === 'steel' ? 0.35 : 0.6, metalness: r.floor === 'steel' ? 0.3 : 0 }));
+    tex.wrapS = tex.wrapT = RepeatWrapping; tex.repeat.set(w / 4, d / 4);
+    const floor = new Mesh(new PlaneGeometry(w, d), new MeshStandardMaterial({ map: tex, roughness: r.floor === 'tile' || r.floor === 'steel' ? 0.35 : r.floor === 'dark' ? 0.42 : 0.6, metalness: r.floor === 'steel' ? 0.3 : 0 }));
+    if (r.floor === 'dark') floor.material.color.setRGB(1.25, 1.1, 1.15);   // the darkest room: its boards still have to be seen
     floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0, cz); floor.receiveShadow = true;
     rooms[r.id].add(floor);   // comes and goes with its room
     const ceil = new Mesh(new PlaneGeometry(w, d), ceilM.clone());
