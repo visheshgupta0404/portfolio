@@ -9,7 +9,7 @@ export const SHADES = ['#1b2430', '#0e5a31', '#148a45', '#2fbf5f', '#5cf08a'];
 export function createGithubBoard() {
   const W = 2048, H = 1152, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d')!;
-  const texture = new CanvasTexture(c); texture.colorSpace = SRGBColorSpace; texture.anisotropy = 8;
+  const texture = new CanvasTexture(c); texture.colorSpace = SRGBColorSpace; texture.anisotropy = 16;
   texture.minFilter = LinearMipmapLinearFilter; texture.magFilter = LinearFilter;
   const text = (s: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = 'left') => { g.font = `${font} ${FONT}`; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); };
   const draw = (d: GithubStats | null, failed = false) => {

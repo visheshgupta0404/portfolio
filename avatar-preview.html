@@ -9,7 +9,7 @@ const s = new T.Scene(); { const c = document.createElement('canvas'); c.width =
 const key = new T.DirectionalLight('#fff3e6', 2.4); key.position.set(-1.6, 3.2, 3); key.target.position.set(0, 1, 0); s.add(key.target); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .002; Object.assign(key.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2 }); s.add(key);
 const rim = new T.DirectionalLight('#cfe0ff', 1.2); rim.position.set(1.5, 1, -1.5); s.add(rim);
 const cam = new T.PerspectiveCamera(22, innerWidth / innerHeight, .01, 20);
-const me = await Avatar.load(); s.add(me.root); me.update(G.STAND, { t: 0, dt: 0.016, talk: 0 }); window.me = me; window.G = G;
+const me = await Avatar.load(); s.add(me.root); me.soften(s.environment, .5); me.update(G.STAND, { t: 0, dt: 0.016, talk: 0 }); window.me = me; window.G = G;
 const floor = new T.Mesh(new T.CircleGeometry(1.1, 64), new T.MeshStandardMaterial({ color: '#4a3d66', roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; s.add(floor);
 window.shot = (yaw, y = -.02, dist = .95, pitch = 0) => { cam.position.set(Math.sin(yaw) * dist, y + Math.sin(pitch) * dist, Math.cos(yaw) * dist); cam.lookAt(0, y, 0); r.render(s, cam); };
 window.run = (n, from, to, o = {}) => { for (let t = from; t <= to; t += 1 / 60) me.update(n === 'STAND' ? G.STAND : n === 'walkPose' ? G.walkPose(t * 4) : G[n](t), { t, dt: 1 / 60, talk: 1, aim: new T.Vector3(1.6, 1.7, .4), eye: new T.Vector3(0, 1.7, 4), ...o }); me.root.updateMatrixWorld(true); };
