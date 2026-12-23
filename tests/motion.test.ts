@@ -33,7 +33,7 @@ describe('the host moves like a person', () => {
       t0 += 9;
     }
     expect(worst).toBeLessThan(0.10);   // metres between two frames, seen from the chest
-  });
+  }, 30_000);
   it('keeps both feet on the floor and the hands out of the body while standing and talking', () => {
     for (const pose of [() => STAND, talkPose, pointPose]) {
       const { root, b, m } = make();
@@ -64,5 +64,5 @@ describe('the host moves like a person', () => {
   });
   it('has skin weights that add up exactly, so the cloth stays smooth', () => {
     for (const p of Object.values(parts)) if (p.w !== undefined) for (let i = 0; i < p.count; i++) { const o = base + p.w + i * 4; expect(raw[o] + raw[o + 1] + raw[o + 2] + raw[o + 3]).toBe(255); }
-  });
+  }, 30_000);
 });

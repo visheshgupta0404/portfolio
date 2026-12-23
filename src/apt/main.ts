@@ -10,7 +10,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { loadContent, safeUrl } from '../data/source';
 import { Guide, STAND, mixPose, pointPose, sitPose, talkPose, walkPose, wavePose, type Pose } from '../workshop/guide';
-import { createAudio } from '../workshop/audio';
+import { createTourSound, songFor } from './sound';
 import { createScreen } from '../game/screens';
 import { arrived as latePictures, isReplaced, paintLater, paintNow } from '../game/paint';
 import type { Sky } from '../game/acts';
@@ -171,7 +171,7 @@ async function boot() {
   standIn.forEach((o) => { o.visible = false; o.traverse((m) => { m.userData.hit = true; }); });
   let avatar: Avatar | null = null, hostReady = false, talkUntil = 0, talkKey = '', hostAct = 0;
   const eyeAt = new Vector3(), aimAt = new Vector3(), UP = new Vector3(0, 1, 0);
-  const audio = createAudio();
+  const audio = createTourSound(), rung = new Set<string>();
 
   const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
@@ -643,6 +643,12 @@ async function boot() {
       d.open += swing; if (Math.abs(swing) > 0.001) doorsMoving = true;
       d.leaf.rotation.y = d.open * 1.55 * d.swing;
       d.leaf.visible = x > 0 || d.def.b === 'outside';
+      // A door is heard once, as it starts to open near you, from the side it is on.
+      if (d.open < 0.02) rung.delete(d.def.id);
+      else if (d.want > d.open && !rung.has(d.def.id)) {
+        rung.add(d.def.id); const e = camera.matrixWorld.elements;
+        if (nearC < 5) audio.door(((m[0] - camPos.x) * e[0] + (m[1] - camPos.z) * e[2]) / Math.max(1, nearC), nearC < 3 ? 1 : 0.6);
+      }
     }
     if (x > 0 && later.length) later.splice(0).forEach((o) => { o.visible = true; });
     // A room exists only while you can see it: you stand in it, or one of its doors is open.
@@ -652,6 +658,10 @@ async function boot() {
       if (shell.rooms[r.id].visible !== seen) { shell.rooms[r.id].visible = seen; shadowDue = true; }
     }
     const nxt = acts[Math.min(acts.length - 1, actIdx + 1)].room;
+    // Each room has its song. It takes over as the door to that room opens, softly, and fully once you are inside.
+    const from = early ? A.room : P.room, into = from !== A.room && shell.doors.some((d) => (d.def.a === A.room || d.def.b === A.room) && d.open > 0.12 && Math.hypot(camPos.x - doorPoints(d.def).mid[0], camPos.z - doorPoints(d.def).mid[1]) < 2.2);
+    const song = songFor(from, A.room, camRoom, holding && !moving, into);
+    audio.place(song.room, part.kind === 'door' ? 0.1 + 0.25 * ss(part.k, 0.3, 0.9) : song.inside, acts.slice(actIdx).find((a) => a.room !== song.room)?.room);
     for (const s of F.signs) { const on = s.room === nxt || s.room === A.room ? 0.78 : 0.4; s.mat.color.setScalar(s.mat.color.r + (on - s.mat.color.r) * sm(0.08)); }
     for (const f of F.frames) { const near = Math.abs(camPos.x - f.x) < 2.2 && Math.abs(camPos.z) < 2.2 ? 0.55 : 0.04; f.mat.emissiveIntensity += (near - f.mat.emissiveIntensity) * sm(0.06); }
 
@@ -811,7 +821,7 @@ async function boot() {
     progress(1);
   }
   requestAnimationFrame(frame);
-  (window as unknown as { __apt: unknown }).__apt = { rail, player, acts, DOORS, lights: { spot, accentL, key, hemi }, bloom, camera, guide, renderer, scene };
+  (window as unknown as { __apt: unknown }).__apt = { rail, player, acts, DOORS, lights: { spot, accentL, key, hemi }, bloom, camera, guide, renderer, scene, audio };
 }
 
 boot().catch((e) => {
