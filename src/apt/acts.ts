@@ -92,7 +92,7 @@ export function buildAptActs(c: Content): AptAct[] {
   acts.push({
     key: 'skills', room: 'study', act: 'STUDY ROOM', cart: 'Level 1 Tech Stack', heading: 'Study room', sub: 'My tech stack', roomLine: 'My tech stack, and where I used it',
     color: '#22d3ee', sky: 'dusk', spot: 'skills', screen: 'rpg', level: 3, achievement: 'Skill Tree Unlocked', stop: 'Tech stack',
-    at: [2.55, -6.35], look: 'camera', bubbleLeft: true, pose: 'point', bubble: 'Every key here is something I build with.',
+    at: [2.4, -6.35], look: 'camera', bubbleLeft: true, pose: 'point', bubble: 'Every key here is something I build with.',
     cam: [-0.45, 1.62, -4.65], lookAt: [3.4, 1.6, -4.95], lookPhone: [3.4, 1.6, -4.72], camPhone: [-2.4, 1.62, -4.4],
     eyebrow: 'My tech stack', title: 'What I build with', body: (fun?.body ?? []).slice(0, 2).join(' '), tags: c.skills.slice(0, 10), links: [],
     steps: [
@@ -110,7 +110,7 @@ export function buildAptActs(c: Content): AptAct[] {
       color: work.color || '#5aa9ff', sky: 'night', spot: 'experience', screen: 'boss', level: 4, achievement: 'Real World Unlocked', stop: 'Experience',
       at: [10.05, -2.5], look: 'camera', pose: 'talk', bubble: '',
       cam: [6.8, 1.68, -3.9], lookAt: [10.3, 1.76, -3.9], camPhone: [6.2, 1.68, -3.9],
-      frame: { w: 2.4, h: 1.94, at: [10.4, 1.82, -3.9], faces: 'w', keep: 40 },
+      frame: { w: 2.4, h: 1.94, at: [10.4, 1.82, -3.9], faces: 'w', keep: 150 },
       eyebrow: 'Experience', title: work.title, body: work.hook, tags: work.tech.slice(0, 6), links: linksOf(work),
       steps: sections.length ? sections.slice(0, 4).map((s) => ({ label: s.title, blocks: s.blocks })) : [{ label: 'What I did', blocks: [p(work.hook), p(work.body)] }],
       project: { index: -1, slug: work.slug, image: work.image ?? '', sections, tech: work.tech, subtitle: work.subtitle },
@@ -161,7 +161,7 @@ export function buildAptActs(c: Content): AptAct[] {
     color: '#ffd28a', sky: 'sunrise', spot: 'contact', screen: 'player2', level: 9, achievement: 'Tour Complete 100%', stop: 'Resume and contact',
     at: [-3.98, 5.85], look: 'camera', pose: 'talk', bubble: 'Take my resume, or click any plaque to reach me.',
     cam: [-7.05, 1.62, 4.35], lookAt: [-3.6, 1.55, 4.8], lookPhone: [-3.6, 1.55, 4.6], camPhone: [-7.95, 1.62, 4.5],
-    frame: { w: 2.34, h: 1.8, at: [-3.61, 1.64, 4.58], faces: 'w', keep: 130 },
+    frame: { w: 2.34, h: 1.8, at: [-3.61, 1.64, 4.58], faces: 'w', keep: 172 },
     eyebrow: 'How to reach me', title: end?.title ?? "Let's build something.", body: c.profile.openTo, links: [],
     steps: [{ label: 'Contact', blocks: [...(end?.body ?? []).slice(0, 1).map(p), p(c.profile.openTo), { t: 'links', items: [
       c.profile.resume ? { label: 'Read my resume', url: c.profile.resume, primary: true, view: resumePicture(c.profile.resume) } : { label: 'One-page resume', url: '/resume', primary: true },

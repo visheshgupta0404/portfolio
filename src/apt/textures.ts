@@ -23,9 +23,13 @@ export const floorTex = (kind: 'dark' | 'oak' | 'tile' | 'carpet' | 'steel'): Te
       g.fillStyle = 'rgba(40,25,10,0.5)'; g.fillRect(0, y + 62, w, 2);
       const cut = r() * w; g.fillRect(cut, y, 2, 62);
     }
-  } else {
-    g.fillStyle = '#15161c'; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 128) for (let x = 0; x < w; x += 128) { g.fillStyle = `rgba(255,255,255,${0.012 + r() * 0.02})`; g.fillRect(x + 2, y + 2, 124, 124); }
+  } else {   // smoked oak: long dark planks
+    const rows = 24, ph = h / rows;
+    for (let i = 0; i < rows; i++) for (let x = -r() * 500; x < w;) {
+      const len = 420 + r() * 380, v = 0.78 + r() * 0.42; g.fillStyle = `rgb(${112 * v | 0},${92 * v | 0},${86 * v | 0})`; g.fillRect(x, i * ph, len, ph);
+      for (let k = 0; k < 9; k++) { g.strokeStyle = `rgba(${r() > 0.55 ? '14,8,8' : '170,140,130'},${0.06 + r() * 0.12})`; g.lineWidth = 0.7 + r(); g.beginPath(); const y = i * ph + r() * ph; g.moveTo(x, y); g.bezierCurveTo(x + len / 3, y + r() * 8 - 4, x + len / 1.5, y + r() * 8 - 4, x + len, y); g.stroke(); }
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x, i * ph, 2.5, ph); g.fillRect(x, i * ph, len, 2.5); g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(x, i * ph + 2.5, len, 1.5); x += len;
+    }
   }
 });
 

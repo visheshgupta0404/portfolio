@@ -29,6 +29,13 @@ export class Walker {
 
   place(x: number, z: number, yaw: number) { Object.assign(this.g, { x, z, yaw, amount: 0, stride: 0.5, drift: 0, push: 0, bank: 0, turn: 0, vx: 0, vz: 0, snap: true }); this.left = 0; }
 
+  /** Moved by something else for now (his chair, or getting up from it), but with the speed that goes with it, so he can walk on from there. */
+  carry(x: number, z: number, yaw: number, dt: number) {
+    const g = this.g, k = 1 - Math.exp(-dt * 20); g.snap = false;
+    if (dt > 0.001) { g.vx += ((x - g.x) / dt - g.vx) * k; g.vz += ((z - g.z) / dt - g.vz) * k; g.turn += (wrap(yaw - g.yaw) / dt - g.turn) * k; }
+    g.x = x; g.z = z; g.yaw = wrap(yaw); g.amount *= 1 - k; g.push *= 1 - k; g.bank *= 1 - k; this.left = 0;
+  }
+
   /** Heads for (x, z) and faces `face` once there. `free`: how free he is to go (0 while getting up from a chair). */
   step(x: number, z: number, face: number, dt: number, free = 1) {
     const n = Math.max(1, Math.ceil(dt * 90)), h = Math.min(dt, 0.1) / n; this.g.snap = false;
