@@ -5,7 +5,7 @@ import {
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Content } from '../data/types';
 import * as T from '../game/textures';
-import { swapPicture } from '../game/paint';
+import { CPU, swapPicture } from '../game/paint';
 import type { WallPicture } from './sharp';
 import { fitDetail, type LinkWall } from './linkwall';
 import { resumePicture } from './acts';
@@ -174,7 +174,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const ck = document.createElement('canvas'); ck.width = 512; ck.height = 192;
   const clockTex = new CanvasTexture(ck); clockTex.colorSpace = SRGBColorSpace;
   const drawClock = () => {
-    const q = ck.getContext('2d')!, d = new Date();
+    const q = ck.getContext('2d', CPU)!, d = new Date();
     q.fillStyle = '#05060a'; q.fillRect(0, 0, 512, 192);
     T.clockFace(q, d);
     clockTex.needsUpdate = true;
@@ -247,7 +247,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   rbox(BW + 0.08, BH + 0.08, 0.06, black, 0, 0, -0.03, sk, 0.02);
   const rowY = (r: number) => BH / 2 - HEAD - rowH * (r + 0.5);
   plane(BW, BH, std({ map: A.stackPlate(groups.map((q, r) => ({ name: q.name, y: 0.5 - rowY(r) / BH })), BW / BH), rough: 0.7, emissive: '#ffffff', ei: 0.05 }), 0, 0, 0.004, 0, sk);
-  const hc2 = document.createElement('canvas'); hc2.width = 1920; hc2.height = 225; hc2.getContext('2d')!.scale(1.5, 1.5);
+  const hc2 = document.createElement('canvas'); hc2.width = 1920; hc2.height = 225; hc2.getContext('2d', CPU)!.scale(1.5, 1.5);
   const headTex = new CanvasTexture(hc2); headTex.colorSpace = SRGBColorSpace; headTex.anisotropy = 16;
   let headKey = '';
   const drawHead = (text: string, color: string) => {
@@ -299,7 +299,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
       const im = loaded.image as HTMLImageElement; let t: Texture = loaded; const k = im.width / im.height / 1.6;   // a tall picture is cropped at the bottom; a wide one is shown whole, with a dark strip below
       if (k > 1.01) {
         const cv = document.createElement('canvas'); cv.width = im.width; cv.height = Math.round(im.width / 1.6);
-        const g = cv.getContext('2d')!; g.fillStyle = '#05070d'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0);
+        const g = cv.getContext('2d', CPU)!; g.fillStyle = '#05070d'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0);
         t = new CanvasTexture(cv);
       }
       t.colorSpace = SRGBColorSpace; t.anisotropy = 16;

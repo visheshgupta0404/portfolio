@@ -6,7 +6,8 @@ import {
 import { Walker } from './walker';
 import { fullDensity, Pace, Picture } from './picture';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { loadContent, safeUrl } from '../data/source';
+import { contentOnce, safeUrl } from '../data/source';
+import { intro as film } from '../intro';
 import { Guide, STAND, mixPose, pointPose, sitPose, talkPose, walkPose, wavePose, type Pose } from '../workshop/guide';
 import { createTourSound, soundWish, songFor } from './sound';
 import { createScreen } from '../game/screens';
@@ -37,8 +38,6 @@ import type { GithubStats } from '../data/types';
 import { iconOf, iconOfUrl } from '../data/icons';
 import { createMinimap } from './minimap';
 import { openPanel, openTimeline } from './panel';
-import '../game/game.css';
-import './apt.css';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -80,14 +79,13 @@ const breathe = () => new Promise<void>((done) => setTimeout(done, 0));
 async function boot() {
   setupTracking();
   const ownersDoor = setupEditorEntry();   // hidden: ring the doorbell 5 times, 5 taps on VG, Ctrl+Shift+E, or the private path (no /admin)
-  const bootEl = document.getElementById('a-boot');
-  const bootStep = (i: number) => bootEl?.querySelectorAll('li')[i]?.classList.add('done');
-  const content = await loadContent();
-  bootStep(0);
+  const content = await contentOnce();
+  film.progress(0.12);
   void loadIcons([...content.skills.map(iconOf), ...[`mailto:${content.profile.email}`, content.profile.linkedin, content.profile.github, content.profile.leetcode ?? ''].map(iconOfUrl)]);
   const acts = buildAptActs(content);
   const canvas = document.getElementById('g-gl') as HTMLCanvasElement;
   const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
+  await film.started;
   const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.debug.checkShaderErrors = import.meta.env.DEV;   // the check waits for the graphics card, once per program
@@ -107,7 +105,7 @@ async function boot() {
   await breathe();
   paintLater(); setDetail(phone ? 1.25 : 2);
   const shell = buildShell(scene, { name: content.profile.name, line: content.profile.headline.split('·')[0].trim() || 'Portfolio' });
-  bootStep(1);
+  film.progress(0.2);
   const shellMats = new Set<Material>(); materialsIn(scene, shellMats);   // walls, floors, sky: fade per panel, never shared
   await breathe();
   const F = furnish(shell, content, acts);
@@ -134,7 +132,7 @@ async function boot() {
     keepCrisp(scene);
     if (import.meta.env.DEV) console.info(`shared ${shared} materials · merged ${b} → ${a2} meshes`);
   }
-  bootStep(2);
+  film.progress(0.34);
 
   // ---------- lights: a fixed small set that moves with the tour ----------
   const hemi = new HemisphereLight('#9aa8d0', '#1a1420', 0.5); scene.add(hemi);
@@ -194,8 +192,6 @@ async function boot() {
   // ---------- HUD ----------
   const $ = (id: string) => document.getElementById(id)!;
   const bubble = $('g-bubble'), card = $('g-card'), title = $('g-title'), toast = $('g-toast'), intro = $('g-intro');
-  intro.querySelector('h1')!.textContent = content.profile.name;
-  intro.querySelector('p:not(.g-press)')!.textContent = content.profile.headline;
   const el = (tag: string, cls: string, text: string) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
   let shownTitle = -2, toastUntil = 0;
   // Lower third while walking into a room: which room, and what it is for.
@@ -520,16 +516,37 @@ async function boot() {
   let heldFrom = 0;
   const later: Object3D[] = [];   // left out of the picture until you walk in
   let roomsReady = false;   // the rooms' programs, prepared once the curtain is up
-  const bootBar = bootEl?.querySelector<HTMLElement>('.a-boot-bar span');
-  const progress = (k: number) => { if (bootBar) bootBar.style.transform = `scaleX(${k})`; };
   let prevT = performance.now(), lastBubble = '';
   let opening = 2, judgeFrom = Infinity;   // frame rate only counts once loading has settled
-  const curtainUp = () => {
-    performance.mark('open');
-    bootStep(3);
-    setTimeout(() => { bootEl?.classList.add('gone'); setTimeout(() => bootEl?.remove(), 700); }, reduced ? 0 : 250);
+  // ---------- while the opening film covers the page ----------
+  // Nobody sees the rooms yet, so all of them are painted and handed to the graphics card now, not while you walk.
+  const GL = renderer.getContext() as WebGL2RenderingContext; let sync: WebGLSync | null = null;
+  const fence = () => { sync = GL.fenceSync(GL.SYNC_GPU_COMMANDS_COMPLETE, 0); GL.flush(); };
+  const gpuFree = () => { if (sync && GL.getSyncParameter(sync, GL.SYNC_STATUS) === GL.SIGNALED) { GL.deleteSync(sync); sync = null; } return !sync; };
+  /** Waits until the graphics card has finished what it was given (at most 200 ms). */
+  const gpuDone = async () => { fence(); for (let i = 0; i < 12; i++) { await new Promise((d) => setTimeout(d, 16)); if (gpuFree()) return; } };
+  let asked = false, pieces = 0, rehearsed = 0;
+  const left = () => { let n = unseen.length + latePictures.length; for (const w of waiting.values()) n += w.length + 1; return n; };
+  const askPrograms = () => { if (!asked) { asked = true; void programs(scene).then(() => { roomsReady = true; }); } };
+  const backstage = () => {
+    askPrograms();
+    // One piece at a time while the film moves, and the next only when the graphics card has finished the last: the film shares that card.
+    if (gpuFree() && left()) {
+      const until = performance.now() + (film.moving ? 0 : 12);
+      do { if (unseen.length && !latePictures.length && !waiting.size && !roomsReady) break; prepareNext(); } while (left() && performance.now() < until);
+      fence();
+    }
+    pieces = Math.max(pieces, left(), 1); film.progress(0.55 + 0.45 * (1 - left() / pieces) * (roomsReady && hostReady ? 1 : 0.9));
+    return !left() && roomsReady && hostReady;
   };
   const frame = (now: number) => {
+    // The front door is drawn for the first time while the film stands still (that holds up the graphics card for a moment),
+    // and three times in all, so the first one you see is not the first one drawn.
+    if (film.covers && film.moving) { backstage(); requestAnimationFrame(frame); return; }
+    if (!opening && film.covers) {
+      if (!backstage() && !film.hurry) { requestAnimationFrame(frame); return; }
+      if (++rehearsed > 3) { film.ready(); if (film.covers) { requestAnimationFrame(frame); return; } }
+    }
     const t = (now - clock0) / 1000;
     // Time-based smoothing: same feel at 30, 60 or 144 fps (k is the per-frame amount at 60 fps).
     const dt = Math.min(0.1, Math.max(0, (now - prevT) / 1000)); prevT = now;
@@ -792,8 +809,8 @@ async function boot() {
       if (fps < 24 && qLevel < QUALITY.length - 1 && !document.hidden && !pixelOn) setQuality(qLevel + 1);
     }
     picture.render();
-    if (opening) { if (!--opening) { lastNow = 0; fpsSum = 0; fpsN = 0; judgeFrom = now + 8000; frameNo = 2; curtainUp(); } }
-    else if (frameNo === 3) { void programs(scene).then(() => { roomsReady = true; }); }
+    if (opening) { if (!--opening) { lastNow = 0; fpsSum = 0; fpsN = 0; judgeFrom = Infinity; frameNo = 2; performance.mark('open'); film.doorReady(); } }
+    else if (frameNo === 3) askPrograms();
     else if ((waiting.size || unseen.length || latePictures.length) && (x === 0 || frameNo % 2)) {
       const until = performance.now() + (x === 0 ? (hold ? 24 : 10) : 3);   // at the front door there is time to spare
       do prepareNext(); while (performance.now() < until && (waiting.size || latePictures.length));
@@ -806,7 +823,7 @@ async function boot() {
     inside.forEach((g) => g.removeFromParent());
     const ready = [programs(scene), picture.warm(camera)], outside = texturesIn(scene);   // everything that is not in a room
     shell.group.add(...inside);
-    progress(0.4);
+    film.progress(0.4);
     for (const id of new Set<RoomId>(['hall', 'gaming', ...acts.map((a) => a.room), ...ROOMS.map((r) => r.id)])) {
       waiting.set(id, [...texturesIn(shell.rooms[id])]); shell.rooms[id].visible = false;
     }
@@ -814,23 +831,24 @@ async function boot() {
     for (const tx of outside) {
       const room = waiting.get(tx.name as RoomId);   // the inside of a room's walls
       if (room) room.unshift(tx); else upload(tx);
-      if (performance.now() - slice > 40) { await breathe(); slice = performance.now(); }
+      if (film.moving) await gpuDone(); else if (performance.now() - slice > 40) { await breathe(); slice = performance.now(); }
     }
     // Walls and sky that are not painted yet can't be seen from here either: leave them out until you walk in.
     shell.group.traverse((o) => {
       const m = (o as Mesh).material, all = Array.isArray(m) ? m : m ? [m] : [];
       if (o.visible && all.length && all.every((q) => waiting.has((q as MeshBasicMaterial).map?.name as RoomId))) { o.visible = false; later.push(o); }
     });
-    progress(0.8);
+    film.progress(0.48);
     await Promise.race([Promise.all(ready), new Promise((done) => setTimeout(done, 6000))]);
-    progress(1);
+    film.progress(0.55);
   }
+  film.onLeave(() => { prevT = performance.now(); lastNow = 0; judgeFrom = prevT + 4000; });
   requestAnimationFrame(frame);
   (window as unknown as { __apt: unknown }).__apt = { rail, player, acts, DOORS, lights: { spot, accentL, key, hemi }, picture, pace, camera, guide, renderer, scene, audio, shell };
 }
 
 boot().catch((e) => {
-  console.error(e);
+  console.error(e); film.abort();
   // No WebGL (or something broke): never leave a blank page. Point to the essentials.
   const box = document.createElement('div'); box.className = 'a-fail';
   const p = document.createElement('p'); p.textContent = "The 3D apartment couldn't start in this browser.";

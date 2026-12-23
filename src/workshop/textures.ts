@@ -1,6 +1,6 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
 import { mulberry32 } from '../particles/shapes/core';
-import { paint, sized } from '../game/paint';
+import { CPU, paint, sized } from '../game/paint';
 
 /**
  * Realistic-looking textures drawn in code (no image downloads): wood grain, plaster, rug,
@@ -11,7 +11,7 @@ type Draw = (g: CanvasRenderingContext2D, w: number, h: number, r: () => number)
 function tex(w: number, h: number, draw: Draw, seed = 1, repeat?: [number, number], color = true): CanvasTexture {
   const c = document.createElement('canvas');
   if (repeat) { c.width = w; c.height = h; }   // patterns: the size of their grain is part of the look
-  const g = repeat ? c.getContext('2d')! : sized(c, w, h);
+  const g = repeat ? c.getContext('2d', CPU)! : sized(c, w, h);
   paint(c, () => draw(g, w, h, mulberry32(seed)));
   const t = new CanvasTexture(c);
   if (color) t.colorSpace = SRGBColorSpace;

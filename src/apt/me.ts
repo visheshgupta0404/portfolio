@@ -4,6 +4,7 @@ import {
 } from 'three';
 import type { Pose } from '../workshop/guide';
 import { buildBones, Motion, type Bones, type MoveInput, type RigBones } from './motion';
+import { CPU } from '../game/paint';
 
 /**
  * The host: a character inspired by the owner's general look (hair, brows, beard, outfit). Sculpted in code by
@@ -57,7 +58,7 @@ interface Face { blink(k: number): void; look(x: number, y: number): void; mouth
 /** Brown eye drawn in code: fine fibres, a darker ring round the iris, a white that is never pure white. */
 function eyeTexture(): CanvasTexture {
   const n = 512, m = n / 2, c = document.createElement('canvas'); c.width = c.height = n;
-  const g = c.getContext('2d')!, disc = (r: number, f: string | CanvasGradient) => { g.fillStyle = f; g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.fill(); };
+  const g = c.getContext('2d', CPU)!, disc = (r: number, f: string | CanvasGradient) => { g.fillStyle = f; g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.fill(); };
   const round = (r0: number, r1: number, ...stops: [number, string][]) => { const q = g.createRadialGradient(m, m, r0, m, m, r1); stops.forEach(([at, col]) => q.addColorStop(at, col)); return q; };
   let seed = 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   g.fillStyle = round(90, 256, [0, '#efe9e2'], [0.6, '#e6dad1'], [1, '#c99f92']); g.fillRect(0, 0, n, n);
@@ -137,7 +138,7 @@ function buildHead(parts: Parts, dress: (g: BufferGeometry, m: Material) => Mesh
 /** Ribbed knit, one rib pair per tile, with tiny V stitches. */
 function knitTexture(bump: boolean): CanvasTexture {
   const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', CPU)!;
   for (let x = 0; x < 64; x++) {
     const u = x / 64, wide = Math.sin(Math.min(1, u / 0.64) * Math.PI), thin = u > 0.64 ? Math.sin((u - 0.64) / 0.36 * Math.PI) * 0.55 : 0, h = Math.max(wide, thin) ** 0.6;
     for (let y = 0; y < 64; y++) {
@@ -150,7 +151,7 @@ function knitTexture(bump: boolean): CanvasTexture {
 /** Washed denim: diagonal twill with worn threads. */
 function denimTexture(): CanvasTexture {
   const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d')!; let r = 5; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  const g = c.getContext('2d', CPU)!; let r = 5; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const k = 214 + (((x + y) % 4) < 2 ? 12 : -8) + rnd() * 14; g.fillStyle = `rgb(${k | 0},${k | 0},${k | 0})`; g.fillRect(x, y, 1, 1); }
   const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 16; return t;
 }
