@@ -42,7 +42,7 @@ export function createMinimap(host: HTMLElement, go: (r: RoomId) => void) {
   let lastKey = '';
   return {
     update(p: Vector3, here: RoomId | null, visited: Set<RoomId>) {
-      const cx = Math.round(px(p.x)), cy = Math.round(pz(Math.min(p.z, 7.9)));
+      const cx = Math.round(px(Math.max(p.x, -11))), cy = Math.round(pz(p.z));
       const k = `${cx},${cy},${here},${visited.size}`;
       if (k === lastKey) return;
       lastKey = k;

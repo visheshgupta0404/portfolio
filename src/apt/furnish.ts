@@ -486,7 +486,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   for (const s of [-1, 1]) add(new ConeGeometry(0.025, 0.05, 8), fur, 0.19, 0.15, 0.02 + s * 0.04, cat);
   add(new TorusGeometry(0.1, 0.018, 8, 20, Math.PI * 1.1), fur, -0.12, 0.02, 0.06, cat).rotation.x = Math.PI / 2;
   click('cat', cat, 'The cat');
-  plant(Lv, -10.05, 1.75, 1.1);
+  plant(Lv, -10.05, 1.75, 1.1); plant(Lv, -5.6, 6.8, 1.15);
   const coat = at(Lv, -3.95, 6.85);
   add(new CylinderGeometry(0.025, 0.03, 1.8, 10), walnut, 0, 0.9, 0, coat);
   for (let i = 0; i < 4; i++) add(new SphereGeometry(0.035, 8, 6), walnut, Math.cos(i * 1.57) * 0.12, 1.7, Math.sin(i * 1.57) * 0.12, coat);
@@ -497,13 +497,13 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   anchor('room:living', -7, 1.4, 4.25, Lv);
   anchor('room:gaming', -7, 1.4, -4.25, G);
   // ---- outside the front door: name plate, doorbell, doormat ----
-  const outside = shell.group;
-  const bell = new Group(); bell.position.set(-4.45, 1.3, 7.34); outside.add(bell);
+  const outside = shell.porch;
+  const bell = new Group(); bell.position.set(0.75, 1.3, 0.09); outside.add(bell);
   rbox(0.08, 0.13, 0.025, white, 0, 0, 0, bell, 0.01);
   add(new CylinderGeometry(0.018, 0.018, 0.02, 16), new MeshBasicMaterial({ color: new Color('#ffd9a0').multiplyScalar(1.6) }), 0, 0.02, 0.015, bell, false).rotation.x = Math.PI / 2;
   const touch = new Mesh(new PlaneGeometry(0.34, 0.4), new MeshBasicMaterial()); touch.position.z = 0.03; touch.visible = false; touch.userData.hit = true; bell.add(touch);   // easy to hit, also with a finger
   click('doorbell', bell, 'Ring the doorbell');
-  const mat = plane(1.0, 0.62, std({ map: A.doormat(), rough: 1 }), -5.2, 0.008, 7.85, 0, outside); mat.rotation.x = -Math.PI / 2;
+  const mat = plane(1.0, 0.62, std({ map: A.doormat(), rough: 1 }), 0, 0.008, 0.6, 0, outside); mat.rotation.x = -Math.PI / 2;
   click('mat', mat, 'Welcome mat');
 
   // ============ HALLWAY: timeline frames, height chart, room signs ============

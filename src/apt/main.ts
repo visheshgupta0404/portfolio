@@ -413,10 +413,10 @@ async function boot() {
   addEventListener('resize', resize); resize();
 
   // ---------- frame ----------
-  const camPos = new Vector3(-5.2, 1.6, 10.6);
+  const camPos = new Vector3(-13.85, 1.6, 0);
   const S: Sample = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, stage: 0 }, S2: Sample = { ...S };
   const head = new Vector3(), tmp = new Vector3(), tmp2 = new Vector3(), spotAt = new Vector3(-7.4, 1, -6.9);
-  const sway = new Vector2(), keyAt = new Vector3(-5.2, 2.9, 4), accAt = new Vector3(-7, 2.6, -4);
+  const sway = new Vector2(), keyAt = new Vector3(-5, 2.9, 0), accAt = new Vector3(-7, 2.6, -4);
   const cA = new Color(), cB = new Color(), cC = new Color(), white = new Color('#ffffff');
   // ---------- straight to a step or exhibit in this room ----------
   // The tour position jumps at once (so the panel answers at once) and the picture glides over in one smooth move.
@@ -619,8 +619,8 @@ async function boot() {
 
     // lights follow the camera's room (key) and the act's room (accent + spot)
     const camRoom = roomAt(camPos.x, camPos.z);
-    const kr = roomDef(camRoom ?? 'living');
-    keyAt.lerp(tmp2.set((kr.x0 + kr.x1) / 2, 2.9, (kr.z0 + kr.z1) / 2), sm(0.06));
+    const kr = roomDef(camRoom ?? 'hall');
+    keyAt.lerp(tmp2.set(early ? -5 : (kr.x0 + kr.x1) / 2, 2.9, (kr.z0 + kr.z1) / 2), sm(0.06));
     key.position.copy(keyAt); key.color.lerp(cC.set(kr.light), sm(0.08));
     key.intensity += ((camRoom === 'hall' ? 5 : camRoom === null ? 3 : 8 - stage * 2) - key.intensity) * sm(0.08);
     const lit = blendK > 0.5 ? A : P, ar = roomDef(lit.room);
@@ -635,10 +635,12 @@ async function boot() {
     // ---------- rooms: draw only what's near; doors open before you reach them ----------
     let shadowDue = frameNo === 4, doorsMoving = false;   // the first shadows can wait until the curtain is up
     rail.sample(x + 0.7 * dir, S2);
+    // The front door stays open until you are clear of it, then closes behind you. Walking back opens it again.
+    const inside = early ? camPos.x > -8.9 && !(dir < 0 && S2.x < -8.9) : true;
     for (const d of shell.doors) {
       const m = doorPoints(d.def).mid;
       const nearC = Math.hypot(camPos.x - m[0], camPos.z - m[1]), soon = Math.hypot(S2.x - m[0], S2.z - m[1]);
-      d.want = d.def.b === 'outside' ? (part.kind === 'door' ? ss(part.k, 0.3, 0.9) : 1) : nearC < 1.45 || soon < 1.0 ? 1 : 0;   // late enough to read the plate first
+      d.want = d.def.b === 'outside' ? (part.kind === 'door' ? ss(part.k, 0.3, 0.9) : inside ? 0 : 1) : nearC < 1.45 || soon < 1.0 ? 1 : 0;   // late enough to read the plate first
       const swing = (d.want - d.open) * (moved > 0.5 ? 1 : sm(0.09));
       d.open += swing; if (Math.abs(swing) > 0.001) doorsMoving = true;
       d.leaf.rotation.y = d.open * 1.55 * d.swing;
@@ -651,6 +653,8 @@ async function boot() {
       }
     }
     if (x > 0 && later.length) later.splice(0).forEach((o) => { o.visible = true; });
+    const entry = camRoom === null || shell.doors.some((d) => d.def.b === 'outside' && d.open > 0.004);
+    if (shell.porch.visible !== entry) { shell.porch.visible = entry; shadowDue = true; }
     // A room exists only while you can see it: you stand in it, or one of its doors is open.
     for (const r of ROOMS) {
       const seen = r.id === camRoom || shell.doors.some((d) => (d.def.a === r.id || d.def.b === r.id) && d.open > 0.004);
@@ -772,7 +776,7 @@ async function boot() {
     if (bt !== lastBubble) { lastBubble = bt; bubble.style.transform = bt; }
     // Redrawing the sun's shadows is the most expensive thing here, and the sun never moves. Do it only
     // when a room appears, a door swings, or the host moves in a sunlit room; never in the inner rooms.
-    const sunlit = camRoom === 'gaming' || camRoom === 'living' || camRoom === null;
+    const sunlit = camRoom === 'gaming' || camRoom === 'living' || entry;
     // (Never switch shadows off to save time: that makes the graphics card rebuild every program, a long freeze.)
     if (!opening && (shadowDue || (Q.shadowEvery && (doorsMoving || sunlit) && frameNo % Q.shadowEvery === 0))) renderer.shadowMap.needsUpdate = true;
     frameNo++;
@@ -802,7 +806,7 @@ async function boot() {
     const ready = [programs(scene), programs(fx)], outside = texturesIn(scene);   // everything that is not in a room
     shell.group.add(...inside);
     progress(0.4);
-    for (const id of new Set<RoomId>(['living', 'hall', 'gaming', ...acts.map((a) => a.room), ...ROOMS.map((r) => r.id)])) {
+    for (const id of new Set<RoomId>(['hall', 'gaming', ...acts.map((a) => a.room), ...ROOMS.map((r) => r.id)])) {
       waiting.set(id, [...texturesIn(shell.rooms[id])]); shell.rooms[id].visible = false;
     }
     let slice = performance.now();
@@ -821,7 +825,7 @@ async function boot() {
     progress(1);
   }
   requestAnimationFrame(frame);
-  (window as unknown as { __apt: unknown }).__apt = { rail, player, acts, DOORS, lights: { spot, accentL, key, hemi }, bloom, camera, guide, renderer, scene, audio };
+  (window as unknown as { __apt: unknown }).__apt = { rail, player, acts, DOORS, lights: { spot, accentL, key, hemi }, bloom, camera, guide, renderer, scene, audio, shell };
 }
 
 boot().catch((e) => {
