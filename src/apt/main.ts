@@ -396,9 +396,10 @@ async function boot() {
     if (e.key === 'ArrowLeft' || e.key === 'a') { e.preventDefault(); player.pause(); player.prev(); }
   });
 
-  let pixelOn = 0;
+  let pixelOn = 0, screenDpr = 0;
   const builtFor = fitDistance(1.2, 1, innerWidth, innerHeight, 40);
   const resize = () => {
+    screenDpr = devicePixelRatio;
     picture.setSize(innerWidth, innerHeight, pixelOn || fullDensity(innerWidth, innerHeight, devicePixelRatio, phone));
     camera.aspect = innerWidth / innerHeight;
     // Wide windows: cap the sideways angle, or everything at the edges stretches like a fisheye.
@@ -688,6 +689,7 @@ async function boot() {
     if (stopIdx !== arrived) { arrived = stopIdx; arrivedAt = now; }
     showTitle(part.kind === 'walk' && !seg.sameRoom && part.k > 0.04 && part.k < 0.8 ? actIdx : -1);
     const wantPixel = eightBit ? 0.3 : 0;
+    if (devicePixelRatio !== screenDpr) resize();   // another monitor, or the scaling was reported late: the window size alone does not tell
     if (wantPixel !== pixelOn) {
       pixelOn = wantPixel;
       resize();
