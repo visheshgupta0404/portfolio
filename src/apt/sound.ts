@@ -14,6 +14,7 @@ export const SONGS: Partial<Record<RoomId, string>> = {
 };
 /** Where a song comes in the first time (seconds): past a near-silent opening, so the room is never quiet for long. */
 const COME_IN: Partial<Record<RoomId, number>> = { gaming: 9.5, server: 11.5, study: 5.5, lab: 4.8 };
+const VOLUME = 0.85;        // everything together: songs, door and key taps
 const LEVEL = 0.5;          // background, never in front
 const FADE = 0.75;          // seconds; a room's song takes about three of these to give way to the next
 const CLEAR = 15000, WALL = 900;   // Hz: what you hear in the room, and what comes through a wall
@@ -90,10 +91,10 @@ export function createTourSound() {
   return {
     get on() { return on; },
     /** What is playing now (for tests). */
-    get now() { return { room: decks[front]?.room ?? null, playing: decks.filter((d) => d.room && !d.el.paused).map((d) => d.room), at: +(decks[front]?.el.currentTime ?? 0).toFixed(1), gains: decks.map((d) => +d.gain.gain.value.toFixed(3)), cut: Math.round(wall?.frequency.value ?? 0), stage: +(stage?.gain.value ?? 0).toFixed(3) }; },
+    get now() { return { room: decks[front]?.room ?? null, playing: decks.filter((d) => d.room && !d.el.paused).map((d) => d.room), at: +(decks[front]?.el.currentTime ?? 0).toFixed(1), gains: decks.map((d) => +d.gain.gain.value.toFixed(3)), volume: +(master?.gain.value ?? 0).toFixed(3), cut: Math.round(wall?.frequency.value ?? 0), stage: +(stage?.gain.value ?? 0).toFixed(3) }; },
     toggle() {
       if (!ctx) build();
-      on = !on; fade(master, on ? 1 : 0, on ? 0.5 : 0.12);
+      on = !on; fade(master, on ? VOLUME : 0, on ? 0.5 : 0.12);
       if (on) { wake(); if (want) void start(want); } else setTimeout(() => { if (!on) rest(); }, 700);
       return on;
     },
