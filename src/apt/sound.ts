@@ -2,7 +2,7 @@ import type { RoomId } from './layout';
 
 /**
  * Sound for the tour: one soft lo-fi song per room, a wooden door, and key taps while he types.
- * Silent, and nothing downloaded, until the visitor turns it on. Songs: see public/music/README.md.
+ * On by default, but browsers allow no sound before the visitor's first click, tap or key; until then nothing plays and nothing is downloaded. Songs: see public/music/README.md.
  */
 export const SONGS: Partial<Record<RoomId, string>> = {
   gaming: 'faded-in-the-sunlight',
@@ -27,11 +27,36 @@ export function songFor(from: RoomId, to: RoomId, here: RoomId | null, holding: 
   return { room, inside: here === room ? 1 : 0.35 };
 }
 
+/** A warm two-note house chime, "ding-dong": struck metal bars (their overtones die first) in a small hallway. Returns its length in seconds. */
+export function chime(c: BaseAudioContext, to: AudioNode, at: number): number {
+  const warm = c.createBiquadFilter(), echo = c.createDelay(0.2), back = c.createGain(); warm.type = 'lowpass'; warm.frequency.value = 4200; warm.Q.value = 0.3;
+  echo.delayTime.value = 0.071; back.gain.value = 0.22; warm.connect(to); warm.connect(echo); echo.connect(back); back.connect(echo); back.connect(to);
+  for (const [note, late, loud] of [[659.26, 0, 1], [523.25, 0.55, 0.92]]) for (const [over, part, long] of [[1, 0.200, 1.9], [2.003, 0.034, 1.1], [2.76, 0.040, 0.55], [5.40, 0.012, 0.20]]) {
+    const o = c.createOscillator(), g = c.createGain(), t = at + late; o.frequency.value = note * over;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(part * loud, t + 0.006); g.gain.setTargetAtTime(0, t + 0.006, long / 4.5);
+    o.connect(g).connect(warm); o.start(t); o.stop(t + long + 0.4);
+  }
+  return 3;
+}
+
+/** What the visitor wants to hear: on by default, off when they said so before (remembered on their device) or asked their browser to save data. */
+export function soundWish(store: Pick<Storage, 'getItem' | 'setItem'> | null, saveData = false) {
+  const KEY = 'tour-sound'; let said: string | null = null; try { said = store?.getItem(KEY) ?? null; } catch { /* storage is blocked */ }
+  let on = said ? said !== 'off' : !saveData;
+  return {
+    get on() { return on; },
+    /** They turned it off themselves: then the doorbell keeps quiet too. */
+    get silenced() { return said === 'off'; },
+    flip() { on = !on; said = on ? 'on' : 'off'; try { store?.setItem(KEY, said); } catch { /* not remembered */ } return on; },
+  };
+}
+
 export function createTourSound() {
   let ctx: AudioContext | null = null, master: GainNode, wall: BiquadFilterNode, stage: GainNode;
   let decks: Deck[] = [], front = 0;
   let on = false, typing = false, nextKey = 0, lastDoor = -1e9, doorHit: Promise<AudioBuffer | null> | null = null;
   let want: RoomId | null = null, inside = 1, failedAt = -1e9;
+  let bell: AudioContext | null = null, ringing: GainNode | null = null, rings = 0;
   const files = new Map<string, Promise<string>>(), spot = new Map<RoomId, number>();
 
   // Whole files as blobs: the host does not serve byte ranges, and Safari will not play a song without them.
@@ -91,7 +116,7 @@ export function createTourSound() {
   return {
     get on() { return on; },
     /** What is playing now (for tests). */
-    get now() { return { room: decks[front]?.room ?? null, playing: decks.filter((d) => d.room && !d.el.paused).map((d) => d.room), at: +(decks[front]?.el.currentTime ?? 0).toFixed(1), gains: decks.map((d) => +d.gain.gain.value.toFixed(3)), volume: +(master?.gain.value ?? 0).toFixed(3), cut: Math.round(wall?.frequency.value ?? 0), stage: +(stage?.gain.value ?? 0).toFixed(3) }; },
+    get now() { return { rings, bell: bell?.state ?? null, room: decks[front]?.room ?? null, playing: decks.filter((d) => d.room && !d.el.paused).map((d) => d.room), at: +(decks[front]?.el.currentTime ?? 0).toFixed(1), gains: decks.map((d) => +d.gain.gain.value.toFixed(3)), volume: +(master?.gain.value ?? 0).toFixed(3), cut: Math.round(wall?.frequency.value ?? 0), stage: +(stage?.gain.value ?? 0).toFixed(3) }; },
     toggle() {
       if (!ctx) build();
       on = !on; fade(master, on ? VOLUME : 0, on ? 0.5 : 0.12);
@@ -118,6 +143,13 @@ export function createTourSound() {
         const s = ctx!.createBufferSource(), g = ctx!.createGain(), p = ctx!.createStereoPanner(); s.buffer = b; s.playbackRate.value = 0.97 + Math.random() * 0.06; g.gain.value = 0.5 * vol; p.pan.value = Math.max(-0.5, Math.min(0.5, side * 0.5));
         s.connect(g).connect(p).connect(master); s.start(); s.onended = () => p.disconnect();
       });
+    },
+    /** The doorbell was pressed. It rings even when the music is not on yet: that press asks for it. */
+    ring() {
+      bell ??= new AudioContext(); const c = bell, t = c.currentTime + 0.01; void c.resume();
+      ringing?.gain.setTargetAtTime(0, t, 0.05);   // pressed again: the last ring makes room
+      const g = c.createGain(); g.gain.value = VOLUME; g.connect(c.destination); ringing = g; rings++;
+      const long = chime(c, g, t); setTimeout(() => { g.disconnect(); if (ringing === g) { ringing = null; void c.suspend(); } }, long * 1000 + 300);
     },
     setTyping(v: boolean) { typing = v; },
     tick(now: number) { if (!on || !typing || now < nextKey) return; tap(); nextKey = now + 60 + Math.random() * (Math.random() < 0.15 ? 380 : 110); },
