@@ -21,6 +21,11 @@ describe('apartment layout', () => {
       if (d.b !== 'outside') expect(roomAt(...p.sideB)).toBe(d.b);
     }
   });
+  it('enters at the end of the hallway, and the contact room has no way out but the hallway', () => {
+    const front = DOORS.filter((d) => d.b === 'outside');
+    expect(front.map((d) => d.a)).toEqual(['hall']);
+    expect(DOORS.filter((d) => d.a === 'living' || d.b === 'living').map((d) => d.id)).toEqual(['living-hall']);
+  });
   it('routes through doors, never through walls', () => {
     const r = route([-7, -4], [7, 4]);            // gaming room → trophy lounge
     expect(r[0]).toEqual([-7, -4]); expect(r.at(-1)).toEqual([7, 4]);
@@ -64,7 +69,7 @@ describe.each([[1536, 730], [1280, 720], [1920, 1080], [1000, 600], [800, 700], 
   it('stays clear of every wall and only crosses them through doors', () => {
     for (let i = 0; i <= n; i++) {
       const p = S(i * H);
-      if (p.z > 7.25) continue;
+      if (p.x < -10.5) { expect(Math.abs(p.z)).toBeLessThan(0.3); continue; }   // outside, on the way to the front door
       expect(roomAt(p.x, p.z), `x=${(i * H).toFixed(2)}`).not.toBeNull();
       const door = DOORS.some((d) => (d.axis === 'x' ? Math.abs(p.z - d.at) < 0.6 && Math.abs(p.x - d.c) < d.w / 2 - 0.12 : Math.abs(p.x - d.at) < 0.6 && Math.abs(p.z - d.c) < d.w / 2 - 0.12));
       if (door) continue;

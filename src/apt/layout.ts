@@ -1,13 +1,13 @@
 /**
- * The apartment floor plan (metres). x: -10.5 (left) … +10.5 (right); z: -7.25 (back) … +7.25 (front door side).
+ * The apartment floor plan (metres). x: -10.5 (left) … +10.5 (right); z: -7.25 (back) … +7.25. The front door is at the left end of the hallway.
  *
  *   ┌──────────┬──────────┬──────────┐ z=-7.25
  *   │ about me ◄► study   ◄► project  │  ids: gaming, study, lab
  *   ├──door────┴──door────┴──door────┤ z=-1.25
- *   │            hallway              │
+ * FRONT          hallway              │
  *   ├──door────┬──door────┬──door────┤ z= 1.25
  *   │ contact  │ github   │ leaders  │  ids: living, server, trophy
- *   └─FRONT────┴──────────┴──────────┘ z= 7.25
+ *   └──────────┴──────────┴──────────┘ z= 7.25
  */
 export type RoomId = 'living' | 'hall' | 'gaming' | 'study' | 'lab' | 'server' | 'trophy';
 
@@ -51,7 +51,7 @@ export const DOORS: DoorDef[] = [
   { id: 'trophy-hall', a: 'trophy', b: 'hall', axis: 'x', at: 1.25, c: 7, w: DOOR_W },
   { id: 'gaming-study', a: 'gaming', b: 'study', axis: 'z', at: -3.5, c: -2.35, w: DOOR_W },
   { id: 'study-lab', a: 'study', b: 'lab', axis: 'z', at: 3.5, c: -2.35, w: DOOR_W },
-  { id: 'front', a: 'living', b: 'outside', axis: 'x', at: 7.25, c: -5.2, w: 1.1 },
+  { id: 'front', a: 'hall', b: 'outside', axis: 'z', at: -10.5, c: 0, w: 1.1 },
 ];
 
 /** Window openings (same axis convention as doors), with sill and head heights. */

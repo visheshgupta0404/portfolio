@@ -47,7 +47,7 @@ export function canSee(cam: { x: number; z: number; yaw: number }, p: [number, n
   const d = Math.hypot(p[0] - cam.x, p[1] - cam.z);
   if (d > 0.6 && Math.abs(wrap(yawTo(cam.x, cam.z, p[0], p[1]) - cam.yaw)) > halfFov + Math.atan2(0.45, d)) return false;
   // walls between them block the view, except through a doorway
-  const lines: { axis: 'x' | 'z'; at: number }[] = [{ axis: 'x', at: -1.25 }, { axis: 'x', at: 1.25 }, { axis: 'x', at: 7.25 }, { axis: 'z', at: -3.5 }, { axis: 'z', at: 3.5 }];
+  const lines: { axis: 'x' | 'z'; at: number }[] = [{ axis: 'x', at: -1.25 }, { axis: 'x', at: 1.25 }, { axis: 'z', at: -3.5 }, { axis: 'z', at: 3.5 }];
   for (const l of lines) {
     const a = l.axis === 'x' ? cam.z : cam.x, b = l.axis === 'x' ? p[1] : p[0];
     if ((a - l.at) * (b - l.at) >= 0) continue;
@@ -69,17 +69,17 @@ function blur(a: Float64Array<ArrayBuffer>, sigma: number): Float64Array<ArrayBu
 
 export function buildRail(stops: Stop[]): Rail {
   const pushed = (s: Stop): [number, number] => { const d = Math.hypot(s.look[0] - s.cam[0], s.look[2] - s.cam[2]) || 1, m = (s.push ?? PUSH) / d; return [s.cam[0] + (s.look[0] - s.cam[0]) * m, s.cam[2] + (s.look[2] - s.cam[2]) * m]; };
-  const OUT0 = 10.6, OUT1 = 9.4;
+  const OUT0 = -13.85, OUT1 = -12.65, IN = Math.PI / 2;   // outside the front door, looking down the hallway
 
   // ---- one path per stop, through the doors ----
   let x = DOOR;
   const legs = stops.map((s, i) => {
     const to: [number, number] = [s.cam[0], s.cam[2]];
     const first = i === 0;
-    const from = first ? ([-5.2, OUT1] as [number, number]) : pushed(stops[i - 1]);
+    const from = first ? ([OUT1, 0] as [number, number]) : pushed(stops[i - 1]);
     const pts = first
-      // front door → past the résumé wall → hallway door → first room
-      ? [from, [-5.2, 8.0], [-5.2, 7.25], [-5.3, 6.3], [-5.7, 4.6], [-6.2, 3.2], ...route([-6.6, 2.35], to)] as [number, number][]
+      // front door → a few steps down the hallway → left into the first room
+      ? [from, [-11.2, 0], [-10.5, 0], [-9.6, 0.05], [-8.3, 0.12], [-7.35, -0.35], ...route([-7, -0.6], to).slice(2)] as [number, number][]
       : route(from, to);
     const uniq = pts.filter((p, j) => j === 0 || Math.hypot(p[0] - pts[j - 1][0], p[1] - pts[j - 1][1]) > 0.08);
     if (uniq.length < 2) uniq.push([to[0] + 0.02, to[1]]);
@@ -90,7 +90,7 @@ export function buildRail(stops: Stop[]): Rail {
     // where the path goes through its first and last doorway (0…1 along it)
     const doors: number[] = [];
     if (!sameRoom) for (let j = 1, prev = roomAt(uniq[0][0], uniq[0][1]); j <= 400; j++) { const p = curve.getPointAt(j / 400), r = roomAt(p.x, p.z); if (r && r !== prev) { doors.push(j / 400); prev = r; } }
-    const look0 = first ? Math.PI : yawTo(from[0], from[1], stops[i - 1].look[0], stops[i - 1].look[2]);
+    const look0 = first ? IN : yawTo(from[0], from[1], stops[i - 1].look[0], stops[i - 1].look[2]);
     const look1 = yawTo(to[0], to[1], s.look[0], s.look[2]);
     // Leaving a room you face away from the door of: back out of it like a camera operator, don't spin twice.
     const uDoor = doors[0] ?? 0, a = curve.getPointAt(uDoor * 0.5), b = curve.getPointAt(Math.min(1, uDoor + 3.2 / len));
@@ -109,9 +109,7 @@ export function buildRail(stops: Stop[]): Rail {
     // Backing out: aim for the corridor beyond the door, so the pan only ever goes the short way round.
     const q0 = l.backOut ? Math.max(u, Math.min(1, l.uDoor + 1.7 / l.len)) : u, from = l.curve.getPointAt(q0);
     const ahead = l.curve.getPointAt(Math.min(1, q0 + 1.5 / l.len));
-    let dir = Math.hypot(ahead.x - from.x, ahead.z - from.z) > 0.05 ? yawTo(from.x, from.z, ahead.x, ahead.z) : l.look1;
-    // Coming in through the front door: a glance across the room to the big window.
-    if (l.first) dir = mixA(dir, yawTo(p.x, p.z, -9.6, 4.2), 0.62 * smooth(u, 0.1, 0.23) * (1 - smooth(u, 0.28, 0.45)));
+    const dir = Math.hypot(ahead.x - from.x, ahead.z - from.z) > 0.05 ? yawTo(from.x, from.z, ahead.x, ahead.z) : l.look1;
     const d = u * l.len;
     const out = l.backOut ? smooth(d, l.uDoor * l.len - 0.2, l.uDoor * l.len + 1.5) : l.first ? 1 : smooth(d, 0, 1.8);
     const inn = smooth(u, l.doors.at(-1)! - 0.5 / l.len, Math.min(1, l.doors.at(-1)! + 1.9 / l.len));
@@ -152,11 +150,11 @@ export function buildRail(stops: Stop[]): Rail {
   const N = Math.ceil(units / DX) + 2;
   const T = { x: new Float64Array(N), y: new Float64Array(N), z: new Float64Array(N), yaw: new Float64Array(N), pitch: new Float64Array(N), stage: new Float64Array(N) };
   const pitchTo = (px: number, py: number, pz: number, t: V3) => Math.atan2(t[1] - py, Math.hypot(t[0] - px, t[2] - pz));
-  let last = Math.PI;
+  let last = IN;
   for (let n = 0; n < N; n++) {
     const part = at(n * DX);
     let px: number, pz: number, py = EYE, yaw: number, pitch = -0.03, stage = 0;
-    if (part.kind === 'door') { px = -5.2; pz = OUT0 + (OUT1 - OUT0) * smooth(part.k); yaw = Math.PI; }
+    if (part.kind === 'door') { px = OUT0 + (OUT1 - OUT0) * smooth(part.k); pz = 0; yaw = IN; }
     else {
       const l = legs[part.act], s = l.s;
       if (part.kind === 'walk') {

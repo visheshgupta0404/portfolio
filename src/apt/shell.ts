@@ -13,6 +13,8 @@ interface Panel { mats: MeshStandardMaterial[]; axis: 'x' | 'z'; at: number; fro
 export interface Shell {
   solids: Mesh[];
   group: Group;
+  /** Everything in front of the front door. Local space: the door at the origin, +z towards the visitor. */
+  porch: Group;
   rooms: Record<RoomId, Group>;
   doors: { def: DoorDef; leaf: Object3D; open: number; want: number; /** +1 or -1: every door opens away from you, into the room you are walking into. */ swing: number }[];
   /** Fade walls between the camera and what it's looking at (plan-view test). */
@@ -129,8 +131,9 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     const g = new Group();
     if (d.axis === 'x') g.position.set(d.c, 0, d.at); else { g.position.set(d.at, 0, d.c); g.rotation.y = Math.PI / 2; }
     group.add(g);
-    for (const s of [-1, 1]) { const post = new Mesh(new BoxGeometry(0.07, DOOR_H + 0.07, WALL_T + 0.04), frameM); post.position.set(s * (d.w / 2 + 0.035), DOOR_H / 2, 0); g.add(post); }
-    const head = new Mesh(new BoxGeometry(d.w + 0.14, 0.07, WALL_T + 0.04), frameM); head.position.set(0, DOOR_H + 0.035, 0); g.add(head);
+    for (const s of [-1, 1]) { const post = new Mesh(new BoxGeometry(0.07, DOOR_H + 0.07, WALL_T + 0.04), frameM); post.position.set(s * (d.w / 2 + 0.031), DOOR_H / 2, 0);   // 4 mm proud of the wall's edge, or the two flicker
+      g.add(post); }
+    const head = new Mesh(new BoxGeometry(d.w + 0.14, 0.07, WALL_T + 0.04), frameM); head.position.set(0, DOOR_H + 0.031, 0); g.add(head);
     const hinge = new Group(); hinge.position.set(-d.w / 2, 0, 0); g.add(hinge);
     const leaf = new Mesh(new BoxGeometry(d.w - 0.02, DOOR_H - 0.02, 0.045), d.b === 'outside' ? frontM : leafM);
     leaf.position.set(d.w / 2, DOOR_H / 2, 0); leaf.castShadow = true; hinge.add(leaf); solids.push(leaf);
@@ -142,9 +145,9 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
       const face = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, color: new Color(0.72, 0.72, 0.72) }));
       face.position.set(d.w / 2, 1.58, side * 0.0375); if (side < 0) face.rotation.y = Math.PI; hinge.add(face);
     };
-    if (d.b === 'outside') plate(1, namePlate(who.name, who.line), 0.66, 0.234);
+    if (d.b === 'outside') plate(-1, namePlate(who.name, who.line), 0.66, 0.234);
     else { const aSide = d.axis === 'x' ? (d.at < 0 ? -1 : 1) : -1; plate(aSide as 1 | -1, named(d.b), 0.8, 0.283); plate(-aSide as 1 | -1, named(d.a), 0.8, 0.283); }
-    doors.push({ def: d, leaf: hinge, open: 0, want: 0, swing: d.b === 'outside' || (d.axis === 'x' && d.at < 0) ? 1 : -1 });
+    doors.push({ def: d, leaf: hinge, open: 0, want: 0, swing: d.axis === 'x' && d.at < 0 ? 1 : -1 });
   }
 
   // ---------- windows: frame, sill, glass ----------
@@ -161,14 +164,20 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     const pane = new Mesh(new PlaneGeometry(len, h), glass); pane.position.set(0, (w.y0 + w.y1) / 2, 0); g.add(pane);
   }
 
-  // ---------- outside: landing in front of the door, wall lamp ----------
-  const WIDE = 16, landingG = new PlaneGeometry(WIDE, 4), luv = landingG.attributes.uv;   // reaches past the edges of a wide screen
-  for (let i = 0; i < luv.count; i++) luv.setX(i, (luv.getX(i) - 0.5) * (WIDE / 6) + 0.5);     // tiles keep their size
-  const tiles = floorTex('tile'); tiles.wrapS = RepeatWrapping;
-  const landing = new Mesh(landingG, new MeshStandardMaterial({ map: tiles, roughness: 0.4 }));
-  landing.rotation.x = -Math.PI / 2; landing.position.set(-5.2, 0, 9.25); landing.receiveShadow = true; group.add(landing);
+  // ---------- outside: a small lobby in front of the door (gone once you are in, so it never blocks a window) ----------
+  const porch = new Group(); porch.position.set(-10.5, 0, 0); porch.rotation.y = -Math.PI / 2; group.add(porch);
+  const LW = 4.4, LD = 5;
+  const tiles = floorTex('tile'); tiles.wrapS = tiles.wrapT = RepeatWrapping; tiles.repeat.set(LW / 6, LD / 4);
+  const landing = new Mesh(new PlaneGeometry(LW, LD), new MeshStandardMaterial({ map: tiles, roughness: 0.4 }));
+  landing.rotation.x = -Math.PI / 2; landing.position.set(0, 0, LD / 2); landing.receiveShadow = true; porch.add(landing);
+  const over = new Mesh(new PlaneGeometry(LW, LD), new MeshStandardMaterial({ color: '#26282e', roughness: 1 }));
+  over.rotation.x = Math.PI / 2; over.position.set(0, WALL_H, LD / 2); porch.add(over);
+  const sideM = paintFor('outside').clone(); sideM.color.setRGB(1.35, 0.95, 0.72);   // the lamp's warmth, like the wall with the door
+  for (const s of [-1, 1]) {
+    const side = new Mesh(new PlaneGeometry(LD, WALL_H), sideM); side.position.set(s * LW / 2, WALL_H / 2, LD / 2); side.rotation.y = -s * Math.PI / 2; porch.add(side);
+  }
   const lamp = new Mesh(new BoxGeometry(0.25, 0.12, 0.08), new MeshBasicMaterial({ color: new Color('#ffd9a0').multiplyScalar(2) }));
-  lamp.position.set(-5.2, 2.55, 7.36); group.add(lamp);
+  lamp.position.set(0, 2.55, 0.11); porch.add(lamp);
 
   // ---------- sky dome + city ring (seen through every window) ----------
   const top = new Color('#3b2a6b'), bottom = new Color('#ff8a5b');
@@ -194,7 +203,7 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     q.clearRect(0, 0, 2048, 512);
     blds.forEach(([x, w, h]) => { for (let y = 512 - h + 8; y < 500; y += 14) for (let xx = x + 5; xx < x + w - 6; xx += 10) if (rnd() < 0.33) { q.fillStyle = rnd() < 0.8 ? '#ffcf85' : '#9fd4ff'; q.fillRect(xx, y, 5, 7); } });
   });
-  skylineTex.name = winTex.name = 'living';   // seen through its window first, not from the front door
+  skylineTex.name = winTex.name = 'gaming';   // seen through its window first, not from the front door
   skylineTex.wrapS = winTex.wrapS = 1000; skylineTex.repeat.x = winTex.repeat.x = 3;
   const skyline = new MeshBasicMaterial({ map: skylineTex, color: new Color('#0a0c16'), transparent: true, side: BackSide, depthWrite: false });
   const windows = new MeshBasicMaterial({ map: winTex, transparent: true, opacity: 0.2, side: BackSide, depthWrite: false, blending: AdditiveBlending, color: new Color(1.5, 1.5, 1.5) });
@@ -220,5 +229,5 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     }
   };
 
-  return { group, rooms, doors, fadeWalls, solids, sky: { top, bottom, sun, moon, windows, skyline, dome }, ceilings };
+  return { group, porch, rooms, doors, fadeWalls, solids, sky: { top, bottom, sun, moon, windows, skyline, dome }, ceilings };
 }
