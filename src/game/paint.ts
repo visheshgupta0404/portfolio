@@ -8,6 +8,17 @@ const jobs = new WeakMap<object, () => void>();   // canvas -> its drawing, not 
 let later = false;
 export const paintLater = () => { later = true; };
 export const paint = (canvas: HTMLCanvasElement, draw: () => void) => { if (later) jobs.set(canvas, draw); else draw(); };
+let detail = 1;
+/** Paint everything made from here on with up to `k` times as many points, so signs and screens stay sharp up close. */
+export const setDetail = (k: number) => { detail = k; };
+/** Sizes a canvas for a w × h drawing (large ones grow less, to save memory). The drawing itself keeps its own units. */
+export function sized(c: HTMLCanvasElement, w: number, h: number): CanvasRenderingContext2D {
+  let k = Math.max(1, Math.min(detail, Math.sqrt(1.3e6 / (w * h))));
+  if (k < 1.2) k = 1;
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const g = c.getContext('2d')!; if (k > 1) g.scale(c.width / w, c.height / h);
+  return g;
+}
 /** Draws the texture now if it is still waiting. Must run before the texture is first shown. */
 export function paintNow(t: Texture): boolean {
   const c = t.image as object | null, job = c && jobs.get(c);

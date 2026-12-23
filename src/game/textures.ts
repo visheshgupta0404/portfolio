@@ -1,17 +1,18 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
 import { mulberry32 } from '../particles/shapes/core';
-import { paint } from './paint';
+import { paint, sized } from './paint';
 
 /** Gaming-room textures drawn in code: neon sign, game covers, cartridges, skill tree, arcade art, trophies, photos. */
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number, r: () => number) => void;
 
 export function tex(w: number, h: number, draw: Draw, seed = 1, repeat?: [number, number]): CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  paint(c, () => draw(c.getContext('2d')!, w, h, mulberry32(seed)));
+  if (repeat) { c.width = w; c.height = h; }   // patterns: the size of their grain is part of the look
+  const g = repeat ? c.getContext('2d')! : sized(c, w, h);
+  paint(c, () => draw(g, w, h, mulberry32(seed)));
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = 16;
   if (repeat) { t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
   return t;
 }

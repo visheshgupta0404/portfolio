@@ -7,6 +7,9 @@ CACHE = os.environ.get('AVATAR_CACHE', '.wrangler/avatar'); buf = bytearray(); p
 def whole(w):
     """Weights as bytes that add up to exactly 255: anything else makes the surface jitter."""
     b = np.floor(w * 255).astype(int); left = 255 - b.sum(1); o = np.argsort(-(w * 255 - b), 1); b[np.arange(len(b))[:, None], o] += np.arange(w.shape[1])[None] < left[:, None]; assert (b.sum(1) == 255).all(); return b.astype(np.uint8)
+def packed(a):
+    """Differences between neighbours, low bytes first and then high bytes: squeezes far better. a: (points, parts) of uint16."""
+    d = np.diff(a.astype(np.int64), axis=0, prepend=0).astype(np.uint16).T.ravel(); return np.concatenate([d & 255, d >> 8]).astype(np.uint8)
 def put(a):
     while len(buf) % 4: buf.append(0)
     o = len(buf); buf.extend(a.tobytes()); return o
@@ -14,9 +17,9 @@ for name in (*toon.PARTS, *body.PARTS):
     d = dict(np.load(f'{CACHE}/{name}.npz')); p, n, t = d['p'], d['n'], d['t']; scale = 1
     if name == 'skin': scale = body.HS; p = p * scale + body.HEAD; d['j'], d['w'] = body.weights(p, 'neck', t)          # bends at the neck; the other head parts ride on the head bone
     lo = p.min(0); k = float((p.max(0) - lo).max()) / 65535; assert len(p) < 65536
-    h = {'count': len(p), 'lo': [round(float(x), 6) for x in lo], 'k': k, 'p': put(np.round((p - lo) / k).astype(np.uint16)), 'n': put(np.round(n * 127).astype(np.int8)), 'tris': len(t) * 3, 't': put(t.astype(np.uint16))}
-    if 'uv' in d: s = float(np.abs(d['uv']).max()) or 1; h['uvk'] = s / 32767; h['uv'] = put(np.round(d['uv'] / s * 32767).astype(np.int16))
-    if 'c' in d: h['c'] = put(np.clip(np.round(d['c'] * 255), 0, 255).astype(np.uint8))
+    h = {'count': len(p), 'lo': [round(float(x), 6) for x in lo], 'k': k, 'p': put(packed(np.round((p - lo) / k).astype(np.uint16))), 'n': put(np.round(n * 127).astype(np.int8).T.ravel()), 'tris': len(t) * 3, 't': put(packed(t.astype(np.uint16)))}
+    if 'uv' in d: s = float(np.abs(d['uv']).max()) or 1; h['uvk'] = s / 32767; h['uv'] = put(packed(np.round(d['uv'] / s * 32767).astype(np.int16).astype(np.uint16)))
+    if 'c' in d: h['c'] = put(np.clip(np.round(d['c'] * 255), 0, 255).astype(np.uint8).T.ravel())
     if 'w' in d: h['j'] = put(d['j'].astype(np.uint8)); h['w'] = put(whole(d['w']))
     if 'jaw' in d: dv = d['jaw'] * scale; m = float(np.abs(dv).max()); h['morphs'] = {'jaw': {'k': m / 127, 'o': put(np.round(dv / m * 127).astype(np.int8))}}
     parts[name] = h

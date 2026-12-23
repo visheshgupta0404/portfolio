@@ -1,5 +1,6 @@
 import { Bone, Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import type { Pose } from '../workshop/guide';
+import type { Gait } from './walker';
 
 /**
  * How the host moves. Hands reach for places near the body and the shoulder, elbow and forearm follow, the way arms
@@ -79,12 +80,17 @@ export interface MoveInput {
   hello?: boolean;
   /** Where the visitor's eyes are and what he is showing, both seen from him (standing at 0, facing +Z). */
   eye?: Vector3 | null; aim?: Vector3 | null;
+  /** How he is moving through the room, so his feet, hips and shoulders follow it. */
+  gait?: Gait | null;
 }
 
 export class Motion {
   private L = new Spring(N, (i) => (i < 6 ? 1.45 : i < 9 ? 1.9 : 2.4)); private R = new Spring(N, (i) => (i < 6 ? 1.55 : i < 9 ? 2.0 : 2.5));
   private body = new Spring(8, (i) => (i === 3 ? 0.55 : i > 3 ? 1.5 : 1.0), 1);
   private g: Gesture = IDLE[0]; private from = -99; private n = 0; private mode = ''; private waveFrom = -99; private waving = false; private pace = 0;
+  private mood = new Spring(4, (i) => (i === 0 ? 0.72 : 1.5), 1);   // sitting, waving, showing, telling: one flows into the next
+  private feet = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, fx: 0, fz: 0, fyaw: 0, s: 1, w0: 0, air: false, ok: false }));   // where each shoe stands on the floor
+  private goal = [0, 1].map(() => ({ x: 0, y: 0.075, z: 0, pitch: 0, yaw: 0 }));                      // where each ankle has to be now, seen from him
   /** Where the eyes should turn beyond the head, for the face. */
   readonly gaze = { x: 0, y: 0 };
   private U: number; private F: number; private T: number; private S: number;
@@ -101,7 +107,8 @@ export class Motion {
 
   update(p: Pose, m: MoveInput) {
     const { t, still = false } = m, dt = Math.min(m.dt, 0.1), talk = still ? 0 : m.talk;
-    const sit = p.kSit, walk = p.kWalk, wave = p.kWave, tell = p.kPoint + p.kTalk;
+    this.mood.to([p.kSit, p.kWave, p.kPoint, p.kTalk], dt, still); const M = this.mood.x, gait = m.gait ?? null, pull = gait && !still ? clamp(gait.push, -3, 3) : 0;
+    const sit = clamp(M[0], 0, 1), walk = Math.min(p.kWalk, 1 - sit), wave = clamp(M[1], 0, 1), tell = clamp(M[2] + M[3], 0, 1), big = gait ? gait.stride : 1;
     const speaking = talk > 0.3;
     // Wave for three seconds, then drop the hand and speak like everyone does.
     if ((wave > 0.5 && !this.waving) || m.hello) { if (!this.waving || (m.hello && t - this.waveFrom > 3.4)) this.waveFrom = t; }
@@ -133,11 +140,12 @@ export class Motion {
       const idle = 1 - Math.min(1, sit + walk + wave + tell);
       add(G, idle + tell + wave - wk);
       if (sit > 0) { const tap = (f: number, ph: number) => (still ? 0 : Math.max(0, Math.sin(t * f + ph + k)) ** 3 * 0.30); add(hand([0.120 + (still ? 0 : Math.sin(t * 0.9 + k) * 0.012), 1.080, 0.350], [0.7, -0.6, -0.4], -1.25, -0.05, -0.05, [0.30, 0.34 + tap(9.1, 0), 0.36 + tap(7.7, 1.7), 0.38 + tap(8.3, 3.1), 0.40 + tap(6.9, 4.6)], 0.4), sit); }
-      if (walk > 0) { const a = 0.06 - Math.sin(p.phase * STRIDE) * k * -0.40; add(hand([0.228, 1.415 - Math.cos(a) * 0.512, -0.012 + Math.sin(a) * 0.512 + 0.02], [0.3, 0, -1], 0.10, 0.05 + a * 0.15, 0, [0.22, 0.34, 0.42, 0.50, 0.56], 0), walk); }
+      if (walk > 0) { const a = 0.06 - Math.sin(p.phase * STRIDE) * k * -0.40 * big; add(hand([0.228, 1.415 - Math.cos(a) * 0.512, -0.012 + Math.sin(a) * 0.512 + 0.02], [0.3, 0, -1], 0.10, 0.05 + a * 0.15, 0, [0.22, 0.34, 0.42, 0.50, 0.56], 0), walk); }
       if (wk > 0) {
         if (k === -1) { const w = still ? 0 : t * 9.2; add(hand([0.375 + Math.sin(w) * 0.055, 1.545, 0.190], [0.75, -1, -0.05], 0.05, -0.08, still ? 0 : Math.sin(w - 0.9) * 0.26, [0.02, 0.05, 0.07, 0.10, 0.15], 0.8), wk); }
         else add(REST, wk);
       }
+      o[2] -= pull * 0.016 * (1 - sit);   // the arms trail a little when he sets off, and swing on when he stops
       return o;
     };
     this.pace += (walk - this.pace) * (still ? 1 : Math.min(1, dt * 2.5)); const quick = 1 + Math.min(this.pace, walk) * 2.5;   // once he is walking, the arms keep pace with the legs
@@ -152,19 +160,72 @@ export class Motion {
     const aimY = aim ? clamp(Math.atan2(aim.x, Math.max(aim.z, 0.2)), -0.7, 0.7) : 0, aware = 1 - sit;
     const nod = still ? 0 : talk * (Math.sin(t * 5.1) * 0.022 + Math.sin(t * 2.3 + 1) * 0.020) + (g.nod ?? 0) * talk * Math.sin(ss(into, 0.4, 1.1) * Math.PI) * 0.07;
     const hy = (seeY * (1 - glance) + aimY * glance) * aware * (1 - walk * 0.4), hx = seeX * (1 - glance) * aware;
+    const bank = gait && !still ? clamp(gait.bank * 0.035, -0.07, 0.07) : 0, lead = gait && !still ? clamp(gait.turn * 0.10, -0.24, 0.24) : 0;
     this.body.to([
-      0.02 * stand + 0.07 * walk + 0.10 * sit + lean + Math.sin(Math.min(1, sit) * Math.PI) * 0.42 * (1 - walk), turn, -sway * 1.6, sway,
+      pull * 0.030 + 0.02 * stand + 0.07 * walk + 0.10 * sit + lean + Math.sin(Math.min(1, sit) * Math.PI) * 0.42 * (1 - walk), turn + lead, -sway * 1.6 - bank, sway,
       hx + nod + 0.14 * sit, hy, (still ? 0 : Math.sin(t * 0.7) * 0.018) - hy * 0.10 + talk * Math.sin(t * 1.3) * 0.025, turn,
     ], dt, still);
     const [bx, by, bz, sx, headX, headY, headZ] = this.body.x, b = this.b, breathe = still ? 0 : Math.sin(t * 1.6);
-    b.pelvis.position.set(sx + s * -0.012 * walk, 0.941 * stand + (0.922 + Math.cos(p.phase * STRIDE * 2) * 0.022) * walk + 0.72 * sit, -Math.abs(sx) * 0.2 - 0.02 * sit);
-    b.pelvis.rotation.set(0.02 * walk, s * 0.10 * walk, sx * 1.9);
-    b.chest.rotation.set(bx + breathe * 0.007, by - s * 0.20 * walk, bz - sx * 0.6);
-    b.head.rotation.set(headX - bx * 0.8, headY - by * 0.9 + s * 0.08 * walk, headZ - bz * 0.5);
+    b.pelvis.position.set(sx + s * -0.012 * walk, 0.941 * stand + (0.922 + Math.cos(p.phase * STRIDE * 2) * 0.022 * big) * walk + 0.72 * sit, -Math.abs(sx) * 0.2 - 0.02 * sit);
+    b.pelvis.rotation.set(0.02 * walk, s * 0.10 * walk * big, sx * 1.9);
+    b.chest.rotation.set(bx + breathe * 0.007, by - s * 0.20 * walk * big, bz - sx * 0.6);
+    b.head.rotation.set(headX - bx * 0.8, headY - by * 0.9 + s * 0.08 * walk * big, headZ - bz * 0.5);
     this.gaze.x = clamp((hy - headY) * 0.9, -0.3, 0.3); this.gaze.y = clamp((headX - nod - hx) * 0.5, -0.15, 0.15);
 
     this.arm('l', 1, this.L.x, breathe); this.arm('r', -1, this.R.x, breathe);
-    for (const k of [1, -1] as const) this.leg(k === 1 ? 'l' : 'r', k, stand, walk, sit, p.phase);
+    this.steps(stand, walk, sit, p.phase, dt, still, gait);
+    // The hips sink just enough for both feet to reach the floor, which gives the walk its natural rise and fall.
+    const reach = (this.T + this.S) * 0.994, P = b.pelvis.position, up = 0.05; let low = P.y;
+    if (sit < 0.6) this.goal.forEach((q, i) => { const hx = b.lHip.position.x * (i ? -1 : 1), lim = q.y + up + Math.sqrt(Math.max(0.05, reach * reach - (q.x - hx - P.x) ** 2 - (q.z - P.z) ** 2)), h2 = clamp(0.5 + (0.5 * (low - lim)) / 0.012, 0, 1); low = low + (lim - low) * h2 - 0.012 * h2 * (1 - h2); });
+    P.y += (low - P.y) * (1 - ss(sit, 0.2, 0.6));
+    this.leg('l', 1, this.goal[0]); this.leg('r', -1, this.goal[1]);
+  }
+
+  /** Where each foot has to be: planted on the floor while he stands (with a small step when he has turned away from it), or striding. */
+  private steps(stand: number, walk: number, sit: number, phase: number, dt: number, still: boolean, g: Gait | null) {
+    const c = g ? Math.cos(g.yaw) : 1, s = g ? Math.sin(g.yaw) : 0, S = g ? g.scale : 1, big = g ? g.stride : 1, drift = g ? g.drift : 0;
+    const spot = (i: number) => { const k = i ? -1 : 1; return { x: 0.112 * k, z: -0.012 + k * 0.018, yaw: k * 0.16 }; };
+    const lift = [0, 0], tip = [0, 0], here = [spot(0), spot(1)];
+    if (g) {
+      const out = (q: { x: number; z: number; yaw: number }) => ({ x: g.x + (q.x * c + q.z * s) * S + g.vx * 0.12, z: g.z + (q.z * c - q.x * s) * S + g.vz * 0.12, yaw: g.yaw + q.yaw });
+      const err = this.feet.map((f, i) => { const o = out(spot(i)); return Math.hypot(o.x - f.x, o.z - f.z) / 0.075 + Math.abs(wrap(o.yaw - f.yaw)) / 0.30; });
+      this.feet.forEach((f, i) => {
+        const o = out(spot(i));
+        const u = (((phase * STRIDE) / (Math.PI * 2) + (i ? 0.75 : 0.25)) % 1 + 1) % 1;
+        if (!f.ok || g.snap || still) { Object.assign(f, o); f.s = 1; f.air = false; f.ok = true; }
+        else if (walk > 0.12) {   // walking: the shoe stays where it landed until it lifts, then swings to the next spot
+          f.s = 1;
+          if (u < 0.6) f.air = false;
+          else {
+            const w = (u - 0.6) / 0.4; if (!f.air) { f.air = true; f.w0 = Math.min(w, 0.9); f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; }
+            const e = ss(w, f.w0, 1), k = i ? -1 : 1, A = 0.30 * big - 0.012, lx = 0.085 * k + Math.sin(drift) * A, lz = Math.cos(drift) * A;
+            f.x = f.fx + (g.x + (lx * c + lz * s) * S - f.fx) * e; f.z = f.fz + (g.z + (lz * c - lx * s) * S - f.fz) * e; f.yaw = f.fyaw + wrap(g.yaw + k * 0.06 + clamp(drift, -0.6, 0.6) * 0.4 - f.fyaw) * e;
+          }
+        }
+        else if (f.air) { f.air = false; f.s = 0; f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; }   // stopped in the middle of a step: finish it
+        else if (f.s >= 1 && stand > 0.5 && err[i] > 1 && err[i] >= err[1 - i] && this.feet[1 - i].s > 0.85) { f.s = 0; f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; }
+        if (f.s < 1) {
+          f.s = Math.min(1, f.s + dt / 0.34); const e = ss(f.s, 0, 1); f.x = f.fx + (o.x - f.fx) * e; f.z = f.fz + (o.z - f.fz) * e; f.yaw = f.fyaw + wrap(o.yaw - f.fyaw) * e;
+          lift[i] = Math.sin(f.s * Math.PI) * 0.042; tip[i] = Math.sin(f.s * Math.PI * 2) * 0.20;
+        }
+        const dx = (f.x - g.x) / S, dz = (f.z - g.z) / S; here[i] = { x: dx * c - dz * s, z: dx * s + dz * c, yaw: wrap(f.yaw - g.yaw) };
+      });
+    }
+    this.goal.forEach((q, i) => {
+      const k = i ? -1 : 1, h = here[i]; const on = g ? stand + walk : stand; q.x = h.x * on + 0.130 * k * sit + (g ? 0 : 0.085 * k * walk); q.y = 0.075 + lift[i] * stand; q.z = h.z * on + 0.41 * sit; q.pitch = tip[i] * stand; q.yaw = h.yaw * on + k * (0.10 * sit + (g ? 0 : 0.06 * walk));
+      if (walk > 0) {
+        const u = (((phase * STRIDE) / (Math.PI * 2) + (k === 1 ? 0.25 : 0.75)) % 1 + 1) % 1, A = 0.30 * big;   // heel down at 0, pushes off at 0.6, swings to 1
+        let fz: number, fy = 0, fp: number;
+        if (u < 0.6) { const off = ss(u, 0.38, 0.6); fz = A - (2 * A * u) / 0.6 + off * 0.045 * big; fy = off * 0.085 * big; fp = -0.32 * big * (1 - ss(u, 0, 0.12)) + off * 0.75 * big; }
+        else { const w = (u - 0.6) / 0.4, e = ss(w, 0, 1); fz = -A + 0.045 * big * (1 - e) + 2 * A * e; fy = 0.085 * big * (1 - e) + Math.sin(w * Math.PI) * 0.055 * (0.5 + 0.5 * big); fp = (0.75 * (1 - ss(w, 0, 0.6)) - 0.32 * ss(w, 0.5, 1)) * big; }
+        if (!g) q.z += (fz - 0.012) * walk;
+        else if (u < 0.6) { const roll = ss(u, 0.38, 0.6) * 0.045 * big * walk; q.x += Math.sin(q.yaw) * roll; q.z += Math.cos(q.yaw) * roll; }   // rolling over the toes
+        else { const roll = (1 - ss(u, 0.6, 1)) * 0.045 * big * walk; q.x += Math.sin(q.yaw) * roll; q.z += Math.cos(q.yaw) * roll; }
+        q.y += fy * walk; q.pitch += fp * walk;
+      }
+      // While he sits, remember where the shoe is, so it stays exactly there when he stops.
+      if (g && sit > 0.5) { const f = this.feet[i]; f.x = g.x + (q.x * c + q.z * s) * S; f.z = g.z + (q.z * c - q.x * s) * S; f.yaw = g.yaw + q.yaw; f.s = 1; f.air = false; }
+    });
   }
 
   private q1 = new Quaternion(); private q2 = new Quaternion(); private q3 = new Quaternion(); private mx = new Matrix4(); private eu = new Euler();
@@ -201,20 +262,13 @@ export class Motion {
     const c = h[9]; b[`${n}Thumb`].rotation.set(c * 0.30, 0, -k * c * 0.55); b[`${n}Thumb2`].rotation.set(c * 0.45, 0, -k * c * 0.35); b[`${n}Thumb3`].rotation.set(c * 0.55, 0, -k * c * 0.25);
   }
 
-  private leg(n: 'l' | 'r', k: 1 | -1, stand: number, walk: number, sit: number, phase: number) {
-    const b = this.b, pel = b.pelvis; let x = 0.112 * k * stand + 0.130 * k * sit + 0.085 * k * walk, y = 0.075, z = (-0.012 + k * 0.018) * stand + 0.41 * sit, pitch = 0;
-    if (walk > 0) {
-      const u = (((phase * STRIDE) / (Math.PI * 2) + (k === 1 ? 0.25 : 0.75)) % 1 + 1) % 1, A = 0.30;   // heel down at 0, pushes off at 0.6, swings to 1
-      let fz: number, fy = 0, fp: number;
-      if (u < 0.6) { const off = ss(u, 0.38, 0.6); fz = A - (2 * A * u) / 0.6 + off * 0.045; fy = off * 0.085; fp = -0.32 * (1 - ss(u, 0, 0.12)) + off * 0.75; }
-      else { const w = (u - 0.6) / 0.4, e = ss(w, 0, 1); fz = -A + 0.045 * (1 - e) + 2 * A * e; fy = 0.085 * (1 - e) + Math.sin(w * Math.PI) * 0.055; fp = 0.75 * (1 - ss(w, 0, 0.6)) - 0.32 * ss(w, 0.5, 1); }
-      z += (fz - 0.012) * walk; y += fy * walk; pitch = fp * walk;
-    }
+  private leg(n: 'l' | 'r', k: 1 | -1, { x, y, z, pitch, yaw }: { x: number; y: number; z: number; pitch: number; yaw: number }) {
+    const b = this.b, pel = b.pelvis;
     const hip = this.a.copy(b[`${n}Hip`].position).applyQuaternion(pel.quaternion).add(pel.position), pin = this.q2.copy(pel.quaternion).invert();
     const d = this.X.set(x, y, z).sub(hip).applyQuaternion(pin).clone(); this.e.set(0.12 * k, 0, 1).applyQuaternion(pin);
     const bend = this.twoBone(d, this.e, this.T, this.S, -1), H = b[`${n}Hip`], K = b[`${n}Knee`];
     H.quaternion.copy(this.q1); K.quaternion.setFromAxisAngle(RIGHT, bend);
     this.q2.copy(pel.quaternion).multiply(H.quaternion).multiply(K.quaternion).invert();
-    b[`${n}Foot`].quaternion.copy(this.q2.multiply(this.q3.setFromEuler(this.eu.set(pitch, k * (0.16 * stand + 0.10 * sit + 0.06 * walk), 0, 'YXZ')))); this.eu.order = 'XYZ';
+    b[`${n}Foot`].quaternion.copy(this.q2.multiply(this.q3.setFromEuler(this.eu.set(pitch, yaw, 0, 'YXZ')))); this.eu.order = 'XYZ';
   }
 }

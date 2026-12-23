@@ -245,8 +245,8 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   rbox(BW + 0.08, BH + 0.08, 0.06, black, 0, 0, -0.03, sk, 0.02);
   const rowY = (r: number) => BH / 2 - HEAD - rowH * (r + 0.5);
   plane(BW, BH, std({ map: A.stackPlate(groups.map((q, r) => ({ name: q.name, y: 0.5 - rowY(r) / BH })), BW / BH), rough: 0.7, emissive: '#ffffff', ei: 0.05 }), 0, 0, 0.004, 0, sk);
-  const hc2 = document.createElement('canvas'); hc2.width = 1280; hc2.height = 150;
-  const headTex = new CanvasTexture(hc2); headTex.colorSpace = SRGBColorSpace; headTex.anisotropy = 4;
+  const hc2 = document.createElement('canvas'); hc2.width = 1920; hc2.height = 225; hc2.getContext('2d')!.scale(1.5, 1.5);
+  const headTex = new CanvasTexture(hc2); headTex.colorSpace = SRGBColorSpace; headTex.anisotropy = 16;
   let headKey = '';
   const drawHead = (text: string, color: string) => {
     if (headKey === text + color) return; headKey = text + color;
@@ -300,7 +300,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
         const g = cv.getContext('2d')!; g.fillStyle = '#05070d'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0);
         t = new CanvasTexture(cv);
       }
-      t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
+      t.colorSpace = SRGBColorSpace; t.anisotropy = 16;
       if (k <= 1.01) { t.repeat.set(1, Math.min(1, k)); t.offset.set(0, 1 - Math.min(1, k)); }
       swapPicture(m, t);
     }, undefined, () => { /* keep the cover art */ });
@@ -455,7 +455,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   }) });
   // an uploaded PDF may come with a picture of its first page under the same name
   const pic = resumePicture(pdf);
-  if (pic) new TextureLoader().load(pic, (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; swapPicture(cvM, t); }, undefined, () => { /* keep the drawn page */ });
+  if (pic) new TextureLoader().load(pic, (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 16; swapPicture(cvM, t); }, undefined, () => { /* keep the drawn page */ });
   const sheet = plane(RW, RH, cvM, 0, 0, 0.012, 0, cv);
   if (pic) sharp.player2 = { mesh: sheet, w: RW, h: RH, src: pic };
   click('resume', sheet, pdf ? 'Read my résumé' : 'Open my one-page résumé');

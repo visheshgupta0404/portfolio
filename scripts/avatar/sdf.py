@@ -44,6 +44,37 @@ def normals(f, p, e=.0008):
     g = np.stack([chunks(f, p + v(*(np.eye(3)[i] * e))) - chunks(f, p - v(*(np.eye(3)[i] * e))) for i in range(3)], -1)
     return g / np.maximum(length(g)[..., None], 1e-9)
 
+def ao(f, p, n, hs=((.005, .22), (.013, .30), (.030, .36))):
+    """Soft shade where surfaces meet: how much of the space in front of each point is taken."""
+    o = np.ones(len(p), F)
+    for h, w in hs: o -= w * np.clip(1 - chunks(f, p + n * h) / h, 0, 1)
+    return np.clip(o, .2, 1)
+
+def strands(f, p, flow, length_, width, lift, seg=6, tone=None):
+    """Thin tapered ribbons that start at points p and follow `flow` over the surface f, like combed hair. One row of three points per step, so each strand is slightly round."""
+    N = len(p); P = []; D = []; U = []; ds = (length_ / seg)[:, None]; q = p.copy()
+    for k in range(seg + 1):
+        n = normals(f, q); d = flow(q, n); d = d - n * (d * n).sum(-1, keepdims=True); d = d / np.maximum(length(d)[:, None], 1e-6)
+        if k: d = D[-1] * .55 + d * .45; d = d / np.maximum(length(d)[:, None], 1e-6)
+        P.append(q); D.append(d); U.append(n); q = q + d * ds; u = (k + 1) / seg; n2 = normals(f, q); q = q - n2 * (chunks(f, q) - lift * (np.sin(u * 2.4) * .9 + .25))[:, None]
+    V, W = [], []
+    for k in range(seg + 1):
+        s = np.cross(D[k], U[k]); s = s / np.maximum(length(s)[:, None], 1e-6); u = k / seg; w = (width * (.55 + .45 * np.sin(min(u * 2.2, 1.57))) * (1 - u ** 3 * .93))[:, None]
+        V.append(np.stack([P[k] - s * w, P[k] + U[k] * w * .55, P[k] + s * w], 1)); W.append(np.stack([U[k] * .62 - s * .78, U[k], U[k] * .62 + s * .78], 1))
+    V = np.stack(V, 1).reshape(-1, 3); W = np.stack(W, 1).reshape(-1, 3); W = W / length(W)[:, None]; T = []
+    for k in range(seg):
+        a = k * 3; b = a + 3
+        T += [(a, a + 1, b), (a + 1, b + 1, b), (a + 1, a + 2, b + 1), (a + 2, b + 2, b + 1)]
+    T = np.array(T, np.int32); t = (T[None] + (np.arange(N) * (seg + 1) * 3)[:, None, None]).reshape(-1, 3)
+    a, b, c = V[t[:, 0]], V[t[:, 1]], V[t[:, 2]]
+    if (np.cross(b - a, c - a) * W[t[:, 0]]).sum(-1).mean() < 0: t = t[:, ::-1]
+    root = np.repeat(np.linspace(0, 1, seg + 1), 3)[None]; return V.astype(F), W.astype(F), t.astype(np.int32), np.broadcast_to(root, (N, (seg + 1) * 3)).reshape(-1), np.repeat(np.arange(N), (seg + 1) * 3)
+
+def scatter(p, t, dens, rng):
+    """Random points on a mesh; `dens`: wanted points per square metre at each corner."""
+    a, b, c = p[t[:, 0]], p[t[:, 1]], p[t[:, 2]]; w = length(np.cross(b - a, c - a)) / 2 * dens[t].mean(1); n = rng.poisson(w.sum()); i = rng.choice(len(t), n, p=w / w.sum()); r = rng.random((n, 2)); f = r.sum(1) > 1; r[f] = 1 - r[f]
+    return (a[i] + (b[i] - a[i]) * r[:, :1] + (c[i] - a[i]) * r[:, 1:]).astype(F)
+
 def mesh(f, lo, hi, h, tris):
     """Surface of f, simplified to about `tris` triangles, with exact normals from the field itself."""
     ax = [np.arange(lo[i], hi[i] + h, h, dtype=F) for i in range(3)]

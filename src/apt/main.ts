@@ -1,18 +1,16 @@
 import {
-  ACESFilmicToneMapping, CatmullRomCurve3, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry,
+  ACESFilmicToneMapping, CatmullRomCurve3, Color, DirectionalLight, Fog, HalfFloatType, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
   PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Raycaster, Scene, SpotLight, SRGBColorSpace, TubeGeometry, Vector2, Vector3,
   WebGLRenderer, WebGLRenderTarget, type Material, type Object3D, type Texture,
 } from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { Walker } from './walker';
+import { fullDensity, Pace, Picture } from './picture';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { loadContent, safeUrl } from '../data/source';
 import { Guide, STAND, mixPose, pointPose, sitPose, talkPose, walkPose, wavePose, type Pose } from '../workshop/guide';
 import { createTourSound, songFor } from './sound';
 import { createScreen } from '../game/screens';
-import { arrived as latePictures, isReplaced, paintLater, paintNow } from '../game/paint';
+import { arrived as latePictures, isReplaced, paintLater, setDetail, paintNow } from '../game/paint';
 import type { Sky } from '../game/acts';
 import { openTerminal } from '../ui/terminal';
 import { openGame } from '../ui/game';
@@ -87,8 +85,8 @@ async function boot() {
   void loadIcons([...content.skills.map(iconOf), ...[`mailto:${content.profile.email}`, content.profile.linkedin, content.profile.github, content.profile.leetcode ?? ''].map(iconOfUrl)]);
   const acts = buildAptActs(content);
   const canvas = document.getElementById('g-gl') as HTMLCanvasElement;
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+  const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
+  const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.debug.checkShaderErrors = import.meta.env.DEV;   // the check waits for the graphics card, once per program
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -105,7 +103,7 @@ async function boot() {
   const camera = new PerspectiveCamera(50, 1, 0.08, 200);
 
   await breathe();
-  paintLater();
+  paintLater(); setDetail(phone ? 1.25 : 2);
   const shell = buildShell(scene, { name: content.profile.name, line: content.profile.headline.split('·')[0].trim() || 'Portfolio' });
   bootStep(1);
   const shellMats = new Set<Material>(); materialsIn(scene, shellMats);   // walls, floors, sky: fade per panel, never shared
@@ -169,15 +167,12 @@ async function boot() {
   // The simple figure stays as the shape you can click; it is only seen if the owner's character cannot be loaded.
   const standIn = [...guide.root.children];
   standIn.forEach((o) => { o.visible = false; o.traverse((m) => { m.userData.hit = true; }); });
-  let avatar: Avatar | null = null, hostReady = false, talkUntil = 0, talkKey = '', hostAct = 0;
+  let avatar: Avatar | null = null, hostReady = false, talkUntil = 0, talkKey = '', hostAct = 0, hostAt: RoomId | null = null, sitting = 1;
+  const walker = new Walker();
   const eyeAt = new Vector3(), aimAt = new Vector3(), UP = new Vector3(0, 1, 0);
   const audio = createTourSound(), rung = new Set<string>();
 
-  const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.5, 0.6, 0.85);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  const picture = new Picture(renderer, scene, camera), pace = new Pace();
 
   // ---------- the tour timeline ----------
   const chair = new Vector3(-7.4, 0, -5.55);
@@ -401,9 +396,10 @@ async function boot() {
     if (e.key === 'ArrowLeft' || e.key === 'a') { e.preventDefault(); player.pause(); player.prev(); }
   });
 
+  let pixelOn = 0;
   const builtFor = fitDistance(1.2, 1, innerWidth, innerHeight, 40);
   const resize = () => {
-    renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight);
+    picture.setSize(innerWidth, innerHeight, pixelOn || fullDensity(innerWidth, innerHeight, devicePixelRatio, phone));
     camera.aspect = innerWidth / innerHeight;
     // Wide windows: cap the sideways angle, or everything at the edges stretches like a fisheye.
     camera.fov = fovOf(innerWidth, innerHeight);
@@ -421,32 +417,26 @@ async function boot() {
   // ---------- straight to a step or exhibit in this room ----------
   // The tour position jumps at once (so the panel answers at once) and the picture glides over in one smooth move.
   const POSE = ['x', 'y', 'z', 'yaw', 'pitch', 'stage'] as const;
-  const mv = { on: false, t0: 0, T: 1, act: 0, host: new Vector3(), hostT: 1, off: { ...S }, vel: { ...S } };
-  const seen: Sample = { ...S }, speed: Sample = { ...S };   // what was on screen last frame, and how fast it was moving
+  const mv = { on: false, t0: 0, T: 1, act: 0, off: { ...S }, vel: { ...S } };
+  const was = { ...S }, seen: Sample = { ...S }, speed: Sample = { ...S };   // what was on screen last frame, and how fast it was moving
   const startMove = (to: number) => {
     rail.sample(to, S2);
     for (const c of POSE) { mv.off[c] = c === 'yaw' ? Math.atan2(Math.sin(seen.yaw - S2.yaw), Math.cos(seen.yaw - S2.yaw)) : seen[c] - S2[c]; mv.vel[c] = speed[c]; }
     const d = Math.hypot(mv.off.x, mv.off.z);
     mv.T = MathUtils.clamp(0.4 + d * 0.15 + Math.abs(mv.off.yaw) * 0.3, 0.45, 1.3);
-    mv.on = true; mv.t0 = performance.now(); mv.act = Math.max(0, curAct); mv.host.copy(guide.root.position);
-    const p = rail.at(to); mv.hostT = p.kind === 'hold' ? MathUtils.clamp(Math.hypot(acts[p.act].at[0] - mv.host.x, acts[p.act].at[1] - mv.host.z) / 2.4, 0.6, 2.2) : 0;
+    mv.on = true; mv.t0 = performance.now(); mv.act = Math.max(0, curAct);
     lastX = to;
   };
   // ---------- quality levels ----------
+  // None of them touches the sharpness: a slow computer loses extras (shadow updates, glow), never the detail.
   const QUALITY = [
-    { name: 'high', pr: Math.min(devicePixelRatio, 1.25), bloom: true, shadowEvery: 4 },
-    { name: 'medium', pr: 1, bloom: true, shadowEvery: 8 },
-    { name: 'low', pr: 0.75, bloom: false, shadowEvery: 0 },
+    { name: 'high', glow: true, shadowEvery: 4 },
+    { name: 'medium', glow: true, shadowEvery: 8 },
+    { name: 'low', glow: false, shadowEvery: 0 },
   ];
-  const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
   let qLevel = phone ? 1 : 0, Q = QUALITY[qLevel], fpsSum = 0, fpsN = 0, lastNow = 0;
-  const setQuality = (i: number) => {
-    qLevel = i; Q = QUALITY[i];
-    bloom.enabled = Q.bloom;
-    if (!pixelOn) { renderer.setPixelRatio(Q.pr); composer.setPixelRatio(Q.pr); resize(); }
-    document.body.dataset.quality = Q.name;
-  };
-  let frameNo = 0, pixelOn = 0;
+  const setQuality = (i: number) => { qLevel = i; Q = QUALITY[i]; picture.glow = Q.glow; document.body.dataset.quality = Q.name; };
+  let frameNo = 0;
   setQuality(qLevel);
   let lastHex = '', lastX = 0, facing = Math.PI, curAct = -1, lastClock = 0, arrivedAt = 0, arrived = -1;
   const clock0 = performance.now();
@@ -493,6 +483,7 @@ async function boot() {
     renderer.setRenderTarget(tiny); const done = renderer.compileAsync(root, camera); renderer.setRenderTarget(null); return done;
   };
   void import('./me').then(({ Avatar }) => Avatar.load()).then(async (a) => {
+    a.soften(scene.environment!, 0.5);
     texturesIn(a.root).forEach((tx) => renderer.initTexture(tx));
     renderer.setRenderTarget(tiny); const done = renderer.compileAsync(a.root, camera, scene); renderer.setRenderTarget(null);
     await done;
@@ -530,7 +521,7 @@ async function boot() {
     if (mv.on) {
       const h = (2 * mk - 3) * mk * mk + 1, v = ((mk - 2) * mk + 1) * mk * mv.T;   // starts at the speed the picture already had, ends still
       for (const c of POSE) S[c] += mv.off[c] * h + mv.vel[c] * v;
-      if (mvS > Math.max(mv.T, mv.hostT)) mv.on = false;
+      if (mvS > mv.T) mv.on = false;
     }
     if (dt > 0) for (const c of POSE) { const w = S[c] - seen[c]; speed[c] = moved > 0.5 || Math.abs(w) > 1 ? 0 : (c === 'yaw' ? Math.atan2(Math.sin(w), Math.cos(w)) : w) / dt; seen[c] = S[c]; }
     camPos.set(S.x, S.y, S.z);
@@ -546,57 +537,37 @@ async function boot() {
     const blendK = part.kind === 'walk' && actIdx > 0 ? ss(part.k, 0.25, 0.8) : moving ? ss(mk, 0, 0.9) : 1;
 
     // ---------- the host: always waiting at the next stop, never in the way ----------
-    let pose: Pose = STAND;
-    const toCam = () => Math.atan2(camPos.x - guide.root.position.x, camPos.z - guide.root.position.z);
-    const spotOf = (i: number, into: Vector3) => into.set(acts[i].at[0], 0, acts[i].at[1]);
-    const present = (i: number) => {
-      hostAct = i;
-      spotOf(i, guide.root.position);
-      const a = acts[i], c = toCam();
-      facing = c;
-      if (a.look !== 'camera') { F.anchors[a.look].getWorldPosition(tmp); const l = Math.atan2(tmp.x - guide.root.position.x, tmp.z - guide.root.position.z); facing = c + Math.atan2(Math.sin(l - c), Math.cos(l - c)) * 0.42; }
-      return a.pose === 'wave' ? wavePose(t) : a.pose === 'point' ? pointPose(t) : talkPose(t);
-    };
-    if (early) {
-      // At his desk until you come through the door, then he gets up to greet you.
-      const k = part.kind === 'walk' ? part.k : 0, up = ss(k, 0.66, 0.8), go = ss(k, 0.76, 0.95);
-      guide.root.position.lerpVectors(chair, spotOf(0, tmp2), go);
-      facing = MathUtils.lerp(Math.PI, toCam() < 0 ? toCam() + Math.PI * 2 : toCam(), ss(k, 0.7, 0.92));
-      pose = up <= 0 ? sitPose(t) : go > 0 && go < 1 ? walkPose(go * 6) : go >= 1 ? wavePose(t) : mixPose(sitPose(t), STAND, up);
-    } else if (part.kind === 'walk' && seg.sameRoom) {
-      // Next exhibit in the same room: he strolls along beside you.
-      const u = ss(part.k, 0.05, 0.85), a = spotOf(actIdx - 1, tmp), b = spotOf(actIdx, tmp2), d = a.distanceTo(b);
-      const heading = Math.atan2(b.x - a.x, b.z - a.z), mid = Math.min(1, Math.min(u, 1 - u) * 6);
-      if (u <= 0) pose = present(actIdx - 1);
-      else if (u >= 1) pose = present(actIdx);
-      else {
-        const arriving = present(u < 0.5 ? actIdx - 1 : actIdx), rest = facing;
-        guide.root.position.lerpVectors(spotOf(actIdx - 1, tmp), tmp2, u);
-        facing = rest + Math.atan2(Math.sin(heading - rest), Math.cos(heading - rest)) * mid;
-        pose = mixPose(arriving, walkPose(u * d * 3.4), mid);
-      }
-    } else if (part.kind === 'walk') pose = present(part.k < (seg.swap < 0 ? 0.5 : seg.swap) ? actIdx - 1 : actIdx);   // changes rooms while out of sight
-    else {
-      pose = present(actIdx);
-      const to = guide.root.position, d = Math.hypot(to.x - mv.host.x, to.z - mv.host.z), u = mv.hostT ? ss(mvS / mv.hostT, 0, 1) : 1;
-      if (moving && u < 1 && d > 0.3) {   // he hurries over to the exhibit you picked
-        const mid = Math.min(1, Math.min(u, 1 - u) * 6), heading = Math.atan2(to.x - mv.host.x, to.z - mv.host.z);
-        guide.root.position.lerpVectors(mv.host, spotOf(actIdx, tmp2), u);
-        facing += Math.atan2(Math.sin(heading - facing), Math.cos(heading - facing)) * mid;
-        pose = mixPose(pose, walkPose(u * d * 3.4), mid);
-      }
+    const toCam = () => Math.atan2(camPos.x - walker.g.x, camPos.z - walker.g.z);
+    let pose: Pose = STAND, goX: number, goZ: number, free = 1;
+    // Same room: he walks there himself. Another room: he changes places while out of sight.
+    const show = part.kind === 'walk' && actIdx > 0 && part.k < (seg.sameRoom ? 0.06 : seg.swap < 0 ? 0.5 : seg.swap) ? actIdx - 1 : actIdx;
+    const seated = early && (part.kind === 'walk' ? part.k : 0) < 0.68;
+    if (seated) { goX = chair.x; goZ = chair.z; } else [goX, goZ] = acts[show].at;
+    const elsewhere = hostAt !== acts[show].room; hostAt = acts[show].room; hostAct = show;
+    if (elsewhere || reduced || (moved > 3 && !mv.on)) walker.place(goX, goZ, seated ? Math.PI : guide.root.rotation.y);
+    if (seated) {   // at his desk until you come through the door, then he gets up to greet you
+      const home = walker.left < 0.1 && walker.speed < 0.1; facing = Math.PI; pose = home ? sitPose(t) : STAND; free = 1;
+    } else {
+      const a = acts[show], c = toCam(); facing = c;
+      if (a.look !== 'camera') { F.anchors[a.look].getWorldPosition(tmp); const l = Math.atan2(tmp.x - walker.g.x, tmp.z - walker.g.z); facing = c + Math.atan2(Math.sin(l - c), Math.cos(l - c)) * 0.42; }
+      pose = sitting > 0.12 || (a.pose === 'wave' && walker.left > 0.5) ? STAND : a.pose === 'wave' ? wavePose(t) : a.pose === 'point' ? pointPose(t) : talkPose(t);
+      free = 1 - ss(sitting, 0.04, 0.5);
     }
-    if (now < sayUntil && !early) { pose = wavePose(t); facing = toCam(); }
-    const turnBy = Math.atan2(Math.sin(facing - guide.root.rotation.y), Math.cos(facing - guide.root.rotation.y));
-    guide.root.rotation.y += turnBy * (moved > 0.5 ? 1 : sm(0.15));
+    sitting += ((pose.kSit > 0.5 ? 1 : 0) - sitting) * (walker.g.snap ? 1 : sm(0.06));
+    if (now < sayUntil && !early && walker.left < 0.3) { pose = wavePose(t); facing = toCam(); }
+    if (walker.g.snap) walker.place(goX, goZ, facing); else walker.step(goX, goZ, facing, dt, free);
+    const gait = walker.g.amount;
+    if (gait > 0.001) pose = mixPose(pose, walkPose(walker.phase), gait);
+    guide.root.position.set(walker.g.x, 0, walker.g.z); guide.root.rotation.y = walker.g.yaw;
     guide.apply(pose);
     if (avatar) {
       const key = `${actIdx}:${step}`;   // he talks when there is something new to explain, not all the time
       if (key !== talkKey) { talkKey = key; talkUntil = now + 6500; }
       const from = guide.root.position, turnTo = (v: Vector3) => v.sub(from).applyAxisAngle(UP, -guide.root.rotation.y).divideScalar(avatar!.root.scale.x);
       const show = acts[hostAct].frame?.at ?? acts[hostAct].lookAt; aimAt.set(...show); turnTo(aimAt); turnTo(eyeAt.copy(camPos));
-      avatar.update(pose, { t, dt, talk: now < talkUntil || now < sayUntil ? pose.talk : 0, still: reduced, hello: now < sayUntil && !early, eye: eyeAt, aim: Math.hypot(aimAt.x, aimAt.z) > 0.6 ? aimAt : null });
+      avatar.update(pose, { t, dt, talk: now < talkUntil || now < sayUntil ? pose.talk : 0, still: reduced, hello: now < sayUntil && !early, eye: eyeAt, aim: Math.hypot(aimAt.x, aimAt.z) > 0.6 ? aimAt : null, gait: walker.g });
     }
+    walker.g.snap = false;
     head.copy(guide.root.position).setY(1.45);
 
     // ---------- act theme ----------
@@ -719,7 +690,7 @@ async function boot() {
     const wantPixel = eightBit ? 0.3 : 0;
     if (wantPixel !== pixelOn) {
       pixelOn = wantPixel;
-      renderer.setPixelRatio(wantPixel || Q.pr); composer.setPixelRatio(wantPixel || Q.pr); resize();
+      resize();
       renderer.domElement.classList.toggle('pixel', !!wantPixel);
     }
     if (catObj) {
@@ -780,15 +751,17 @@ async function boot() {
     // (Never switch shadows off to save time: that makes the graphics card rebuild every program, a long freeze.)
     if (!opening && (shadowDue || (Q.shadowEvery && (doorsMoving || sunlit) && frameNo % Q.shadowEvery === 0))) renderer.shadowMap.needsUpdate = true;
     frameNo++;
-    // Auto quality: if the last ~3 s averaged under 40 fps (28 once already stepped down), step down one level (never back up mid-visit).
+    // Auto quality: if the last ~3 s averaged under 24 fps, step down one level (never back up mid-visit).
     // Skip gaps over 250 ms (tab in background, window covered, debugger): those aren't the GPU being slow.
     if (lastNow && now > judgeFrom && now - lastNow < 250) { fpsSum += now - lastNow; fpsN++; }
+    const glide = Math.hypot(S.x - was.x, S.y - was.y, S.z - was.z) + Math.abs(S.yaw - was.yaw) + Math.abs(S.pitch - was.pitch); was.x = S.x; was.y = S.y; was.z = S.z; was.yaw = S.yaw; was.pitch = S.pitch;
+    picture.scale = pixelOn ? 1 : pace.next(lastNow ? now - lastNow : 16, glide > 0.0008);
     lastNow = now;
     if (fpsSum >= 3000) {
       const fps = 1000 / (fpsSum / fpsN); fpsSum = 0; fpsN = 0;
-      if (fps < (qLevel ? 28 : 40) && qLevel < QUALITY.length - 1 && !document.hidden && !pixelOn) setQuality(qLevel + 1);
+      if (fps < 24 && qLevel < QUALITY.length - 1 && !document.hidden && !pixelOn) setQuality(qLevel + 1);
     }
-    composer.render();
+    picture.render();
     if (opening) { if (!--opening) { lastNow = 0; fpsSum = 0; fpsN = 0; judgeFrom = now + 8000; frameNo = 2; curtainUp(); } }
     else if (frameNo === 3) { void programs(scene).then(() => { roomsReady = true; }); }
     else if ((waiting.size || unseen.length || latePictures.length) && (x === 0 || frameNo % 2)) {
@@ -799,11 +772,9 @@ async function boot() {
   };
   // First only what the front door needs; everything else follows while you read the title.
   {
-    const fx = new Scene(), quad = new PlaneGeometry(1, 1).deleteAttribute('normal');   // like the effects' own full-screen shape
-    for (const m of [bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]) fx.add(new Mesh(quad, m));
     const inside = Object.values(shell.rooms);
     inside.forEach((g) => g.removeFromParent());
-    const ready = [programs(scene), programs(fx)], outside = texturesIn(scene);   // everything that is not in a room
+    const ready = [programs(scene), picture.warm(camera)], outside = texturesIn(scene);   // everything that is not in a room
     shell.group.add(...inside);
     progress(0.4);
     for (const id of new Set<RoomId>(['hall', 'gaming', ...acts.map((a) => a.room), ...ROOMS.map((r) => r.id)])) {
@@ -825,7 +796,7 @@ async function boot() {
     progress(1);
   }
   requestAnimationFrame(frame);
-  (window as unknown as { __apt: unknown }).__apt = { rail, player, acts, DOORS, lights: { spot, accentL, key, hemi }, bloom, camera, guide, renderer, scene, audio, shell };
+  (window as unknown as { __apt: unknown }).__apt = { rail, player, acts, DOORS, lights: { spot, accentL, key, hemi }, picture, pace, camera, guide, renderer, scene, audio, shell };
 }
 
 boot().catch((e) => {
