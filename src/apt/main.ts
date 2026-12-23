@@ -8,7 +8,7 @@ import { fullDensity, Pace, Picture } from './picture';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { loadContent, safeUrl } from '../data/source';
 import { Guide, STAND, mixPose, pointPose, sitPose, talkPose, walkPose, wavePose, type Pose } from '../workshop/guide';
-import { createTourSound, songFor } from './sound';
+import { createTourSound, soundWish, songFor } from './sound';
 import { createScreen } from '../game/screens';
 import { arrived as latePictures, isReplaced, paintLater, setDetail, paintNow } from '../game/paint';
 import type { Sky } from '../game/acts';
@@ -203,8 +203,18 @@ async function boot() {
     if (i >= 0) title.replaceChildren(el('p', 't-k', 'Next room'), el('p', 't-room', roomName(acts[i].room)), el('p', 't-line', acts[i].roomLine));
   };
   const soundBtn = $('g-sound') as HTMLButtonElement;
-  soundBtn.addEventListener('click', () => { const on = audio.toggle(); soundBtn.setAttribute('aria-pressed', String(on)); soundBtn.textContent = on ? '♪ ON' : '♪ OFF'; });
-  let soundOn = () => soundBtn.getAttribute('aria-pressed') === 'true';
+  let store: Storage | null = null; try { store = localStorage; } catch { /* storage is blocked */ }
+  const wish = soundWish(store, !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData);
+  const showSound = () => { soundBtn.setAttribute('aria-pressed', String(wish.on)); soundBtn.textContent = wish.on ? '♪ ON' : '♪ OFF'; };
+  const PRESS = ['pointerup', 'touchend', 'click', 'keydown'] as const;
+  const firstTouch = (e: Event) => {   // the first moment a browser lets a page make sound
+    if (e.target instanceof Node && soundBtn.contains(e.target)) return;   // that press says "off"
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
+    PRESS.forEach((n) => removeEventListener(n, firstTouch, true)); if (wish.on && !audio.on) audio.toggle();
+  };
+  PRESS.forEach((n) => addEventListener(n, firstTouch, { capture: true, passive: true }));
+  soundBtn.addEventListener('click', () => { PRESS.forEach((n) => removeEventListener(n, firstTouch, true)); if (wish.flip() !== audio.on) audio.toggle(); showSound(); });
+  showSound();
 
   // ---------- moving through the tour ----------
   const dip = $('a-dip');
@@ -262,7 +272,7 @@ async function boot() {
     { label: toured && player.x > 0 && !atEnd() ? '▶  Continue the tour' : '▶  Play the tour', run: () => player.toggle() },
     { label: '📜  All stops', run: questLog },
     { label: '⏩  Fast tour (double speed)', run: () => player.fast() },
-    { label: soundOn() ? '🔇  Sound off' : '🔊  Sound on', run: () => soundBtn.click() },
+    { label: wish.on ? '🔇  Sound off' : '🔊  Sound on', run: () => soundBtn.click() },
     { label: '⚡  Essentials (one page, no 3D)', run: () => { location.href = '/resume'; } },
     { label: '↺  Restart from the front door', run: () => { player.pause(); player.top(); } },
   ]); };
@@ -301,17 +311,7 @@ async function boot() {
     return null;
   };
   let headSeen = true, closeUp = -1, closeUntil = 0, pressed = -1, pressedAt = 0;
-  let dingCtx: AudioContext | null = null, rings: number[] = [], welcome = 0;
-  const ding = () => {
-    if (!soundOn()) return;
-    dingCtx ??= new AudioContext();
-    const t0 = dingCtx.currentTime;
-    for (const [f, d] of [[880, 0], [660, 0.32]] as const) {
-      const o = dingCtx.createOscillator(), g = dingCtx.createGain();
-      o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.25, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.6);
-      o.connect(g).connect(dingCtx.destination); o.start(t0 + d); o.stop(t0 + d + 0.65);
-    }
-  };
+  let rings: number[] = [], welcome = 0;
   const ACT_OF: Record<string, string> = { desk: 'prologue', skills: 'skills', coop: 'coop', live: 'live', player2: 'player2', labscreen: 'gameover' };
   const speaker = () => openPanel('Smart speaker', 'Ask me where to go.', acts.filter((a, i) => i === 0 || a.key === 'project:0' || a.act !== acts[i - 1].act).map((a) => ({
     label: { prologue: 'Who are you?', skills: 'What can you do?', experience: 'Where have you worked?', 'project:0': 'Show me the projects', gameover: 'Ever failed?', coop: 'Beyond code?', live: 'What are you building now?', player2: 'How do I reach you?' }[a.key] ?? a.title,
@@ -375,7 +375,7 @@ async function boot() {
       })));
     }
     if (h.key === 'doorbell') {
-      const t = performance.now(); rings = [...rings.filter((r) => t - r < 9000), t]; ding(); clearTimeout(welcome);
+      const t = performance.now(); rings = [...rings.filter((r) => t - r < 9000), t]; if (!wish.silenced) audio.ring(); clearTimeout(welcome);
       if (rings.length >= 5) { rings = []; say('Welcome home.'); void ownersDoor(); return; }   // the owner's secret ring
       say('Coming! 🏃'); if (scrollY < 40) welcome = window.setTimeout(() => player.go(0), rings.length > 1 ? 3000 : 1700); return;
     }
@@ -737,7 +737,8 @@ async function boot() {
     camera.setViewOffset(innerWidth, innerHeight, -(shift.x * S.stage + doorway) * innerWidth, shift.y * S.stage * innerHeight, innerWidth, innerHeight);
     camera.updateMatrixWorld();
     sharp.update(holding && !moving && !pixelOn ? F.sharp[A.key] ?? null : null, camera);
-    const sp = tmp.copy(head).setY(2.0).project(camera);
+    const outside = part.kind === 'door' && part.k < 0.3 && now < sayUntil;   // answered from behind the door: the words belong beside the bell
+    const sp = (outside ? F.doorbell.getWorldPosition(tmp).setY(tmp.y + 0.16) : tmp.copy(head).setY(2.0)).project(camera);
     // Just right of the head; on the left when he stands left of what he presents; higher up when the screen edge
     // pushes it back over the wall. It must never hide the thing being shown.
     headSeen = !stacked(innerWidth, innerHeight) || (sp.z < 1 && Math.abs(sp.x) < 0.95);   // on a phone he is often outside the picture
