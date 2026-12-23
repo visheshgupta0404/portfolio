@@ -56,7 +56,7 @@ export function renderBlocks(blocks: StepBlock[]): HTMLElement[] {
       case 'links': return [h('div', 'c-links', ...b.items.flatMap((x) => {
         const file = link(x.view ? 'PDF' : x.label, x.url, `c-btn${x.primary && !x.view ? ' primary' : ''}`);
         if (!x.view) return [file];
-        const read = h('button', 'c-btn primary', x.label) as HTMLButtonElement; read.type = 'button'; read.addEventListener('click', () => openPicture(x.view!, 'My résumé', x.url));
+        const read = h('button', 'c-btn primary', x.label) as HTMLButtonElement; read.type = 'button'; read.addEventListener('click', () => openPicture(x.view!, 'My resume', x.url));
         return [read, file];
       }))];
       case 'img': {

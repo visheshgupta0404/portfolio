@@ -55,7 +55,7 @@ The tour ends at the living-room window at sunrise. The mini-map and Recruiter m
 
 | Room | Look and mood | Story part | Key objects | "Screen" in this room |
 |---|---|---|---|---|
-| **🛋 Living room** (entrance + finale) | Warm, cosy; big floor-to-ceiling window onto the city | ① **Welcome**: the front door opens, your name title appears. ⑨ **Epilogue**: "Player 2 wanted" at sunrise | Front door with a "VISHESH GUPTA" doormat, couch, coffee table with résumé "save file", bean bag + **cat**, plants, coat rack, the big window | Wall TV shows **"PLAYER 2: PRESS START"** in the Epilogue |
+| **🛋 Living room** (entrance + finale) | Warm, cosy; big floor-to-ceiling window onto the city | ① **Welcome**: the front door opens, your name title appears. ⑨ **Epilogue**: "Player 2 wanted" at sunrise | Front door with a "VISHESH GUPTA" doormat, couch, coffee table with resume "save file", bean bag + **cat**, plants, coat rack, the big window | Wall TV shows **"PLAYER 2: PRESS START"** in the Epilogue |
 | **🚪 Hallway** | Long, gallery lights over frames | **Timeline** (between acts): framed photos with dates, school → BMU 2024 → projects → now | Photo frames with dates, shoe rack, ceiling spotlights, room name signs over each door | none |
 | **🎮 Gaming room** (built ✓, resized) | RGB, neon, purple | ② **Prologue**: you're gaming, you pause, spin your chair and wave | Battle station (3 monitors), gaming chair, glass PC, neon sign, console + **cartridge rack (chapter menu)**, arcade cabinet, mini fridge, clock, calendar | Main monitor: **game menu, "PRESS START"** |
 | **📚 Study** | Warm wood, desk lamp, orange → cyan | ③ **Act I Origin**: childhood desk with the old calculator and ATM model. ④ **Act II Skills**: skill-tree wall lights up | Old kid's desk, **CRT monitor**, calculator, ATM, bookshelf (certificate "manuals"), diploma, skill-tree pegboard, whiteboard "current quest" | CRT shows the **8-bit flashback**; laptop shows the **RPG skill menu** |
@@ -103,7 +103,7 @@ The story tour is for people who want the full experience. **Recruiters can skip
 | **Front door screen** (first thing anyone sees) | Big **[🚪 Take the tour]** next to a clear **[⚡ Recruiter? Skip to the essentials]** |
 | **Top bar, always visible during the tour** | **[⚡ Essentials]** |
 | **Pause menu (Esc)** | "Recruiter mode" |
-| Direct link | `/resume` (shareable on your résumé, emails, LinkedIn) |
+| Direct link | `/resume` (shareable on your resume, emails, LinkedIn) |
 
 This doesn't bring back the "skip to gaming room" option. Everyone who takes the tour still starts at the front door. The fast lane leaves the 3D apartment entirely.
 
@@ -111,7 +111,7 @@ This doesn't bring back the "skip to gaming room" option. Everyone who takes the
 
 | Section | Content |
 |---|---|
-| **Header** | Name, role, "Open to SDE roles", location / remote, availability (immediate), **[Download résumé PDF]**, Email, LinkedIn, GitHub |
+| **Header** | Name, role, "Open to SDE roles", location / remote, availability (immediate), **[Download resume PDF]**, Email, LinkedIn, GitHub |
 | **30-second summary** | 3–4 lines about you |
 | **Skills** | Grouped: Languages · Web · Databases · AI/ML · Tools, with a **filter** by skill |
 | **Projects** | Each one: problem → approach → result (numbers) → stack → [Demo] [Code]; filter by tech |
@@ -136,7 +136,7 @@ Priority: ⭐ = in version 1 · 👍 / 🎁 = version 2 (added after go-live).
 | | Welcome mat "Welcome, Player 2" | 👍 |
 | | Smart-lock keypad shows loading as "ACCESS GRANTED" | 👍 |
 | | Shoe rack: "Please take your bugs off at the door" | 🎁 |
-| **Living room** | Résumé on the coffee table (open / download "save file") | ⭐ |
+| **Living room** | Resume on the coffee table (open / download "save file") | ⭐ |
 | | TV news ticker: latest commit, latest project, "open to SDE roles" | ⭐ |
 | | Record player (play/stop music, vinyl spins) | 👍 |
 | | Guestbook corkboard (visitor notes, approved by you first) | 👍 |
@@ -187,7 +187,7 @@ Priority: ⭐ = in version 1 · 👍 / 🎁 = version 2 (added after go-live).
 **Total phases now: 11.** P1a, P1b and P1c, then the same P2–P9 as before (story content, game UI and modes, wow moments, interaction/sound/secrets, live features, your avatar, phone/SEO, go live).
 
 ### 0.9b Progress (autopilot)
-- [x] **P1a + P1b + P1c done** (`apt.html`, `src/apt/`): 6 rooms + hallway with door/window openings, swinging doors, sky dome + city through every window; every room furnished (rooms per 0.4); front-door walk-in → hallway → gaming room; guide walks room to room through doors; dollhouse wall fade; draw-only-nearby rooms; mini-map with jump + visited ticks; room signs; hallway timeline frames light up; height chart; doorbell; name plate; doormat; TV news ticker; résumé on coffee table; smart speaker; trophy close-up; PC opens the terminal; arcade plays Guess the Stack. 34–48 fps on the dev server. Tests for routing + timeline.
+- [x] **P1a + P1b + P1c done** (`apt.html`, `src/apt/`): 6 rooms + hallway with door/window openings, swinging doors, sky dome + city through every window; every room furnished (rooms per 0.4); front-door walk-in → hallway → gaming room; guide walks room to room through doors; dollhouse wall fade; draw-only-nearby rooms; mini-map with jump + visited ticks; room signs; hallway timeline frames light up; height chart; doorbell; name plate; doormat; TV news ticker; resume on coffee table; smart speaker; trophy close-up; PC opens the terminal; arcade plays Guess the Stack. 34–48 fps on the dev server. Tests for routing + timeline.
   - Open: Game Over story (placeholder), testimonials (hidden until added), certificates (drawer says "being sorted").
 - [x] **P2 done**: editor "Story" tab (Game Over story + show tick, hallway timeline, testimonials, certificates). Migration `0005_story.sql` (new tables only). The Game Over act appears only once written and ticked; testimonials start hidden; the study wall shows real certificates only; the drawer lists them. Worker tests added.
   - Waiting on you: write the Game Over story, timeline years, testimonials (with permission), certificates.
@@ -209,9 +209,9 @@ Priority: ⭐ = in version 1 · 👍 / 🎁 = version 2 (added after go-live).
   - Bugs fixed: lab spotlight blew the active poster out to a white glare (sat ~1 m away at up to 50); the speech bubble covered the poster being presented (now anchored beside the head); bubble no longer rewrites its style every frame.
   - Checked: all 10 stops with no console errors; Speedrun plays start to finish on its own.
 - [x] **Speed (2026-12-22)**: opens about 3x faster. Only the front door is prepared before the curtain lifts; rooms are painted (`src/game/paint.ts`) and sent to the graphics card in small pieces while you read the title. Rooms are drawn only while you are inside or a door to them is open. Never turn `shadowMap.enabled` off at runtime and keep `PCFShadowMap`: both make every program rebuild.
-- [x] **Final pass (2026-12-22)**: QuestOS and RetraLytix (work experience) added; clicking a project, step or room goes straight there; real brand logos on the tech wall, contact room, panels and `/resume`; Leadership room has one readable board; walls block clicks; phone framing for every board. Editing: ring the front doorbell 5 times → **Update** screen (résumé, links, projects), one-command setup `npm run setup-editor`. Migration 0009.
+- [x] **Final pass (2026-12-22)**: QuestOS and RetraLytix (work experience) added; clicking a project, step or room goes straight there; real brand logos on the tech wall, contact room, panels and `/resume`; Leadership room has one readable board; walls block clicks; phone framing for every board. Editing: ring the front doorbell 5 times → **Update** screen (resume, links, projects), one-command setup `npm run setup-editor`. Migration 0009.
 - [x] **P9 done (live 2026-12-22)**: the apartment is the homepage; the particle site is at `/classic` (noindex); `/resume` is the Essentials page. Migration 0005 applied to production (new tables only). Live checks passed: all routes, 5/5 security headers, CSP (no violations), `/admin` 404, contact rejects cross-site posts, editor sign-in opens (Ctrl+Shift+E / 5 taps on VG / private path), GitHub data, visitor counter. Rollback version if ever needed: `a0b57a77-2e41-435b-9da0-b2de60e1ef0c`.
-- [x] **Room names, plates and real data done (2026-12-22)**: rooms are now About me, Study, Project, Leadership, GitHub and Contact room (names above are the old ones; code ids unchanged). Name plates are fixed to the door leaves and swing with them. The GitHub room draws the real day-by-day contribution graph, read by the Worker from the public profile page (no token, cached 1 h, falls back to the last good copy). The study is one tech-stack wall: a key per skill, lit by project. The former living room is the Contact room: résumé on the wall, download, links, meeting email. The bottom bar is gone; a Pause button shows only while the tour plays. The résumé PDF lives in KV (`vishesh-gupta-sde-resume.pdf` + `.webp` preview), never in the repo; migrations `0007` and `0008` point the profile at it.
+- [x] **Room names, plates and real data done (2026-12-22)**: rooms are now About me, Study, Project, Leadership, GitHub and Contact room (names above are the old ones; code ids unchanged). Name plates are fixed to the door leaves and swing with them. The GitHub room draws the real day-by-day contribution graph, read by the Worker from the public profile page (no token, cached 1 h, falls back to the last good copy). The study is one tech-stack wall: a key per skill, lit by project. The former living room is the Contact room: resume on the wall, download, links, meeting email. The bottom bar is gone; a Pause button shows only while the tour plays. The resume PDF lives in KV (`vishesh-gupta-sde-resume.pdf` + `.webp` preview), never in the repo; migrations `0007` and `0008` point the profile at it.
 
 ### 0.10 Decisions for you
 1. Is the **floor plan and route** OK, or do you want to swap any rooms?
@@ -264,7 +264,7 @@ Contents:
 ```
  BOOT SCREEN ──► TITLE SCREEN ──► CHOOSE MODE ──┬─► STORY MODE (full tour, ~4–6 min)
  (2–3 s)          "Press Start"   + player name  ├─► SPEEDRUN (60-second auto tour)
-                                                  └─► RECRUITER MODE (plain résumé page)
+                                                  └─► RECRUITER MODE (plain resume page)
 
  STORY MODE:
  Prologue ► Act I ► Act II ► Act III (4 boss fights) ► "Game Over" lesson ► Act IV ► Act V ► Epilogue
@@ -446,7 +446,7 @@ Each act lists its **heading** (big title), **subheading** (what it explains), *
 - **Scene:** **Sunrise.** The room turns golden. You open the window, turn round and hold out a second controller.
 - **Says:** "That's my story so far. Want to play the next level together?"
 - **Panel:** "PRESS START TO CONTACT" blinking, plus a **character-select-style contact screen**:
-  - **[✉ Email] [in LinkedIn] [⌥ GitHub] [💾 Download save file (résumé PDF)]**
+  - **[✉ Email] [in LinkedIn] [⌥ GitHub] [💾 Download save file (resume PDF)]**
   - **[Send a message]** (the existing secure form)
 - **Reward:** 🏆 **Tour Complete 100%**
 
@@ -560,7 +560,7 @@ It's one room. Each act is set apart by **5 simple layers**:
 | **Story panel** | Left (bottom on phones) | Heading, subheading, details, buttons |
 | **Hover label** | At the cursor | Object name |
 | **Pause menu (Esc)** | Centre | Resume · Quest log · Settings (sound, music, quality, motion) · Recruiter mode · Restart |
-| **Recruiter button** | Always visible | Goes straight to the résumé page |
+| **Recruiter button** | Always visible | Goes straight to the resume page |
 | **Score screen, credits** | Full screen | At the end |
 
 ---
@@ -571,7 +571,7 @@ It's one room. Each act is set apart by **5 simple layers**:
 |---|---|---|
 | **Story Mode** | The full tour with everything | 4–6 min |
 | **Speedrun** | Auto-plays the main acts with short lines; the visitor just watches | ~60 s |
-| **Recruiter Mode** | A clean, fast, printable page: summary, skills, projects (problem / approach / result), experience, education, contact, résumé download. **No 3D.** | 10 s scan |
+| **Recruiter Mode** | A clean, fast, printable page: summary, skills, projects (problem / approach / result), experience, education, contact, resume download. **No 3D.** | 10 s scan |
 | **Free-roam** | After the tour: look around and click objects | Any |
 | **New Game+** | Replay with commentary and the deep "Tell me more" stories turned on | 6–8 min |
 
@@ -637,7 +637,7 @@ All sound is generated in the browser or comes from small files hosted on your o
 ## 12. Content you will edit in the editor
 
 **Existing fields (already in the editor):**
-- profile, photo, chapters, skills, projects, beyond-code roles, GitHub block, contact, résumé.
+- profile, photo, chapters, skills, projects, beyond-code roles, GitHub block, contact, resume.
 
 **New fields (added in Phase 2):**
 
@@ -782,5 +782,5 @@ All sound is generated in the browser or comes from small files hosted on your o
 
 **Home tour rebuild:** ✅ one uncut camera shot worked out in advance (`src/apt/rail.ts`: peak 2.1 m/s, 66°/s, tested for walls and doors) · video-style player with chapters, play/pause, next/back, reading-time pauses (`player.ts`) · stop scrolling mid-corridor and it walks on to the next stop · host waits at each stop and changes rooms out of sight · explanation panel with steps (`card.ts`) · project case studies with real screenshots, editable in the editor (`data/casestudy.ts`, migration 0006 fills empty fields only) · route rehearsed behind the boot screen (first-look stalls 2 s → none) · shadows redraw only when something moves (49–53 fps on Intel UHD).
 
-**Shorter and sharper tour:** ✅ about 5 min instead of 7 (About me 44 s → 24 s) · wall pictures fill the free part of the window (`src/apt/fit.ts`, tested at nine window sizes) and are drawn as real images while the camera rests (`src/apt/sharp.ts`) · résumé opens full size from a 2000 px picture · calendar marks today · 12-hour clock · the name is VISHESH GUPTA everywhere.
+**Shorter and sharper tour:** ✅ about 5 min instead of 7 (About me 44 s → 24 s) · wall pictures fill the free part of the window (`src/apt/fit.ts`, tested at nine window sizes) and are drawn as real images while the camera rests (`src/apt/sharp.ts`) · resume opens full size from a 2000 px picture · calendar marks today · 12-hour clock · the name is VISHESH GUPTA everywhere.
 - [x] **New entrance (2026-12-23)**: the front door is now at the left end of the hallway. You walk in, see the whole hallway, turn left into About me, and the door closes behind you. The contact room only opens to the hallway.

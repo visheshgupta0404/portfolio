@@ -152,12 +152,12 @@ export const stackPlate = (rows: { name: string; y: number }[], aspect: number):
 });
 
 /** A clickable link plaque on the contact wall, with the site's own logo. */
-export function linkTile(label: string, detail: string, icon: string): Texture {
+export function linkTile(label: string, detail: string, icon: string, size = 36): Texture {
   const t = tex(768, 184, (g, w, h) => {
     g.fillStyle = '#141822'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#f6f7fb'; g.beginPath(); g.roundRect(14, 14, h - 28, h - 28, 26); g.fill();
     g.fillStyle = '#fff'; g.font = '800 60px Inter, "Segoe UI", sans-serif'; g.fillText(label, h + 26, 86, w - h - 50);
-    g.fillStyle = '#b9c4d6'; g.font = '500 36px Inter, "Segoe UI", sans-serif'; g.fillText(detail, h + 26, 140, w - h - 50);
+    g.fillStyle = '#b9c4d6'; g.font = `500 ${size}px Inter, "Segoe UI", sans-serif`; g.fillText(detail, h + 26, 140);
   });
   drawLogo(t, icon, 92, 92, 108);
   return t;
@@ -178,7 +178,7 @@ export const rosterBoard = (heading: string, rows: { role: string; org: string }
   });
 });
 
-/** The résumé as a page, drawn from the site's own content. Used until the picture of the real PDF loads. */
+/** The resume as a page, drawn from the site's own content. Used until the picture of the real PDF loads. */
 export const resumeSheet = (r: { name: string; line: string; parts: { title: string; lines: string[] }[] }): Texture => tex(1024, 1448, (g, w, h) => {
   g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#111'; g.textAlign = 'center'; g.font = '700 60px Georgia, serif'; g.fillText(r.name, w / 2, 110);

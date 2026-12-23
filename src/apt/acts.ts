@@ -59,7 +59,7 @@ export function githubSteps(d: GithubStats): Step[] {
 
 export const meetingLink = (c: Content) => `mailto:${c.profile.email}?subject=${encodeURIComponent(`Meeting with ${c.profile.name}`)}&body=${encodeURIComponent('Hi! I saw your portfolio and would like to talk. These times work for me:\n\n')}`;
 
-/** The sharp picture of an uploaded résumé's first page, stored beside the PDF. */
+/** The sharp picture of an uploaded resume's first page, stored beside the PDF. */
 export const resumePicture = (pdf: string) => (/^\/files\/[a-z0-9._-]+\.pdf$/.test(pdf) ? `${pdf.replace(/pdf$/, 'webp')}?hd` : undefined);
 
 export function buildAptActs(c: Content): AptAct[] {
@@ -84,7 +84,7 @@ export function buildAptActs(c: Content): AptAct[] {
         { name: roomName('lab'), text: `${work ? 'my work experience, and ' : ''}${count} projects step by step` },
         ...(c.beyond?.visible !== false ? [{ name: roomName('trophy'), text: 'teams and events I help run' }] : []),
         ...(c.github?.visible !== false ? [{ name: roomName('server'), text: 'my live contribution graph' }] : []),
-        { name: roomName('living'), text: 'my résumé, links and email' },
+        { name: roomName('living'), text: 'my resume, links and email' },
       ] }] },
     ],
   });
@@ -157,14 +157,14 @@ export function buildAptActs(c: Content): AptAct[] {
   });
   const end = c.chapters.find((x) => x.place === 'end');
   acts.push({
-    key: 'player2', room: 'living', act: 'CONTACT ROOM', cart: 'Player 2 Insert Coin', heading: 'Contact room', sub: 'Résumé and links', roomLine: 'My résumé, and every way to reach me',
-    color: '#ffd28a', sky: 'sunrise', spot: 'contact', screen: 'player2', level: 9, achievement: 'Tour Complete 100%', stop: 'Résumé and contact',
-    at: [-3.98, 5.85], look: 'camera', pose: 'talk', bubble: 'Take my résumé, or click any plaque to reach me.',
+    key: 'player2', room: 'living', act: 'CONTACT ROOM', cart: 'Player 2 Insert Coin', heading: 'Contact room', sub: 'Resume and links', roomLine: 'My resume, and every way to reach me',
+    color: '#ffd28a', sky: 'sunrise', spot: 'contact', screen: 'player2', level: 9, achievement: 'Tour Complete 100%', stop: 'Resume and contact',
+    at: [-3.98, 5.85], look: 'camera', pose: 'talk', bubble: 'Take my resume, or click any plaque to reach me.',
     cam: [-7.05, 1.62, 4.35], lookAt: [-3.6, 1.55, 4.8], lookPhone: [-3.6, 1.55, 4.6], camPhone: [-7.95, 1.62, 4.5],
     frame: { w: 2.34, h: 1.8, at: [-3.61, 1.64, 4.58], faces: 'w', keep: 130 },
     eyebrow: 'How to reach me', title: end?.title ?? "Let's build something.", body: c.profile.openTo, links: [],
     steps: [{ label: 'Contact', blocks: [...(end?.body ?? []).slice(0, 1).map(p), p(c.profile.openTo), { t: 'links', items: [
-      c.profile.resume ? { label: 'Read my résumé', url: c.profile.resume, primary: true, view: resumePicture(c.profile.resume) } : { label: 'One-page résumé', url: '/resume', primary: true },
+      c.profile.resume ? { label: 'Read my resume', url: c.profile.resume, primary: true, view: resumePicture(c.profile.resume) } : { label: 'One-page resume', url: '/resume', primary: true },
       { label: 'Email', url: `mailto:${c.profile.email}` },
       { label: 'Book a meeting', url: meetingLink(c) },
       ...(c.profile.linkedin ? [{ label: 'LinkedIn', url: c.profile.linkedin }] : []),

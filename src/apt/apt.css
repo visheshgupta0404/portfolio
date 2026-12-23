@@ -261,6 +261,8 @@ dialog.a-case[open] { animation: a-pop .35s var(--ease-out); }
 
 /* the real picture over a wall screen while the camera rests there */
 .a-sharp { position: fixed; left: 0; top: 0; max-width: none; object-fit: cover; object-position: 0 0; background: #05070d; transform-origin: 0 0; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.a-links { position: fixed; left: 0; top: 0; max-width: none; overflow: visible; transform-origin: 0 0; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.a-links.on { opacity: 1; transition: opacity .35s; }
 .a-sharp.on { opacity: 1; transition: opacity .35s; }
 /* one picture, as large as the window allows */
 dialog.a-pic { width: min(1280px, 100% - 16px); max-width: none; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); margin: auto; padding: 0; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; background: #0b0d14; color: #e8ecf4; overflow: auto; }
@@ -270,4 +272,4 @@ dialog.a-pic::backdrop { background: rgba(3,5,10,.8); }
 .a-pic > img { display: block; width: max(100%, 680px); max-width: none; height: auto; }   /* phones: readable size, drag to move around */
 dialog.a-pic.page { width: min(1000px, 100% - 16px); }
 .c-zoom { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; } .c-zoom img { display: block; }
-@media (prefers-reduced-motion: reduce) { .a-sharp, .a-sharp.on { transition: none; } .a-btn.wait { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .a-sharp, .a-sharp.on, .a-links, .a-links.on { transition: none; } .a-btn.wait { animation: none; } }

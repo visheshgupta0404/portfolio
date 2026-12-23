@@ -3,6 +3,25 @@ import { Vector3, type Camera, type Object3D } from 'three';
 /** A picture on a wall: `mesh` is a flat w × h plane showing it. */
 export interface WallPicture { mesh: Object3D; w: number; h: number; src: string }
 
+export interface Edges { left: number; right: number; top: number; bottom: number }
+const P = [0, 1, 2, 3].map(() => new Vector3());
+/** Lays an element of W × H pixels exactly over a w × h plane in the room. Returns its edges on the screen, or null when it is behind the camera. */
+export function onWall(style: CSSStyleDeclaration, mesh: Object3D, w: number, hgt: number, W: number, H: number, camera: Camera): Edges | null {
+  for (let i = 0; i < 4; i++) {
+    P[i].set((i % 2 ? 0.5 : -0.5) * w, (i < 2 ? 0.5 : -0.5) * hgt, 0).applyMatrix4(mesh.matrixWorld).project(camera);
+    if (P[i].z > 1) return null;
+    P[i].x = (P[i].x * 0.5 + 0.5) * innerWidth; P[i].y = (-P[i].y * 0.5 + 0.5) * innerHeight;
+  }
+  // the perspective transform that takes the element's corners to those four points
+  const [a, b, d, e] = P, sx = a.x - b.x - d.x + e.x, sy = a.y - b.y - d.y + e.y, x1 = b.x - e.x, x2 = d.x - e.x, y1 = b.y - e.y, y2 = d.y - e.y;
+  const det = x1 * y2 - x2 * y1;
+  if (Math.abs(det) < 1e-6) return null;
+  const g = (sx * y2 - x2 * sy) / det, h = (x1 * sy - sx * y1) / det;
+  const m = [(b.x - a.x + g * b.x) / W, (b.y - a.y + g * b.y) / W, 0, g / W, (d.x - a.x + h * d.x) / H, (d.y - a.y + h * d.y) / H, 0, h / H, 0, 0, 1, 0, a.x, a.y, 0, 1];
+  style.transform = `matrix3d(${m.map((v) => +v.toFixed(9)).join()})`;
+  return { left: Math.min(a.x, d.x), right: Math.max(b.x, e.x), top: Math.min(a.y, b.y), bottom: Math.max(d.y, e.y) };
+}
+
 /**
  * While the camera rests at a wall picture, the real image is laid exactly over it. The 3D view is drawn at a lower
  * resolution, with bloom and tone mapping, which blurs small text; an image drawn by the browser stays sharp.
@@ -12,22 +31,7 @@ export function createSharp(after: HTMLElement) {
   img.className = 'a-sharp'; img.alt = ''; img.setAttribute('aria-hidden', 'true'); img.decoding = 'async';
   after.after(img);
   let now: WallPicture | null = null, ready = '', H = 0, shown = false;
-  const W = 1280, p = [0, 1, 2, 3].map(() => new Vector3());
-  const place = (c: WallPicture, camera: Camera): boolean => {
-    for (let i = 0; i < 4; i++) {
-      p[i].set((i % 2 ? 0.5 : -0.5) * c.w, (i < 2 ? 0.5 : -0.5) * c.h, 0).applyMatrix4(c.mesh.matrixWorld).project(camera);
-      if (p[i].z > 1) return false;
-      p[i].x = (p[i].x * 0.5 + 0.5) * innerWidth; p[i].y = (-p[i].y * 0.5 + 0.5) * innerHeight;
-    }
-    // the perspective transform that takes the image's corners to those four points
-    const [a, b, d, e] = p, sx = a.x - b.x - d.x + e.x, sy = a.y - b.y - d.y + e.y, x1 = b.x - e.x, x2 = d.x - e.x, y1 = b.y - e.y, y2 = d.y - e.y;
-    const det = x1 * y2 - x2 * y1;
-    if (Math.abs(det) < 1e-6) return false;
-    const g = (sx * y2 - x2 * sy) / det, h = (x1 * sy - sx * y1) / det;
-    const m = [(b.x - a.x + g * b.x) / W, (b.y - a.y + g * b.y) / W, 0, g / W, (d.x - a.x + h * d.x) / H, (d.y - a.y + h * d.y) / H, 0, h / H, 0, 0, 1, 0, a.x, a.y, 0, 1];
-    img.style.transform = `matrix3d(${m.map((v) => +v.toFixed(9)).join()})`;
-    return true;
-  };
+  const W = 1280, place = (c: WallPicture, camera: Camera) => !!onWall(img.style, c.mesh, c.w, c.h, W, H, camera);
   return {
     /** Call every frame after the camera has moved. null: nothing to show. */
     update(c: WallPicture | null, camera: Camera) {

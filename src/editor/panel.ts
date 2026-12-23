@@ -236,34 +236,34 @@ const CASE = `## The problem
 
 /** The things that change most often, on one screen. */
 function updateTab() {
-  // ---- résumé ----
+  // ---- resume ----
   const now = h('p', { class: 'ed-now' });
   const drawNow = () => {
     const u = String(data.profile.resume ?? ''), pic = /^\/files\/.+\.pdf$/.test(u) ? u.replace(/pdf$/, 'webp') : '';
-    const img = pic ? h('img', { class: 'ed-page', src: pic, alt: 'First page of your current résumé' }) as HTMLImageElement : null;
+    const img = pic ? h('img', { class: 'ed-page', src: pic, alt: 'First page of your current resume' }) as HTMLImageElement : null;
     img?.addEventListener('error', () => img.remove());
-    now.replaceChildren(...[img, u ? h('a', { href: u, target: '_blank', rel: 'noopener' }, 'Open the current résumé') : 'No résumé yet.'].filter((x): x is HTMLElement | string => !!x));
+    now.replaceChildren(...[img, u ? h('a', { href: u, target: '_blank', rel: 'noopener' }, 'Open the current resume') : 'No resume yet.'].filter((x): x is HTMLElement | string => !!x));
   };
-  const input = h('input', { type: 'file', accept: 'application/pdf', hidden: '', 'aria-label': 'Choose your new résumé' }) as HTMLInputElement;
-  const drop = h('button', { type: 'button', class: 'ed-drop' }, h('strong', {}, 'Choose a new résumé (PDF)'), h('span', {}, 'or drop the file here')) as HTMLButtonElement;
+  const input = h('input', { type: 'file', accept: 'application/pdf', hidden: '', 'aria-label': 'Choose your new resume' }) as HTMLInputElement;
+  const drop = h('button', { type: 'button', class: 'ed-drop' }, h('strong', {}, 'Choose a new resume (PDF)'), h('span', {}, 'or drop the file here')) as HTMLButtonElement;
   const use = async (file?: File) => {
     if (!file) return;
     if (file.type !== 'application/pdf') return say('That is not a PDF.', true);
     if (file.size > 5 * 1024 * 1024) return say('That PDF is over 5 MB. Export a smaller one.', true);
-    drop.disabled = true; say('Reading your résumé…');
+    drop.disabled = true; say('Reading your resume…');
     try {
       let page: Blob | null = null;
       try {
         const r = await (await import('./pdf')).readResume(file);
         page = r.page;
-        if (r.phone && !confirm(`This résumé shows a phone number ending in ${r.phone.slice(-2)}. Anyone on the internet will be able to download it.\n\nPublish it with the phone number?`)) return say('Nothing changed. Save a copy without the phone number, then choose that one.');
+        if (r.phone && !confirm(`This resume shows a phone number ending in ${r.phone.slice(-2)}. Anyone on the internet will be able to download it.\n\nPublish it with the phone number?`)) return say('Nothing changed. Save a copy without the phone number, then choose that one.');
       } catch { if (!confirm('This PDF could not be read here, so it was not checked for a phone number. Publish it anyway?')) return say('Nothing changed.'); }
       say('Uploading…');
       const name = `${String(data.profile.name ?? 'my').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-resume`;
       const up = await sendFile(file, `${name}.pdf`);
       if (page) await sendFile(page, `${name}.webp`, up.key).catch(() => { /* the wall then shows a drawn page */ });
       data.profile = await api<Row>('/api/admin/profile', { method: 'PUT', body: { resume: up.url } });
-      drawNow(); say('Your new résumé is live: on the contact wall and behind every download button.');
+      drawNow(); say('Your new resume is live: on the contact wall and behind every download button.');
     } catch (e) { say(errText(e), true); } finally { drop.disabled = false; input.value = ''; }
   };
   drawNow();
@@ -276,7 +276,7 @@ function updateTab() {
   const goTo = (id: string, text: string) => { const b = h('button', { type: 'button', class: 'btn' }, text); b.addEventListener('click', () => show(id)); return b; };
   const names = data.projects.filter((p) => p.visible === 1).map((p) => String(p.title));
   body.replaceChildren(
-    h('section', { class: 'ed-card' }, h('h3', {}, 'Résumé'), now, drop, input),
+    h('section', { class: 'ed-card' }, h('h3', {}, 'Resume'), now, drop, input),
     h('section', { class: 'ed-card' }, h('h3', {}, 'Links'), form('links', data.profile, async (c) => { data.profile = await api<Row>('/api/admin/profile', { method: 'PUT', body: c }); })),
     h('section', { class: 'ed-card' }, h('h3', {}, 'Projects'), h('p', { class: 'ed-hint' }, names.length ? `On the site now: ${names.join(', ')}.` : 'No project is showing yet.'),
       h('div', { class: 'ed-row-actions' }, goTo('projects', 'Change or add a project'), goTo('import', 'Add one from GitHub'), goTo('skills', 'Tech stack'))));

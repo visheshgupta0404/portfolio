@@ -28,6 +28,8 @@ import { buildRail, roomName, type Sample, type TourPart } from './rail';
 import { createPlayer } from './player';
 import { createCard, openCaseStudy } from './card';
 import { createSharp, openPicture } from './sharp';
+import { createLinkWall, type Blob } from './linkwall';
+import { keepCrisp } from './crisp';
 import { fitDistance, fovOf, frameStops, stacked } from './fit';
 import { loadIcons } from './logos';
 import { wordCount, type Block } from '../data/casestudy';
@@ -129,6 +131,7 @@ async function boot() {
     const add = (r: { before: number; after: number }) => { b += r.before; a2 += r.after; };
     for (const g of Object.values(shell.rooms)) add(mergeStatic(g, keep));
     for (const o of keep) add(mergeStatic(o, new Set([...keep].filter((x) => x !== o))));   // inside each moving/clickable piece
+    keepCrisp(scene);
     if (import.meta.env.DEV) console.info(`shared ${shared} materials · merged ${b} → ${a2} meshes`);
   }
   bootStep(2);
@@ -368,7 +371,7 @@ async function boot() {
     if (h.key === 'chair') return jumpTo(0);
     if (h.key === 'desk') return openTerminal(content, { game: () => openGame(content, () => {}), theme: () => {}, go: () => {}, morph: () => {} });
     if (h.key === 'arcade') return openGame(content, () => {});
-    if (h.key === 'resume') { const pic = resumePicture(content.profile.resume); return pic ? openPicture(pic, 'My résumé', resumeUrl()) : openUrl(resumeUrl()); }
+    if (h.key === 'resume') { const pic = resumePicture(content.profile.resume); return pic ? openPicture(pic, 'My resume', resumeUrl()) : openUrl(resumeUrl()); }
     if (h.key.startsWith('link:')) return openUrl(h.key.slice(5));
     if (h.key.startsWith('skill:')) { pressed = Number(h.key.slice(6)); pressedAt = performance.now(); return say(h.label); }
     if (h.key === 'speaker') return speaker();
@@ -450,7 +453,24 @@ async function boot() {
   const stackProjects = shownWork(content).map((p, i) => ({ p, i })).filter(({ i }) => F.stack.keys.some((q) => q.used.includes(i)));
   const ss = MathUtils.smoothstep;
   /** How far the picture moves over so the exhibit sits in the space the panel leaves free. */
-  const shift = { x: 0, y: 0 }, sharp = createSharp(renderer.domElement);
+  const shift = { x: 0, y: 0 }, sharp = createSharp(renderer.domElement), linkWall = createLinkWall(renderer.domElement, F.linkWall);
+  /** The host as round pieces on the screen. Writing laid over the wall must stop at his outline: he stands in front of it. */
+  const hostBones: { o: Object3D; r: number }[] = [], hostBody = (): Blob[] => {
+    if (!avatar) return [];
+    const thick = (n: string) => (/Idx|Mid|Rng|Pky|Thumb/.test(n) ? 0.02 : /Hand/.test(n) ? 0.045 : /El/.test(n) ? 0.055 : /Sh|Clav/.test(n) ? 0.075 : /Hip|Knee|Foot/.test(n) ? 0.09 : /head/i.test(n) ? 0.14 : 0.16);
+    if (!hostBones.length) avatar.root.traverse((o) => { if ((o as Object3D & { isBone?: boolean }).isBone) hostBones.push({ o, r: thick(o.name) }); });
+    const out: Blob[] = [], put = (r: number) => {   // tmp: a point of him in the room
+      const v = tmp.applyMatrix4(camera.matrixWorldInverse); if (v.z > -0.2) return;
+      const k = (camera.projectionMatrix.elements[5] * innerHeight) / 2 / -v.z; v.applyMatrix4(camera.projectionMatrix);
+      out.push({ left: (v.x * 0.5 + 0.5) * innerWidth - r * k, y: (-v.y * 0.5 + 0.5) * innerHeight, r: r * k });
+    };
+    for (const { o, r } of hostBones) {
+      const limb = r < 0.1 && (o.parent as Object3D & { isBone?: boolean }).isBone ? 3 : 0;
+      for (let i = 0; i <= limb; i++) { o.getWorldPosition(tmp); if (i) tmp.lerp(o.parent!.getWorldPosition(tmp2), i / 4); put(r); }
+      if (r === 0.14) { o.getWorldPosition(tmp).y += 0.14; put(r); }
+    }
+    return out;
+  };
   const measureShift = () => {
     if (stacked(innerWidth, innerHeight)) { shift.x = 0; shift.y = 0.21; } else { shift.x = Math.min(0.2, (card.offsetLeft + card.offsetWidth) / 2 / innerWidth); shift.y = 0; }
   };
@@ -741,7 +761,9 @@ async function boot() {
     const doorway = stacked(innerWidth, innerHeight) ? 0 : 0.2 * (1 - ss(x, 0, 0.8));   // the front door stands beside the title, not behind it
     camera.setViewOffset(innerWidth, innerHeight, -(shift.x * S.stage + doorway) * innerWidth, shift.y * S.stage * innerHeight, innerWidth, innerHeight);
     camera.updateMatrixWorld();
-    sharp.update(holding && !moving && !pixelOn ? F.sharp[A.key] ?? null : null, camera);
+    const resting = holding && !moving && !pixelOn;
+    sharp.update(resting ? F.sharp[A.key] ?? null : null, camera);
+    linkWall.update(resting && A.key === 'player2', camera, hostBody);
     const outside = part.kind === 'door' && part.k < 0.3 && now < sayUntil;   // answered from behind the door: the words belong beside the bell
     const sp = (outside ? F.doorbell.getWorldPosition(tmp).setY(tmp.y + 0.16) : tmp.copy(head).setY(2.0)).project(camera);
     // Just right of the head; on the left when he stands left of what he presents; higher up when the screen edge
