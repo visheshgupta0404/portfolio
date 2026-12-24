@@ -9,7 +9,7 @@ import { DOORS, ROOMS, roomAt, route } from './layout';
  * x is the tour position in "units". One unit is about 1.6 s of walking or one step at a stop.
  */
 export type V3 = [number, number, number];
-export interface Stop { cam: V3; look: V3; at: [number, number]; steps: number; push?: number }
+export interface Stop { cam: V3; look: V3; at: [number, number]; steps: number; push?: number; /** Something worth a look on the way in (x, z). */ glance?: [number, number] }
 export type TourPart = { kind: 'door'; k: number } | { kind: 'walk' | 'hold'; act: number; k: number };
 export interface Seg { start: number; walk: number; hold: number; end: number; steps: number; sameRoom: boolean; swap: number; path: Vector3[]; meters: number }
 
@@ -113,7 +113,10 @@ export function buildRail(stops: Stop[]): Rail {
     const d = u * l.len;
     const out = l.backOut ? smooth(d, l.uDoor * l.len - 0.2, l.uDoor * l.len + 1.5) : l.first ? 1 : smooth(d, 0, 1.8);
     const inn = smooth(u, l.doors.at(-1)! - 0.5 / l.len, Math.min(1, l.doors.at(-1)! + 1.9 / l.len));
-    return mixA(mixA(l.look0, dir, out), yawTo(p.x, p.z, s.look[0], s.look[2]), inn);
+    const yaw = mixA(mixA(l.look0, dir, out), yawTo(p.x, p.z, s.look[0], s.look[2]), inn);
+    if (!s.glance) return yaw;
+    const u0 = l.doors.at(-1)!, g = smooth(u, u0 + (1 - u0) * 0.22, u0 + (1 - u0) * 0.66) * (1 - smooth(u, u0 + (1 - u0) * 0.68, 1));   // once past the open door
+    return mixA(yaw, yawTo(p.x, p.z, ...s.glance), g * 0.85);
   };
 
   // ---- time budget: distance plus turning, so every walk feels the same speed ----

@@ -130,11 +130,11 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   rug(G, -7, -4.1, 3.8, 2.6, rugGlow);
   // what those strips do to the walls, the floor and the slats
   const V0 = '#8b5cf6';
-  wash(G, V0, 0.42, -7, -7.142, 6.9, 0); wash(G, V0, 0.36, -10.41, -4.25, 5.9, Math.PI / 2); wash(G, V0, 0.36, -3.59, -4.25, 5.9, -Math.PI / 2);
+  wash(G, V0, 0.42, -7, -7.142, 6.9, 0); wash(G, V0, 0.36, -3.59, -4.25, 5.9, -Math.PI / 2);
   wash(G, V0, 0.55, -7.41, -7.118, 3.3, 0, 0.86, -0.75); plane(4.6, 1.9, pool('#ff4fd8', 0.34), -7.4, 2.60, -7.139, 0, G);
   const spill = plane(5.6, 4.2, pool(V0, 0.20), -7, 0.011, -4.1, 0, G); spill.rotation.x = -Math.PI / 2; spill.receiveShadow = false;
-  curtain(kit, G, -5.42, -4.92, -10.30, 0.03, 2.82, '#4a3f63'); curtain(kit, G, -3.08, -2.62, -10.30, 0.03, 2.82, '#4a3f63');
-  add(new CylinderGeometry(0.014, 0.014, 3.0, 12), black, -10.30, 2.84, -4.02, G).rotation.x = Math.PI / 2;
+  curtain(kit, G, -7.02, -6.60, -10.30, 0.03, 2.98, '#4a3f63'); curtain(kit, G, -2.84, -2.52, -10.30, 0.03, 2.98, '#4a3f63');
+  add(new CylinderGeometry(0.014, 0.014, 4.7, 12), black, -10.30, 3.0, -4.75, G).rotation.x = Math.PI / 2;
   // battle station: desk, computer, chair
   const DX = -7.4;
   slatWall(kit, G, DX - 1.72, DX + 1.70, 0.02, 2.26, -7.168);

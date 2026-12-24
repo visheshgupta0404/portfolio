@@ -21,10 +21,10 @@ export function fitDistance(w: number, h: number, winW: number, winH: number, ke
 
 const PUSH_IN = 0.05;
 /** Where the camera stands at every stop, for this window. Wall pictures: straight in front, as close as the window allows. */
-export function frameStops(acts: Pick<AptAct, 'cam' | 'lookAt' | 'camPhone' | 'lookPhone' | 'at' | 'steps' | 'frame'>[], winW: number, winH: number): Stop[] {
+export function frameStops(acts: Pick<AptAct, 'cam' | 'lookAt' | 'camPhone' | 'lookPhone' | 'at' | 'steps' | 'frame' | 'glance' | 'glancePhone'>[], winW: number, winH: number): Stop[] {
   const top = stacked(winW, winH);
   return acts.map((a) => {
-    const base = { at: a.at, steps: a.steps.length };
+    const glance = (winW < winH && a.glancePhone) || a.glance, base = { at: a.at, steps: a.steps.length, ...(glance && { glance }) };
     if (!a.frame) { const tall = winW < winH; return { ...base, cam: (tall && a.camPhone) || a.cam, look: (tall && a.lookPhone) || a.lookAt }; }
     const { w, h, at, faces } = a.frame, keep = winW < 1000 ? 0 : a.frame.keep ?? 0;
     const d = Math.min(faces === 's' ? 5.2 : 6.2, fitDistance(w, h, winW, winH, keep) + PUSH_IN);   // never through the wall behind

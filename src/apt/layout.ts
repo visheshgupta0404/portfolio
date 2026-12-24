@@ -58,7 +58,7 @@ export const DOORS: DoorDef[] = [
 export interface WindowDef { room: RoomId; axis: 'x' | 'z'; at: number; from: number; to: number; y0: number; y1: number }
 export const WINDOWS: WindowDef[] = [
   { room: 'living', axis: 'z', at: -10.5, from: 2.3, to: 6.3, y0: 0.35, y1: 2.85 },
-  { room: 'gaming', axis: 'z', at: -10.5, from: -4.9, to: -3.1, y0: 1.0, y1: 2.5 },
+  { room: 'gaming', axis: 'z', at: -10.5, from: -6.62, to: -2.78, y0: 0.1, y1: 2.92 },
   { room: 'study', axis: 'x', at: -7.25, from: -0.55, to: 1.35, y0: 0.95, y1: 2.55 },
   { room: 'trophy', axis: 'z', at: 10.5, from: 2.6, to: 5.0, y0: 1.0, y1: 2.6 },
 ];

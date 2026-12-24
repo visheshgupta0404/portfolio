@@ -27,7 +27,7 @@ import { createGithubBoard } from './board';
 import { shownWork } from './stack';
 import { buildShell } from './shell';
 import { furnish } from './furnish';
-import { DOORS, ROOMS, doorPoints, roomAt, room as roomDef, type RoomId } from './layout';
+import { DOORS, ROOMS, WINDOWS, doorPoints, roomAt, room as roomDef, type RoomId } from './layout';
 import { buildRail, roomName, type Sample, type TourPart } from './rail';
 import { createPlayer } from './player';
 import { createCard, openCaseStudy } from './card';
@@ -639,6 +639,7 @@ async function boot() {
     (shell.sky.moon.material as { opacity: number }).opacity = mix(sa.moon, sb.moon);
     shell.sky.windows.opacity = mix(sa.city, sb.city);
     shell.sky.skyline.color.copy(shell.sky.bottom).multiplyScalar(0.12);
+    if (shell.view.visible) { shell.city.set(shell.sky.top, shell.sky.bottom, mix(sa.city, sb.city)); shell.city.tick(reduced ? 0 : t); }
     const stage = 0.2 + 0.8 * S.stage;
     hemi.intensity = mix(sa.hemi, sb.hemi) * (1.15 - stage * 0.35) + ambient;
 
@@ -687,6 +688,7 @@ async function boot() {
       if (seen) finishRoom(r.id);
       if (shell.rooms[r.id].visible !== seen) { shell.rooms[r.id].visible = seen; shadowDue = true; }
     }
+    shell.view.visible = x > 0 && WINDOWS.some((w) => shell.rooms[w.room].visible);   // no window in sight: no sky, no city to draw
     const nxt = acts[Math.min(acts.length - 1, actIdx + 1)].room;
     // Each room has its song. It takes over as the door to that room opens, softly, and fully once you are inside.
     const from = early ? A.room : P.room, into = from !== A.room && shell.doors.some((d) => (d.def.a === A.room || d.def.b === A.room) && d.open > 0.12 && Math.hypot(camPos.x - doorPoints(d.def).mid[0], camPos.z - doorPoints(d.def).mid[1]) < 2.2);
@@ -843,6 +845,7 @@ async function boot() {
     for (const id of new Set<RoomId>(['hall', 'gaming', ...acts.map((a) => a.room), ...ROOMS.map((r) => r.id)])) {
       waiting.set(id, [...texturesIn(shell.rooms[id])]); shell.rooms[id].visible = false;
     }
+    shell.city.facade.name = 'gaming'; outside.add(shell.city.facade);
     let slice = performance.now();
     for (const tx of outside) {
       const room = waiting.get(tx.name as RoomId);   // the inside of a room's walls
