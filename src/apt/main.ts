@@ -10,7 +10,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { contentOnce, safeUrl } from '../data/source';
 import { intro as film } from '../intro';
 import { Guide, STAND, mixPose, pointPose, sitPose, talkPose, walkPose, wavePose, type Pose } from '../workshop/guide';
-import { createTourSound, soundWish, songFor } from './sound';
+import { audio, pressSound, wish } from './hear';
+import { songFor } from './sound';
 import { createBlinkingScreen } from '../game/screens';
 import { arrived as latePictures, isReplaced, paintLater, setDetail, paintNow } from '../game/paint';
 import type { Sky } from '../game/acts';
@@ -181,7 +182,7 @@ async function boot() {
   let avatar: Avatar | null = null, hostReady = false, talkUntil = 0, talkKey = '', hostAct = 0, hostAt: RoomId | null = null, riseU = 0;
   const walker = new Walker();
   const eyeAt = new Vector3(), aimAt = new Vector3(), UP = new Vector3(0, 1, 0);
-  const audio = createTourSound(), rung = new Set<string>();
+  const rung = new Set<string>();
 
   const picture = new Picture(renderer, scene, camera), pace = new Pace();
 
@@ -211,17 +212,8 @@ async function boot() {
     if (i >= 0) title.replaceChildren(el('p', 't-k', 'Next room'), el('p', 't-room', roomName(acts[i].room)), el('p', 't-line', acts[i].roomLine));
   };
   const soundBtn = $('g-sound') as HTMLButtonElement;
-  let store: Storage | null = null; try { store = localStorage; } catch { /* storage is blocked */ }
-  const wish = soundWish(store, !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData);
   const showSound = () => { soundBtn.setAttribute('aria-pressed', String(wish.on)); soundBtn.textContent = wish.on ? '♪ ON' : '♪ OFF'; };
-  const PRESS = ['pointerup', 'touchend', 'click', 'keydown'] as const;
-  const firstTouch = (e: Event) => {   // the first moment a browser lets a page make sound
-    if (e.target instanceof Node && soundBtn.contains(e.target)) return;   // that press says "off"
-    if (navigator.userActivation && !navigator.userActivation.isActive) return;
-    PRESS.forEach((n) => removeEventListener(n, firstTouch, true)); if (wish.on && !audio.on) audio.toggle();
-  };
-  PRESS.forEach((n) => addEventListener(n, firstTouch, { capture: true, passive: true }));
-  soundBtn.addEventListener('click', () => { PRESS.forEach((n) => removeEventListener(n, firstTouch, true)); if (wish.flip() !== audio.on) audio.toggle(); showSound(); });
+  soundBtn.addEventListener('click', () => { pressSound(); showSound(); });
   showSound();
 
   // ---------- moving through the tour ----------

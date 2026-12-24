@@ -135,6 +135,7 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
 .a-boot.still .a-boot-foot, .a-boot.gone .a-boot-foot { opacity: 0; }
 .a-boot-foot p { margin: 0; flex: 1; min-width: max-content; } .a-boot-foot b { margin-left: 10px; color: #ffd34d; }
 .a-boot-link { padding: 4px 0; border: 0; background: none; color: #b9a8ff; font: inherit; text-decoration: none; cursor: pointer; } .a-boot-link:hover, .a-boot-link:focus-visible { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.a-boot-sound { padding: 5px 14px; border: 1px solid #ffd34d; border-radius: 99px; color: #ffd34d; } .a-boot-sound[hidden] { display: none; } .a-boot-sound.done { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .6s; }
 .a-boot-bar { flex: 0 0 100%; height: 3px; border-radius: 3px; background: rgba(255,255,255,.13); overflow: hidden; }
 .a-boot-bar span { display: block; height: 100%; background: linear-gradient(90deg, #8b5cf6, #ff4fd8); transform-origin: 0 50%; transform: scaleX(0); transition: transform .6s ease-out; }
 /* no film (old browser, less motion wanted): his picture and the page's own title */
@@ -142,7 +143,7 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
 .a-boot-me { position: absolute; right: 8px; bottom: -14px; width: min(48.4vw, 82vh); height: auto; }
 /* the wall outside is dark for a moment, then its lamp comes on */
 .a-night { position: fixed; inset: 0; background: #080504; opacity: 0; pointer-events: none; transition: opacity 1s ease .45s; } .opening .a-night { opacity: .78; transition: none; }
-@media (max-width: 760px), (max-aspect-ratio: 6/5) { .a-boot { font-size: 13px; } .a-boot-foot { padding: 60px 20px 22px; gap: 6px 18px; } .a-boot-foot p { flex-basis: 100%; } .a-boot-link { padding: 8px 0; } .a-boot-foot button { margin-left: auto; } .a-boot-me { right: 50%; transform: translateX(50%); width: min(104vw, 62vh); } }
+@media (max-width: 760px), (max-aspect-ratio: 6/5) { .a-boot { font-size: 13px; } .a-boot-foot { padding: 60px 20px 22px; gap: 6px 18px; } .a-boot-foot p { flex-basis: 100%; } .a-boot-link { padding: 8px 0; } .a-boot-foot #a-boot-go { margin-left: auto; } .a-boot-sound { padding: 7px 14px; } .a-boot-me { right: 50%; transform: translateX(50%); width: min(104vw, 62vh); } }
 @media (prefers-reduced-motion: reduce) { .a-boot, .a-film, .a-boot-foot, .a-night, .a-choose, .a-intro > span, .g-hud { transition: none; } }
 
 /* ---------- the tour ---------- */

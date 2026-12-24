@@ -1,8 +1,9 @@
+import { audio, listen, startSound, whenHeard, wish } from '../apt/hear';
 import type { FromFilm, Layout, ToFilm, Word } from './types';
 
 /** The page's side of the opening: shows the film, the loading line and the way out, and lifts the curtain when both the film and the rooms are ready. */
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
-const SEEN = 'intro-seen', LONGEST = 16000;   // ms: after this the door opens, whatever is still loading
+const LONGEST = 16000;   // ms: after this the door opens, whatever is still loading
 
 class Intro {
   /** The film still hides the page. */
@@ -27,21 +28,23 @@ class Intro {
   begin(text: { name: string; role: string; titles: string[] }) {
     const w = this.worker; if (!this.covers || !w) return;
     const cv = $<HTMLCanvasElement>('a-film'), gl = $<HTMLCanvasElement>('a-film-3d'); if (!cv || !gl) return this.simple();
-    let seen = false; try { seen = Date.now() - Number(localStorage.getItem(SEEN) ?? 0) < 30 * 864e5; } catch { /* storage is blocked */ }
     try {
       w.onmessage = ({ data }: MessageEvent<FromFilm>) => {
         if (data.is === 'playing') { $('a-boot')?.classList.add('playing'); this.go(); }
-        else if (data.is === 'still') { this.still = true; if (seen) window.setTimeout(() => { this.hurry = true; }, 400);   // been here before: the front door is enough
-          try { localStorage.setItem(SEEN, String(Date.now())); } catch { /* storage is blocked */ } this.check(); }
+        else if (data.is === 'still') { this.still = true; this.check(); }
+        else if (data.is === 'typing') { this.typingTo = performance.now() + data.ms; this.typeAlong(); }
         else this.simple();
       };
-      const a = gl.transferControlToOffscreen(), b = cv.transferControlToOffscreen(), start: ToFilm = { do: 'start', gl: a, cv: b, setup: { ...layout(), ...text, short: seen } };
+      const a = gl.transferControlToOffscreen(), b = cv.transferControlToOffscreen(), start: ToFilm = { do: 'start', gl: a, cv: b, setup: { ...layout(), ...text, short: false } };
       w.postMessage(start, [a, b]);
       addEventListener('resize', this.resize); window.setTimeout(this.go, 3500);
       // The film's code did not arrive: don't wait for it.
       this.timer = window.setTimeout(() => { if (!$('a-boot')?.classList.contains('playing')) this.simple(); }, 9000);
     } catch { this.simple(); }
   }
+  private typingTo = 0; private hushKeys = () => {};
+  /** The laptop's keys, for as long as it still types. */
+  private typeAlong = () => { const ms = this.typingTo - performance.now(); if (ms > 0 && this.moving && this.covers) { this.hushKeys(); this.hushKeys = audio.type(ms); } };
   private size = [innerWidth, innerHeight];
   private resize = () => {
     clearTimeout(this.resized);
@@ -67,7 +70,7 @@ class Intro {
   }
   doorReady() { this.door = true; this.check(); }
   ready() { if (!this.all) { this.all = true; this.progress(1); } this.check(); }
-  skip() { this.hurry = true; this.go(); if (!this.still) this.worker?.postMessage({ do: 'skip' } satisfies ToFilm); this.check(); }
+  skip() { this.hurry = true; this.hushKeys(); this.go(); if (!this.still) this.worker?.postMessage({ do: 'skip' } satisfies ToFilm); this.check(); }
   onLeave(run: () => void) { this.leaving.push(run); }
 
   private check() {
@@ -75,7 +78,7 @@ class Intro {
     if (this.covers && this.still && this.door && this.all) this.leave();
   }
   private leave() {
-    this.covers = false; this.leaving.forEach((f) => f());
+    this.covers = false; this.hushKeys(); this.leaving.forEach((f) => f());
     const boot = $('a-boot'), body = document.body; scrollTo(0, 0);
     boot?.classList.add('gone'); body.classList.remove('opening'); open(true); this.release();
     setTimeout(() => { boot?.remove(); body.classList.remove('plain'); this.stop(); }, 950);
@@ -93,6 +96,8 @@ class Intro {
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key) || (e.key === ' ' && !(e.target as Element).closest?.('a,button'))) { e.preventDefault(); e.stopImmediatePropagation(); }
   };
   guard() {
+    const ask = $('a-boot-sound'); if (ask) { ask.hidden = !wish.on; ask.addEventListener('click', startSound); }
+    listen(); whenHeard(() => { ask?.classList.add('done');   /* keeps its place: the rest of this tap must not land on a neighbour */ this.typeAlong(); });
     window.setTimeout(() => { if (this.covers) this.skip(); }, LONGEST);
     open(false); addEventListener('wheel', this.hold, { capture: true, passive: false }); addEventListener('touchmove', this.hold, { capture: true, passive: false }); addEventListener('keydown', this.keys, true);
     $('a-boot-go')?.addEventListener('click', () => this.skip());

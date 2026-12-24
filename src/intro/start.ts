@@ -1,11 +1,14 @@
 import '../apt/apt.css';
 import { contentOnce } from '../data/source';
+import { audio } from '../apt/hear';
 import { intro } from './index';
 
 // The first thing that runs: the film starts while the apartment (a much bigger file) is still on its way.
 document.body.classList.add('opening');
 intro.guard(); intro.warm();
 const apartment = import('../apt/main');
+// The first room's song plays over the film, once the code (which matters more) has arrived.
+apartment.then(() => { if (intro.covers) audio.place('gaming', 1); }).catch(() => {});
 apartment.catch((e) => { console.error(e); intro.abort(); });
 contentOnce().then((c) => {
   const h1 = document.querySelector('#g-intro h1'), role = document.querySelector('#g-intro .a-role');
