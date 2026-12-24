@@ -1,0 +1,20 @@
+@font-face { font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap; src: url(/fonts/inter-5.3.2.woff2) format('woff2'); }
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 28px 20px; color: #f1ebe4; font: 17px/1.55 Inter, "Segoe UI", system-ui, sans-serif;
+  background: radial-gradient(ellipse 60vw 70vh at 50% 12%, rgba(255,196,120,.22), transparent), linear-gradient(#3a2a21 0 78%, #21160f 78%); }
+main { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 28px clamp(32px, 7vw, 96px); max-width: 940px; }
+.door { position: relative; width: 190px; height: 330px; margin-top: 34px; border: 9px solid #1b110b; border-bottom: 0; border-radius: 6px 6px 0 0; background: linear-gradient(90deg, #5c3c27, #6f4a31 45%, #54361f);
+  box-shadow: 0 26px 60px rgba(0,0,0,.45), inset 0 0 0 14px rgba(0,0,0,.09), inset 0 0 0 16px rgba(255,220,180,.05); }
+.lamp { position: absolute; left: 50%; top: -46px; width: 64px; height: 20px; margin-left: -32px; border-radius: 12px 12px 5px 5px; background: #ffe2ae; box-shadow: 0 0 46px 14px rgba(255,200,120,.45); }
+.plate { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); padding: 5px 16px; border-radius: 5px; background: linear-gradient(#e9c877, #b98f3d); color: #33220c; font: 800 25px/1.2 Inter, "Segoe UI", sans-serif; letter-spacing: .06em; box-shadow: 0 2px 7px rgba(0,0,0,.4); }
+.knob { position: absolute; right: 16px; top: 168px; width: 15px; height: 15px; border-radius: 50%; background: #e0b95f; box-shadow: 0 2px 5px rgba(0,0,0,.5); }
+.mat { position: absolute; left: 50%; bottom: -34px; width: 218px; margin-left: -109px; padding: 5px 0; border-radius: 4px; background: #41322a; color: #d8b98c; text-align: center; font: 700 13px/1.4 Inter, "Segoe UI", sans-serif; letter-spacing: .14em; }
+.say { flex: 1 1 320px; max-width: 460px; }
+h1 { margin: 0 0 10px; font-size: clamp(38px, 6.4vw, 62px); line-height: 1.02; letter-spacing: -.025em; text-wrap: balance; }
+p { margin: 0; color: #dccfc2; }
+.go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+.btn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 20px; border: 1px solid rgba(255,255,255,.28); border-radius: 12px; color: #fff; font-weight: 700; font-size: 16px; text-decoration: none; }
+.btn.primary { background: #8b5cf6; border-color: #8b5cf6; color: #0b0b14; }
+.btn:hover { border-color: #fff; } .btn:focus-visible { outline: 2px solid #ffd34d; outline-offset: 3px; }
+@media (max-width: 640px) { .door { width: 140px; height: 236px; margin-bottom: 44px; } .mat { width: 168px; margin-left: -84px; } .plate { top: 44px; } .knob { top: 118px; } }

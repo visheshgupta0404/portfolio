@@ -12,6 +12,7 @@ import { allow, clientKey } from './session';
 import { robots, seoPage, sitemap } from './seo';
 import { backup, clientError, health } from './ops';
 import { resumePage } from './resume';
+import { isLost, lostPage } from './lost';
 
 const FILE_KEY = /^[a-z0-9][a-z0-9._-]{0,80}$/;
 const FILE_TYPES = new Set(['image/webp', 'image/png', 'image/jpeg', 'image/avif', 'application/pdf']);
@@ -110,6 +111,7 @@ export default {
       out.headers.set('Cache-Control', page.ok ? 'public, max-age=31536000, immutable' : 'no-store');
       return out;
     }
+    if (isLost(req, path, page.status)) return lostPage(req);
     return read && (path === '/' || path === '/index.html') ? seoPage(req, env, page) : page;
   },
 
