@@ -5,7 +5,8 @@ import type { Seat } from './rise';
 
 /**
  * How the host moves. Hands reach for places near the body and the shoulder, elbow and forearm follow, the way arms
- * really work; feet stay planted while the weight shifts. Everything is eased by springs, so no movement starts or stops dead.
+ * really work; feet stay planted while the weight shifts. A hand travels in a curve, quickest halfway, with the arm first,
+ * then the wrist, then the fingers; and what has weight swings on a little when he stops.
  */
 export interface RigBones { bones: [string, string | null, [number, number, number]][]; armRest: number }
 export type Bones = Record<string, Bone>;
@@ -64,7 +65,7 @@ const IDLE: Gesture[] = [{ r: REST, l: REST, time: 6, beat: 0 }, { r: CLASP_OVER
 
 /** Follows a target like a real limb: quick to start, soft to settle, a hint of follow-through. */
 class Spring {
-  readonly x: number[]; private v: number[]; private fresh = true;
+  readonly x: number[]; readonly v: number[]; private fresh = true;
   constructor(private n: number, private hz: (i: number) => number, private damp = 0.88) { this.x = new Array<number>(n).fill(0); this.v = new Array<number>(n).fill(0); }
   to(target: number[], dt: number, snap: boolean, quick = 1) {
     if (snap || this.fresh) { for (let i = 0; i < this.n; i++) { this.x[i] = target[i]; this.v[i] = 0; } this.fresh = false; return; }
@@ -73,11 +74,58 @@ class Spring {
   }
 }
 
+/** A spring that is itself pulled softly: it also gathers speed gently instead of jumping off. */
+class Soft {
+  private pre: Spring; private main: Spring;
+  constructor(n: number, hz: (i: number) => number, damp: number) { this.pre = new Spring(n, (i) => hz(i) * 1.8, 1); this.main = new Spring(n, hz, damp); }
+  get x() { return this.main.x; }
+  to(target: number[], dt: number, snap: boolean) { this.pre.to(target, dt, snap); this.main.to(this.pre.x, dt, snap); }
+}
+
+/** The way a hand goes from one place to the next: a curve with one smooth rise and fall of speed. */
+const ease = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * t * (10 - 15 * t + 6 * t * t); };
+class Reach {
+  readonly x = new Array<number>(N).fill(0); private a = new Array<number>(N).fill(0); private key = ''; private t0 = 0; private time = 0.5; private far = 0;
+  /** `key` names where he is heading; a new name starts a new movement from wherever the hand is now. */
+  to(target: Hand, key: string, t: number, snap: boolean) {
+    if (snap || !this.key || t < this.t0) { for (let i = 0; i < N; i++) this.x[i] = target[i]; this.key = key; this.t0 = t - 9; this.far = 0; return; }
+    if (key !== this.key) {
+      this.key = key; this.t0 = t; for (let i = 0; i < N; i++) this.a[i] = this.x[i];
+      this.far = Math.hypot(target[0] - this.a[0], target[1] - this.a[1], target[2] - this.a[2]); this.time = clamp(0.44 + this.far * 0.85, 0.46, 0.92);   // a longer way takes longer, but not in proportion
+    }
+    const u = t - this.t0, arc = Math.sin(ease(u / this.time) * Math.PI) * this.far;
+    // The elbow leads, the hand follows, the wrist turns after it and the fingers open last.
+    for (let i = 0; i < N; i++) { const late = i < 3 ? 0.03 : i < 6 ? 0 : i < 9 ? 0.08 : 0.12 + (i - 9) * 0.012, e = ease((u - late) / this.time); this.x[i] = this.a[i] + (target[i] - this.a[i]) * e; }
+    this.x[0] += arc * 0.07; this.x[2] += arc * 0.13;   // out and round, as the forearm swings about the elbow
+  }
+}
+
+/** The loose weight of one arm: a slow swing of the whole arm, and the hand and fingers trailing behind the wrist. */
+class Loose {
+  swing = 0; aside = 0; bend = 0; tilt = 0; curl = 0; private v = [0, 0, 0, 0, 0];
+  update(push: number, pull: number, vBend: number, vTilt: number, dt: number, snap: boolean) {
+    if (snap) { this.swing = this.aside = this.bend = this.tilt = this.curl = 0; this.v.fill(0); return; }
+    const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, v = this.v, pend = 0.95 * Math.PI * 2, wrist = 3.4 * Math.PI * 2, fing = 2.8 * Math.PI * 2;
+    const b = clamp(-vBend * 0.22, -0.28, 0.28), l = clamp(-vTilt * 0.13, -0.18, 0.18);
+    for (let i = 0; i < n; i++) {
+      v[0] += (-push - this.swing * pend * pend - v[0] * 0.62 * pend) * h; this.swing += v[0] * h;
+      v[1] += (-pull - this.aside * pend * pend - v[1] * 0.9 * pend) * h; this.aside += v[1] * h;
+      v[2] += ((b - this.bend) * wrist * wrist - v[2] * 1.15 * wrist) * h; this.bend += v[2] * h;
+      v[3] += ((l - this.tilt) * wrist * wrist - v[3] * 1.3 * wrist) * h; this.tilt += v[3] * h;
+      v[4] += ((this.bend * 0.55 - this.curl) * fing * fing - v[4] * 1.4 * fing) * h; this.curl += v[4] * h;
+    }
+  }
+}
+
 const ss = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Turns the tour's walking phase into strides whose length matches the ground covered, so the feet do not slide. */
 const STRIDE = 2;
+/** How much further each foot goes behind him than in front (for a normal step). */
+const BACK = 0.035;
+/** How far the ankle travels forward while the foot rolls over its toes, so the toes themselves stay put. */
+const TOES = 0.068;
 const DOWN = new Vector3(0, -1, 0), UPV = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0);
 
 export interface MoveInput {
@@ -95,11 +143,13 @@ export interface MoveInput {
 }
 
 export class Motion {
-  private L = new Spring(N, (i) => (i < 6 ? 1.45 : i < 9 ? 1.9 : 2.4)); private R = new Spring(N, (i) => (i < 6 ? 1.55 : i < 9 ? 2.0 : 2.5));
-  private body = new Spring(8, (i) => (i === 3 ? 0.55 : i > 3 ? 1.5 : 1.1), 0.84);   // a little follow-through when he stops
+  private L = new Spring(N, (i) => (i < 6 ? 2.5 : 3.0), 0.8); private R = new Spring(N, (i) => (i < 6 ? 2.6 : 3.1), 0.8);
+  private wayL = new Reach(); private wayR = new Reach(); private looseL = new Loose(); private looseR = new Loose(); private turned = 0; private beat = 0; private spin = 0; private aimWas = new Vector3(); private aimN = 0; private showWas = 1;
+  private body = new Soft(8, (i) => (i === 3 ? 0.75 : i === 0 ? 1.25 : i > 3 ? 1.9 : 1.4), 0.66);   // the back swings on a little when he stops
   private g: Gesture = IDLE[0]; private from = -99; private n = 0; private mode = ''; private waveFrom = -99; private waving = false; private pace = 0;
-  private mood = new Spring(4, (i) => (i === 0 ? 0.72 : 1.5), 1);   // sitting, waving, showing, telling: one flows into the next
+  private mood = new Soft(4, () => 1.7, 1); private hail = new Soft(1, () => 1.5, 1);   // sitting, waving, showing, telling: one flows into the next
   private feet = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, fx: 0, fz: 0, fyaw: 0, s: 1, w0: 0, air: false, ok: false }));   // where each shoe stands on the floor
+  private striding = false; private stridden = 0;
   private goal = [0, 1].map(() => ({ x: 0, y: 0.075, z: 0, pitch: 0, yaw: 0 }));                      // where each ankle has to be now, seen from him
   /** Where the eyes should turn beyond the head, for the face. */
   readonly gaze = { x: 0, y: 0 };
@@ -118,17 +168,19 @@ export class Motion {
   update(p: Pose, m: MoveInput) {
     const { t, still = false } = m, dt = Math.min(m.dt, 0.1), talk = still ? 0 : m.talk;
     this.mood.to([p.kSit, p.kWave, p.kPoint, p.kTalk], dt, still); const M = this.mood.x, gait = m.gait ?? null, pull = gait && !still ? clamp(gait.push, -3, 3) : 0;
-    const seat = m.seat ?? null, sit = seat ? seat.sit : 0, held = seat ? Math.min(1, seat.keys + seat.arms) : 0, walk = Math.min(p.kWalk, 1 - sit), wave = clamp(M[1], 0, 1), tell = clamp(M[2] + M[3], 0, 1), big = gait ? gait.stride : 1;
+    const seat = m.seat ?? null, sit = seat ? seat.sit : 0, held = seat ? Math.min(1, seat.keys + seat.arms) : 0, walk = Math.min(p.kWalk, 1 - sit), free = 1 - Math.min(1, held + walk), full = Math.min(1, free / Math.max(1e-3, clamp(M[1], 0, 1) + clamp(M[2] + M[3], 0, 1))),   // together never more than one whole pose, or the hands fly up as he sets off
+      wave = clamp(M[1], 0, 1) * full, tell = clamp(M[2] + M[3], 0, 1) * full, big = gait ? gait.stride : 1;
     const speaking = talk > 0.3;
     // Wave for three seconds, then drop the hand and speak like everyone does.
-    if ((wave > 0.5 && !this.waving) || m.hello) { if (!this.waving || (m.hello && t - this.waveFrom > 3.4)) this.waveFrom = t; }
-    this.waving = wave > 0.5;
-    const wk = wave * (still ? 1 : 1 - ss(t - this.waveFrom, 2.9, 3.2));
+    if ((p.kWave > 0.5 && !this.waving) || m.hello) { if (!this.waving || (m.hello && t - this.waveFrom > 3.4)) this.waveFrom = t; }
+    this.waving = p.kWave > 0.5; this.hail.to([p.kWave * (t - this.waveFrom < 2.7 ? 1 : 0)], dt, still);
+    const wk = still ? wave : clamp(this.hail.x[0], 0, wave);
     if (still) { this.g = p.kPoint > 0.5 ? SHOW[0] : IDLE[0]; } else if (speaking) this.choose(p.kPoint > 0.5 ? 'show' : 'talk', p.kPoint > 0.5 ? SHOW : TALK, t); else this.choose('idle', IDLE, t);
     const g = this.g, into = t - this.from;
 
     // ---------- where to show something: the arm on that side reaches towards it ----------
-    const aim = m.aim ?? null, showSide = aim && aim.x > 0 ? 1 : -1;   // 1: his left arm
+    const aim = m.aim ?? null; if (aim) { if (aim.distanceTo(this.aimWas) > 0.35) this.aimN++; this.aimWas.copy(aim); if (Math.abs(aim.x) > 0.25 || into < dt * 1.5 || still) this.showWas = aim.x > 0 ? 1 : -1; }
+    const showSide = aim ? this.showWas : -1;   // 1: his left arm
     const shown = (point: boolean): Hand => {
       const d = aim ? new Vector3(aim.x * showSide - 0.183, aim.y - 1.35, aim.z) : new Vector3(0.8, 0, 0.6);
       const f = Math.max(d.z, Math.abs(d.x) * 0.35, 0.05); d.normalize(); d.set(clamp(d.x, 0.30, 0.92), clamp(d.y, -0.10, 0.28), clamp(f, 0.35, 0.9)).normalize();
@@ -140,17 +192,17 @@ export class Motion {
     if ((g.r === 'show' || g.r === 'point') && showSide === 1) [gl, gr] = [gr, gl];
 
     // ---------- blend what he is doing ----------
+    const says = still ? 0 : clamp(Math.sin(t * 1.1) * 2 + 1.2, 0, 1), much = 0.88 + 0.24 * Math.abs(Math.sin(this.n * 2.7 + 0.6));   // the hands rest when the words do; no two gestures are equally big
+    const every = 0.62 + (this.n % 3) * 0.07, stroke = (lag: number) => { const a = (into - lag) / every, q = a * Math.PI * 2; return Math.sin(q + 0.45 * Math.sin(q)) * (0.6 + 0.4 * Math.sin(a * 2.4 + this.n)) * g.beat * ss(into, 0.5, 1.0) * (1 - ss(into, g.time - 0.45, g.time - 0.05)) * (0.3 + 0.7 * says); };
+    const turnNow = gait && !still ? gait.turn : 0, spinNow = dt > 0.001 && !still && !gait?.snap ? clamp((turnNow - this.turned) / dt, -14, 14) : 0; this.turned = turnNow; this.spin += (spinNow - this.spin) * Math.min(1, dt * 12);
     const mixHand = (k: 1 | -1): number[] => {
       const o = new Array<number>(N).fill(0), add = (h: Hand, w: number) => { if (w > 0) for (let i = 0; i < N; i++) o[i] += h[i] * w; };
-      const G = (k === 1 ? gl : gr).slice(), lag = k === 1 ? 0.09 : 0, every = 0.62 + (this.n % 3) * 0.07;
-      if (g.beat && !still) {   // small strokes that fall with the words, stronger on some than others
-        const a = (into - lag) / every, i = Math.floor(a), s = Math.sin(a * Math.PI * 2) * (0.55 + 0.45 * Math.sin(i * 2.4 + this.n)) * g.beat * ss(into, 0.35, 0.8);
-        G[1] += s * 0.024; G[2] -= s * 0.012; G[7] += Math.sin(a * Math.PI * 2 - 1.1) * 0.13 * g.beat * ss(into, 0.35, 0.8);
-      }
-      if (!still) {
-        // Before a hand goes anywhere it first gives a little the other way; held still, it is never frozen.
-        const dip = Math.sin(ss(into - lag, 0, 0.26) * Math.PI) * (g.beat ? 1 : 0.35), up = clamp((G[1] - 0.9) * 4, 0, 1);
-        G[1] -= dip * 0.055 * up; G[2] -= dip * 0.050 * up; G[0] += dip * 0.015;
+      const way = k === 1 ? this.wayL : this.wayR, lag = k === 1 ? 0.07 : 0, to = (k === 1 ? gl : gr).slice();
+      if (g.beat && !still) { to[0] = 0.183 + (to[0] - 0.183) * much; to[2] *= 0.94 + 0.06 * much; }
+      way.to(to, `${this.mode}${this.n}|${showSide}|${typeof g.r === 'string' ? this.aimN : 0}`, t - lag, still);
+      const G = way.x.slice();
+      if (!still) {   // small strokes that fall with the words, wrist after hand; and held still, a hand is never frozen
+        if (g.beat) { const a = stroke(lag); G[1] += a * 0.022; G[2] -= a * 0.012; G[7] += stroke(lag + 0.09) * 0.10; }
         G[0] += Math.sin(t * 0.61 + k * 1.3) * 0.004; G[1] += Math.sin(t * 0.83 + k * 2.1) * 0.005; G[2] += Math.sin(t * 0.47 + k) * 0.005; G[6] += Math.sin(t * 0.55 + k * 1.7) * 0.05;
       }
       const idle = 1 - Math.min(1, held + walk + wave + tell);
@@ -161,23 +213,31 @@ export class Motion {
         const q = KEYS.slice(); q[0] += go * Math.sin(t * 0.9 + k) * 0.012; q[1] += go * Math.max(0, Math.sin(t * 8.7 + k * 1.4)) * 0.006; q[2] += go * Math.sin(t * 1.3 + k * 2) * 0.008;
         q[10] += tap(9.1, 0); q[11] += tap(7.7, 1.7); q[12] += tap(8.3, 3.1); q[13] += tap(6.9, 4.6); add(q, seat.keys); add(ARMREST, seat.arms);
       }
-      if (walk > 0) { const a = 0.06 - Math.sin(p.phase * STRIDE) * k * -0.40 * big; add(hand([0.228, 1.415 - Math.cos(a) * 0.512, -0.012 + Math.sin(a) * 0.512 + 0.02], [0.3, 0, -1], 0.10, 0.05 + a * 0.15, 0, [0.22, 0.34, 0.42, 0.50, 0.56], 0), walk); }
+      if (walk > 0) {   // the elbow bends as the arm comes forward and opens again as it falls back
+        const q = p.phase * STRIDE, a = 0.06 + Math.sin(q) * k * 0.40 * big, len = 0.508 - 0.034 * big * (0.5 + 0.5 * Math.sin(q - 0.55) * k);
+        add(hand([0.228 - 0.022 * big * Math.max(0, Math.sin(q) * k), 1.415 - Math.cos(a) * len, 0.008 + Math.sin(a) * len], [0.3, 0, -1], 0.10, 0.05 + a * 0.15, 0, [0.22, 0.34, 0.42, 0.50, 0.56], 0), walk);
+      }
       if (wk > 0) {
-        if (k === -1) { const w = still ? 0 : t * 9.2; add(hand([0.375 + Math.sin(w) * 0.055, 1.545, 0.190], [0.75, -1, -0.05], 0.05, -0.08, still ? 0 : Math.sin(w - 0.9) * 0.26, [0.02, 0.05, 0.07, 0.10, 0.15], 0.8), wk); }
+        if (k === -1) { const w = still ? 0 : t * 9.2; add(hand([0.375 + Math.sin(w) * 0.044, 1.545 - Math.sin(w) ** 2 * 0.008, 0.190], [0.75, -1, -0.05], 0.05, -0.08, still ? 0 : Math.sin(w - 0.7) * 0.20, [0.02, 0.05, 0.07, 0.10, 0.15], 0.8), wk); }
         else add(REST, wk);
       }
-      o[2] -= pull * 0.016 * (1 - sit);   // the arms trail a little when he sets off, and swing on when he stops
+      // An arm that hangs trails when he sets off or turns, and swings on when he stops. A raised one is held by its muscles.
+      const loose = k === 1 ? this.looseL : this.looseR, X = k === 1 ? this.L : this.R, free = (1 - sit) * (1 - 0.8 * ss(X.x[1], 0.95, 1.2));
+      const palm = this.palm[k === 1 ? 0 : 1], thumb = this.thumb[k === 1 ? 0 : 1], v = X.v, along = (q: Vector3) => v[0] * k * q.x + v[1] * q.y + v[2] * q.z;
+      loose.update((pull - k * 0.23 * this.spin) * 0.62, gait && !still ? clamp(gait.bank, -2.5, 2.5) * 0.5 : 0, along(palm), along(thumb), dt, still);
+      o[0] += clamp(loose.aside * k, -0.02, 0.05) * free; o[1] += Math.abs(loose.swing) * 0.12 * free; o[2] += clamp(loose.swing, -0.09, 0.09) * free;
       return o;
     };
-    this.pace += (walk - this.pace) * (still ? 1 : Math.min(1, dt * 2.5)); const quick = 1 + Math.min(this.pace, walk) * 2.5;   // once he is walking, the arms keep pace with the legs
+    this.beat += ((g.beat && !still ? stroke(0.05) * 0.007 * tell : 0) - this.beat) * (still ? 1 : Math.min(1, dt * 14));
+    this.pace += (walk - this.pace) * (still ? 1 : Math.min(1, dt * 2.5)); const quick = 1 + Math.min(this.pace, walk) * 0.9;   // once he is walking, the arms keep pace with the legs
     this.L.to(mixHand(1), dt, still, quick); this.R.to(mixHand(-1), dt, still, quick);
 
     // ---------- trunk, head and hips ----------
     const s = Math.sin(p.phase * STRIDE), stand = Math.max(0, 1 - sit - walk);
     // His weight goes from leg to leg, and leans over the leg on the side he is showing something.
-    const side = clamp((this.L.x[0] * ss(this.L.x[1], 0.95, 1.15) - this.R.x[0] * ss(this.R.x[1], 0.95, 1.15)) * 0.045, -0.014, 0.014);
+    const A = this.wayL.x, B = this.wayR.x, open = 1 - walk, side = clamp((A[0] * ss(A[1], 0.95, 1.15) - B[0] * ss(B[1], 0.95, 1.15)) * 0.05, -0.016, 0.016);
     const sway = still ? 0 : ((Math.sin(t * 0.42) + 0.5 * Math.sin(t * 0.23 + 2) > 0 ? 1 : -1) * 0.018 * (1 - tell * 0.6) + side) * stand;
-    const lean = (this.R.x[2] + this.L.x[2]) * 0.05, turn = (this.R.x[2] - this.L.x[2]) * 0.22;
+    const lean = (B[2] + A[2]) * 0.055 * open, turn = (B[2] - A[2]) * 0.26 * open;   // the back moves with the arms, not after them
     const eye = m.eye, seeY = eye ? clamp(wrap(Math.atan2(eye.x, eye.z)), -0.85, 0.85) : 0, seeX = eye ? clamp(-Math.atan2(eye.y - 1.62, Math.hypot(eye.x, eye.z)), -0.35, 0.35) : 0;
     const glance = aim && (g.r === 'show' || g.r === 'point') && tell > 0.5 && !still ? ss(into, 0.05, 0.35) * (1 - ss(into, 1.0, 1.4)) : 0;   // he looks at what he shows, then back at you
     const aimY = aim ? clamp(Math.atan2(aim.x, Math.max(aim.z, 0.2)), -0.7, 0.7) : 0, aware = seat ? seat.look : 1;
@@ -186,69 +246,83 @@ export class Motion {
     const hy = ((seeY * (1 - glance) + aimY * glance) * (1 - away) + (g.look?.[0] ?? 0) * away) * aware * (1 - walk * 0.4), hx = (seeX * (1 - glance) * (1 - away) + (g.look?.[1] ?? 0) * away) * aware;
     const bank = gait && !still ? clamp(gait.bank * 0.035, -0.07, 0.07) : 0, lead = gait && !still ? clamp(gait.turn * 0.10, -0.24, 0.24) : 0;
     this.body.to([
-      pull * 0.036 + 0.02 * stand + 0.07 * walk + 0.12 * sit * (seat?.keys ?? 0) + lean, turn + lead, -sway * 1.6 - bank, sway,
+      pull * 0.052 + 0.02 * stand + 0.07 * walk + 0.12 * sit * (seat?.keys ?? 0) + lean, turn + lead, -sway * 1.6 - bank, sway,
       hx + nod + 0.13 * (seat?.keys ?? 0), hy, (still ? 0 : Math.sin(t * 0.7) * 0.018) - hy * 0.10 + talk * Math.sin(t * 1.3) * 0.025, turn,
     ], dt, still);
     const [bx0, by, bz, sx, headX, headY, headZ] = this.body.x, bx = bx0 + (seat?.lean ?? 0), b = this.b, breathe = still ? 0 : Math.sin(t * 1.6);
-    b.pelvis.position.set(sx + s * -0.012 * walk, 0.941 * stand + (0.922 + Math.cos(p.phase * STRIDE * 2) * 0.022 * big) * walk + 0.72 * sit, -Math.abs(sx) * 0.2 - 0.02 * sit);
-    b.pelvis.rotation.set(0.02 * walk, s * 0.10 * walk * big, sx * 1.9);
-    b.chest.rotation.set(bx + breathe * 0.007, by - s * 0.20 * walk * big, bz - sx * 0.6);
+    // Lowest when both feet are down, highest when he passes over one of them: one smooth wave, never a drop on the heel.
+    const front = (0.30 - BACK - 0.026) * big, least = 0.110 + 0.012 * big + Math.sqrt(((this.T + this.S) * 0.994) ** 2 - front * front), most = Math.min(0.938, least + 0.036 * big), hips = least + (most - least) * (0.5 + 0.5 * Math.cos(p.phase * STRIDE * 2));
+    b.pelvis.position.set(sx + s * -0.012 * walk, 0.941 * stand + hips * walk + 0.72 * sit, -Math.abs(sx) * 0.2 - 0.02 * sit);
+    b.pelvis.rotation.set(0.02 * walk + clamp(bx - 0.05, -0.12, 0.12) * 0.3 * (1 - sit), s * 0.13 * walk * big, sx * 1.9);
+    b.chest.rotation.set(bx + breathe * 0.007 + this.beat, by - s * 0.20 * walk * big, bz - sx * 0.6);
     b.head.rotation.set(headX - bx * 0.8, headY - by * 0.9 + s * 0.08 * walk * big, headZ - bz * 0.5);
     this.gaze.x = clamp((hy - headY) * 0.9, -0.3, 0.3); this.gaze.y = clamp((headX - nod - hx) * 0.5, -0.15, 0.15);
 
-    this.arm('l', 1, this.L.x, breathe); this.arm('r', -1, this.R.x, breathe);
-    this.steps(stand, walk, sit, p.phase, dt, still, gait);
+    this.arm('l', 1, this.L.x, breathe, this.looseL); this.arm('r', -1, this.R.x, breathe, this.looseR);
+    this.steps(walk, sit, p.phase, dt, still, gait);
     // Bending happens in the hips first, then in the back.
     if (seat) { b.pelvis.rotation.x += seat.lean * 0.45; b.chest.rotation.x -= seat.lean * 0.25; }
     // The hips sink just enough for both feet to reach the floor, which gives the walk its natural rise and fall.
     const reach = (this.T + this.S) * 0.994, P = b.pelvis.position, up = 0.05; let low = P.y;
-    if (sit < 0.6) this.goal.forEach((q, i) => { const hx = b.lHip.position.x * (i ? -1 : 1), lim = q.y + up + Math.sqrt(Math.max(0.05, reach * reach - (q.x - hx - P.x) ** 2 - (q.z - P.z) ** 2)), h2 = clamp(0.5 + (0.5 * (low - lim)) / 0.012, 0, 1); low = low + (lim - low) * h2 - 0.012 * h2 * (1 - h2); });
+    if (sit < 0.6) this.goal.forEach((q, i) => { const hx = b.lHip.position.x * (i ? -1 : 1), lim = q.y + up + Math.sqrt(Math.max(0.05, reach * reach - (q.x - hx - P.x) ** 2 - (q.z - P.z) ** 2)), soft = 0.012, h2 = clamp(0.5 + (0.5 * (low - lim)) / soft, 0, 1); low = low + (lim - low) * h2 - soft * h2 * (1 - h2); });
     P.y += (low - P.y) * (1 - ss(sit, 0.2, 0.6));
     this.leg('l', 1, this.goal[0]); this.leg('r', -1, this.goal[1]);
   }
 
   /** Where each foot has to be: planted on the floor while he stands (with a small step when he has turned away from it), or striding. */
-  private steps(stand: number, walk: number, sit: number, phase: number, dt: number, still: boolean, g: Gait | null) {
+  private steps(walk: number, sit: number, phase: number, dt: number, still: boolean, g: Gait | null) {
     const c = g ? Math.cos(g.yaw) : 1, s = g ? Math.sin(g.yaw) : 0, S = g ? g.scale : 1, big = g ? g.stride : 1, drift = g ? g.drift : 0;
     const spot = (i: number) => { const k = i ? -1 : 1; return { x: (0.112 + 0.026 * sit) * k, z: -0.012 + k * 0.018 * (1 + sit) + 0.355 * sit, yaw: k * 0.16 }; };
+    // Turning and arriving are done in small steps that follow the body; the long even stride is for really going somewhere.
+    const speed = g ? Math.hypot(g.vx, g.vz) : 1, spin = g ? Math.abs(g.turn) : 0;
+    if (!g) this.striding = true; else if (g.snap || still || walk < 0.12) this.striding = false;
+    else if (this.striding ? speed < 0.55 && g.push < 0.2 : speed > 0.30 && g.push > 0 && spin < 2.4 && Math.abs(drift) < 0.95) this.striding = !this.striding;
+    this.stridden += ((this.striding ? 1 : 0) - this.stridden) * (still || !g ? 1 : 1 - Math.exp(-dt * 16)); const roll1 = walk * this.stridden;
     const slack = 1 + 0.5 * sit, brisk = 0.34 - 0.13 * sit;   // rolling along on a chair he shuffles: short, quick steps
     const lift = [0, 0], tip = [0, 0], here = [spot(0), spot(1)];
     if (g) {
-      const out = (q: { x: number; z: number; yaw: number }) => ({ x: g.x + (q.x * c + q.z * s) * S + g.vx * 0.12, z: g.z + (q.z * c - q.x * s) * S + g.vz * 0.12, yaw: g.yaw + q.yaw });
-      const err = this.feet.map((f, i) => { const o = out(spot(i)); return Math.hypot(o.x - f.x, o.z - f.z) / (0.075 * slack) + Math.abs(wrap(o.yaw - f.yaw)) / (0.30 * slack); });
+      // He puts each foot where he will need it a moment later, already turned the way he is turning.
+      const out = (q: { x: number; z: number; yaw: number }, step: number) => {
+        const ahead = (step < 1 ? (1 - step) * brisk + 0.09 : 0.20) * (1 - 0.4 * sit), ty = g.yaw + g.turn * ahead * (1 - sit), tc = Math.cos(ty), ts = Math.sin(ty);
+        return { x: g.x + (q.x * tc + q.z * ts) * S + g.vx * ahead, z: g.z + (q.z * tc - q.x * ts) * S + g.vz * ahead, yaw: ty + q.yaw };
+      };
+      const err = this.feet.map((f, i) => { const o = out(spot(i), 1); return Math.hypot(o.x - f.x, o.z - f.z) / (0.075 * slack) + Math.abs(wrap(o.yaw - f.yaw)) / (0.30 * slack); });
       this.feet.forEach((f, i) => {
-        const o = out(spot(i));
+        const o = out(spot(i), f.s);
         const u = (((phase * STRIDE) / (Math.PI * 2) + (i ? 0.75 : 0.25)) % 1 + 1) % 1;
         if (!f.ok || g.snap || still) { Object.assign(f, o); f.s = 1; f.air = false; f.ok = true; }
-        else if (walk > 0.12) {   // walking: the shoe stays where it landed until it lifts, then swings to the next spot
-          f.s = 1;
+        else if (this.striding && f.s >= 1) {   // walking: the shoe stays where it landed until it lifts, then swings to the next spot
           if (u < 0.6) f.air = false;
           else {
             const w = (u - 0.6) / 0.4; if (!f.air) { f.air = true; f.w0 = Math.min(w, 0.9); f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; }
-            const e = ss(w, f.w0, 1), k = i ? -1 : 1, A = 0.30 * big - 0.012, lx = 0.085 * k + Math.sin(drift) * A, lz = Math.cos(drift) * A;
-            f.x = f.fx + (g.x + (lx * c + lz * s) * S - f.fx) * e; f.z = f.fz + (g.z + (lz * c - lx * s) * S - f.fz) * e; f.yaw = f.fyaw + wrap(g.yaw + k * 0.06 + clamp(drift, -0.6, 0.6) * 0.4 - f.fyaw) * e;
+            const e = ss(w, f.w0, 1), k = i ? -1 : 1, A = (0.30 - BACK + (1 - w) * 0.4) * big, dir = g.yaw + drift, wy = g.yaw + g.turn * 0.25 * (1 - w), wc = Math.cos(wy) * 0.085 * k, ws = Math.sin(wy) * 0.085 * k;   // the spot on the floor where it will land, not one that runs along with him
+            f.x = f.fx + (g.x + (wc + Math.sin(dir) * A) * S - f.fx) * e; f.z = f.fz + (g.z + (Math.cos(dir) * A - ws) * S - f.fz) * e; f.yaw = f.fyaw + wrap(wy + k * 0.06 + clamp(drift, -0.6, 0.6) * 0.4 - f.fyaw) * e;
           }
         }
         else if (f.air) { f.air = false; f.s = 0; f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; }   // stopped in the middle of a step: finish it
-        else if (f.s >= 1 && stand + sit > 0.5 && err[i] > 1 && err[i] >= err[1 - i] && this.feet[1 - i].s > 0.85) { f.s = 0; f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; }
+        else if (f.s >= 1 && err[i] > 1 && err[i] >= err[1 - i] && this.feet[1 - i].s > (err[i] > 2.2 ? 0.8 : 0.92)) { f.s = 0; f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; }
         if (f.s < 1) {
-          f.s = Math.min(1, f.s + dt / brisk); const e = ss(f.s, 0, 1); f.x = f.fx + (o.x - f.fx) * e; f.z = f.fz + (o.z - f.fz) * e; f.yaw = f.fyaw + wrap(o.yaw - f.fyaw) * e;
-          lift[i] = Math.sin(f.s * Math.PI) * 0.042; tip[i] = Math.sin(f.s * Math.PI * 2) * 0.20;
+          f.s = Math.min(1, f.s + dt / (brisk / (1 + 0.35 * clamp(err[i] - 1, 0, 1.6) * (1 - sit)))); const e = ss(f.s, 0.10, 0.94); f.x = f.fx + (o.x - f.fx) * e; f.z = f.fz + (o.z - f.fz) * e; f.yaw = f.fyaw + wrap(o.yaw - f.fyaw) * e;
+          lift[i] = Math.sin(f.s * Math.PI) * 0.050; tip[i] = Math.sin(f.s * Math.PI * 2) * 0.13;
         }
         const dx = (f.x - g.x) / S, dz = (f.z - g.z) / S; here[i] = { x: dx * c - dz * s, z: dx * s + dz * c, yaw: wrap(f.yaw - g.yaw) };
       });
     }
     this.goal.forEach((q, i) => {
-      const k = i ? -1 : 1, h = here[i]; const on = g ? 1 : 1 - walk; q.x = h.x * on + (g ? 0 : 0.085 * k * walk); q.y = 0.075 + lift[i] * (stand + sit); q.z = h.z * on; q.pitch = tip[i] * (stand + sit); q.yaw = h.yaw * on + (g ? 0 : 0.06 * k * walk);
-      if (walk > 0) {
+      const k = i ? -1 : 1, h = here[i]; const on = g ? 1 : 1 - walk; q.x = h.x * on + (g ? 0 : 0.085 * k * walk); q.y = 0.075 + lift[i]; q.z = h.z * on; q.pitch = tip[i]; q.yaw = h.yaw * on + (g ? 0 : 0.06 * k * walk);
+      // A leg left far behind (the first step after a turn) comes up on its toes instead of pulling the hips down.
+      if (g && walk > 0) { const ox = q.x - 0.092 * k, far = Math.hypot(ox, q.z), over = Math.max(0, far - 0.35), give = (over * over) / (over + 0.09) * walk; if (give > 0) { q.x -= (ox / far) * give * 0.75; q.z -= (q.z / far) * give * 0.75; q.y += give * 0.8; q.pitch += give * 2; } }
+      if (roll1 > 0.001) {
         const u = (((phase * STRIDE) / (Math.PI * 2) + (k === 1 ? 0.25 : 0.75)) % 1 + 1) % 1, A = 0.30 * big;   // heel down at 0, pushes off at 0.6, swings to 1
         let fz: number, fy = 0, fp: number;
-        if (u < 0.6) { const off = ss(u, 0.38, 0.6); fz = A - (2 * A * u) / 0.6 + off * 0.045 * big; fy = off * 0.085 * big; fp = -0.32 * big * (1 - ss(u, 0, 0.12)) + off * 0.75 * big; }
-        else { const w = (u - 0.6) / 0.4, e = ss(w, 0, 1); fz = -A + 0.045 * big * (1 - e) + 2 * A * e; fy = 0.085 * big * (1 - e) + Math.sin(w * Math.PI) * 0.055 * (0.5 + 0.5 * big); fp = (0.75 * (1 - ss(w, 0, 0.6)) - 0.32 * ss(w, 0.5, 1)) * big; }
-        if (!g) q.z += (fz - 0.012) * walk;
-        else if (u < 0.6) { const roll = ss(u, 0.38, 0.6) * 0.045 * big * walk; q.x += Math.sin(q.yaw) * roll; q.z += Math.cos(q.yaw) * roll; }   // rolling over the toes
-        else { const roll = (1 - ss(u, 0.6, 1)) * 0.045 * big * walk; q.x += Math.sin(q.yaw) * roll; q.z += Math.cos(q.yaw) * roll; }
-        q.y += fy * walk; q.pitch += fp * walk;
+        if (u < 0.6) { const off = ss(u, 0.38, 0.6); fz = A - (2 * A * u) / 0.6 + off * TOES * big; fy = off * 0.085 * big; fp = -0.32 * big * (1 - ss(u, 0, 0.12)) + off * 0.75 * big; }
+        else { const w = (u - 0.6) / 0.4, e = ss(w, 0, 1); fz = -A + TOES * big * (1 - e) + 2 * A * e; fy = 0.085 * big * (1 - e) + Math.sin(w * Math.PI) ** 2 * 0.050 * (0.5 + 0.5 * big); fp = (0.75 * (1 - ss(w, 0, 0.6)) - 0.32 * ss(w, 0.5, 1)) * big; }
+        if (!g) q.z += (fz - BACK * big) * walk;
+        else if (u < 0.6) { const roll = ss(u, 0.38, 0.6) * TOES * big * roll1; q.x += Math.sin(q.yaw) * roll; q.z += Math.cos(q.yaw) * roll; }   // rolling over the toes
+        else { const roll = (1 - ss(u, 0.6, 1)) * TOES * big * roll1; q.x += Math.sin(q.yaw) * roll; q.z += Math.cos(q.yaw) * roll; }
+        // He lands on the heel: the toes are up, so the ankle is a little higher and further back until the foot rolls flat.
+        const heel = Math.max(0, -fp) / 0.32; q.x -= Math.sin(q.yaw) * 0.026 * heel * roll1; q.z -= Math.cos(q.yaw) * 0.026 * heel * roll1; q.y += 0.012 * heel * roll1;
+        q.y += fy * roll1; q.pitch += fp * roll1;
       }
     });
   }
@@ -268,7 +342,8 @@ export class Motion {
     return Math.acos(clamp(this.d1.dot(this.d2), -1, 1));
   }
 
-  private arm(n: 'l' | 'r', k: 1 | -1, h: number[], breathe: number) {
+  private palm = [new Vector3(-1, 0, 0), new Vector3(1, 0, 0)]; private thumb = [new Vector3(0, 0, 1), new Vector3(0, 0, 1)]; private q4 = new Quaternion();
+  private arm(n: 'l' | 'r', k: 1 | -1, h: number[], breathe: number, loose: Loose) {
     const b = this.b, r = this.rest, clav = b[`${n}Clav`], lift = ss(h[1], 1.22, 1.62), reach = ss(h[2], 0.15, 0.45);
     clav.rotation.set(0, -k * reach * 0.16, k * (lift * 0.30 + breathe * 0.008 - 0.02));
     // from chest space into the collar bone's space
@@ -279,10 +354,12 @@ export class Motion {
     const tw = wrap(2 * Math.atan2(this.q3.y, this.q3.w)), turn = h[6] * k;
     b[`${n}Sh`].quaternion.copy(this.q2).multiply(this.q3.setFromAxisAngle(UPV, tw * 0.3)); b[`${n}Sh2`].rotation.set(0, tw * 0.7, 0);
     b[`${n}El`].rotation.set(-bend, 0, 0); b[`${n}El2`].rotation.set(0, turn * 0.6, 0);
-    b[`${n}Hand`].quaternion.setFromAxisAngle(UPV, turn * 0.4).multiply(this.q3.setFromEuler(this.eu.set(-h[8], 0, -k * h[7])));
+    b[`${n}Hand`].quaternion.setFromAxisAngle(UPV, turn * 0.4).multiply(this.q3.setFromEuler(this.eu.set(-(h[8] + loose.tilt), 0, -k * (h[7] + loose.bend))));
+    // which way the palm and the thumb point now, for the hand to trail behind its own movement
+    const f = this.q4.copy(clav.quaternion).multiply(b[`${n}Sh`].quaternion).multiply(b[`${n}Sh2`].quaternion).multiply(b[`${n}El`].quaternion).multiply(this.q3.setFromAxisAngle(UPV, turn)), i0 = k === 1 ? 0 : 1; this.palm[i0].set(-k, 0, 0).applyQuaternion(f); this.thumb[i0].set(0, 0, 1).applyQuaternion(f);
     const fan = [0.10, 0.02, -0.06, -0.15];
     ['Idx', 'Mid', 'Rng', 'Pky'].forEach((f, i) => {
-      const c = h[10 + i]; b[n + f].rotation.set(-fan[i] * h[14], 0, -k * c * 0.85); b[`${n}${f}2`].rotation.z = -k * Math.max(0, c) * 1.15; b[`${n}${f}3`].rotation.z = -k * Math.max(0, c) * 0.75;
+      const c = h[10 + i] + loose.curl * (1 + i * 0.12); b[n + f].rotation.set(-fan[i] * h[14], 0, -k * c * 0.85); b[`${n}${f}2`].rotation.z = -k * Math.max(0, c) * 1.15; b[`${n}${f}3`].rotation.z = -k * Math.max(0, c) * 0.75;
     });
     const c = h[9]; b[`${n}Thumb`].rotation.set(c * 0.30, 0, -k * c * 0.55); b[`${n}Thumb2`].rotation.set(c * 0.45, 0, -k * c * 0.35); b[`${n}Thumb3`].rotation.set(c * 0.55, 0, -k * c * 0.25);
   }
