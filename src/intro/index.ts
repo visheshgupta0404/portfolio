@@ -3,7 +3,7 @@ import type { FromFilm, Layout, ToFilm, Word } from './types';
 
 /** The page's side of the opening: shows the film, the loading line and the way out, and lifts the curtain when both the film and the rooms are ready. */
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
-const LONGEST = 16000;   // ms: after this the door opens, whatever is still loading
+const LONGEST = 20000;   // ms: after this the door opens, whatever is still loading
 
 class Intro {
   /** The film still hides the page. */
@@ -37,9 +37,9 @@ class Intro {
       };
       const a = gl.transferControlToOffscreen(), b = cv.transferControlToOffscreen(), start: ToFilm = { do: 'start', gl: a, cv: b, setup: { ...layout(), ...text, short: false } };
       w.postMessage(start, [a, b]);
-      addEventListener('resize', this.resize); window.setTimeout(this.go, 3500);
+      addEventListener('resize', this.resize); window.setTimeout(this.go, 7500);   // the rooms would crowd the film out on a slow graphics card: they wait until it is on screen
       // The film's code did not arrive: don't wait for it.
-      this.timer = window.setTimeout(() => { if (!$('a-boot')?.classList.contains('playing')) this.simple(); }, 9000);
+      this.timer = window.setTimeout(() => { if (!$('a-boot')?.classList.contains('playing')) this.simple(); }, 10000);
     } catch { this.simple(); }
   }
   private typingTo = 0; private hushKeys = () => {};
