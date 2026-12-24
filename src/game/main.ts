@@ -142,7 +142,7 @@ async function boot() {
   const SAY: Record<string, string> = {
     guide: 'Thanks for stopping by!', cat: 'The cat has reviewed every bug I ever wrote.', fridge: 'Fuel for 3 AM debugging 🥤',
     can: "Energy drink #2 today. Don't tell anyone.", pc: 'CPU: Python · GPU: AI/ML · RAM: databases · PSU: coffee.',
-    arcade: 'Guess the Stack is playable in the apartment tour on the home page.', calendar: 'My full timeline is in the apartment tour on the home page.',
+    arcade: 'Guess the Stack is playable in the apartment tour on the home page.',
   };
   const ACT_OF: Record<string, string> = { desk: 'prologue', origin: 'origin', skills: 'skills', coop: 'coop', live: 'live', player2: 'player2' };
   addEventListener('click', (e) => {

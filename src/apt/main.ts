@@ -40,7 +40,7 @@ import { wordCount, type Block } from '../data/casestudy';
 import type { GithubStats } from '../data/types';
 import { iconOf, iconOfUrl } from '../data/icons';
 import { createMinimap } from './minimap';
-import { openPanel, openTimeline } from './panel';
+import { openPanel } from './panel';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -271,13 +271,9 @@ async function boot() {
   const questLog = () => { player.pause(); openPanel('All stops', `${visitedActs.size} of ${acts.length} stops seen · ${secrets.size} of 3 secrets found. Pick a stop to go there.`, acts.map((a, i) => ({
     label: `${visitedActs.has(i) ? '✓' : '○'}  ${roomName(a.room)} · ${a.stop}`, run: () => { player.pause(); jumpTo(i); },
   }))); };
-  const timeline = () => { player.pause(); openTimeline('My timeline', 'How I got here, step by step.', F.timeline.map((e) => {
-    const i = acts.findIndex((q) => q.project && q.title === e.title); return { ...e, run: i >= 0 ? () => jumpTo(i) : undefined };
-  })); };
   const menu = () => { player.pause(); openPanel('Menu', 'Space plays or pauses. → is next, ← is back.', [
     { label: toured && player.x > 0 && !atEnd() ? '▶  Continue the tour' : '▶  Play the tour', run: () => player.toggle() },
     { label: '📜  All stops', run: questLog },
-    { label: '📅  My timeline', run: timeline },
     { label: '⏩  Fast tour (double speed)', run: () => player.fast() },
     { label: wish.on ? '🔇  Sound off' : '🔊  Sound on', run: () => soundBtn.click() },
     { label: '⚡  Essentials (one page, no 3D)', run: () => { location.href = '/resume'; } },
@@ -375,7 +371,6 @@ async function boot() {
     if (h.key.startsWith('link:')) return openUrl(h.key.slice(5));
     if (h.key.startsWith('skill:')) { pressed = Number(h.key.slice(6)); pressedAt = performance.now(); return say(h.label); }
     if (h.key === 'speaker') return speaker();
-    if (h.key === 'calendar') return timeline();
     if (h.key === 'drawer' && content.certificates?.length) {
       return openPanel('Certificate drawer', 'Things I studied for and finished.', content.certificates.map((c) => ({
         label: `${c.title}${c.issuer ? ` · ${c.issuer}` : ''}${safeUrl(c.url) ? ' ↗' : ''}`,

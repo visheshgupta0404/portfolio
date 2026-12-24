@@ -10,19 +10,6 @@ export function openPanel(title: string, text: string, actions: { label: string;
   });
 }
 
-/** The journey, step by step, on one line from top to bottom. A step with `run` can be opened. */
-export function openTimeline(title: string, text: string, steps: { year: string; title: string; run?: () => void }[]) {
-  const list = document.createElement('ol'); list.className = 'a-time';
-  show(title, text, list, (close) => {
-    for (const s of steps) {
-      const li = document.createElement('li'), year = document.createElement('span'), what = document.createElement(s.run ? 'button' : 'span');
-      year.className = 'a-time-y'; year.textContent = s.year; what.className = 'a-time-t'; what.textContent = s.run ? `${s.title} →` : s.title;
-      if (s.run) { (what as HTMLButtonElement).type = 'button'; what.addEventListener('click', () => { close(); s.run!(); }); }
-      li.append(year, what); list.append(li);
-    }
-  });
-}
-
 function show(title: string, text: string, list: HTMLElement, fill: (close: () => void) => void) {
   document.querySelector('dialog.a-panel')?.remove();
   const dlg = document.createElement('dialog'); dlg.className = 'a-panel';

@@ -61,8 +61,6 @@ export interface Furniture {
   chair: Chair;
   /** Turning fans and drifting wax. */
   fans: Object3D[]; blobs: Object3D[];
-  /** Timeline entries shown on the hallway frames (also used by the Essentials page). */
-  timeline: { year: string; title: string }[];
 }
 
 /** The hallway runner: a woven border and a quiet diamond pattern. */
@@ -167,8 +165,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   drawClock();
   rbox(0.84, 0.34, 0.05, black, -9.65, 2.7, -7.15, G);
   plane(0.78, 0.29, new MeshBasicMaterial({ map: clockTex, color: new Color(1.6, 1.6, 1.6) }), -9.65, 2.7, -7.12, 0, G);
-  const cal = plane(0.6, 0.72, std({ map: T.calendar(), rough: 0.9 }), -9.65, 1.85, -7.16, 0, G);
-  click('calendar', cal, 'My timeline');
+  plane(0.6, 0.72, std({ map: T.calendar(), rough: 0.9 }), -9.65, 1.85, -7.16, 0, G);
   const fridge = at(G, -10.1, -2.2, 'e');
   rbox(0.6, 0.9, 0.58, std({ color: '#e9ebf0', rough: 0.35 }), 0, 0.45, 0, fridge, 0.04);
   rbox(0.03, 0.3, 0.03, metal, 0.22, 0.55, 0.3, fridge, 0.01);
@@ -559,6 +556,6 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
 
   return {
     anchors, clickables, led, rugGlow, neon, screens, codeTex, carts, slot, stack: { keys: keysOut, head: drawHead }, trophies, frames, signs, rackLeds, stationGlow, wallScreens, workScreen, sharp,
-    doorbell: bell, loadResume, linkWall, chair, fans: desk.fans, blobs: desk.blobs, clock: { tex: clockTex, draw: drawClock }, timeline,
+    doorbell: bell, loadResume, linkWall, chair, fans: desk.fans, blobs: desk.blobs, clock: { tex: clockTex, draw: drawClock },
   };
 }
