@@ -13,7 +13,8 @@ import { codeScreen, walnut as walnutTex, whiteboard } from '../workshop/texture
 import { SHELF, armchair, buildChair, buildDesk, buildShelf, curtain, pool, wash, plant as growPlant, slatWall, type Chair, type Kit, type PlantKind } from './setup';
 import * as A from './textures';
 import { DOORS, ROOMS, room, type RoomId } from './layout';
-import { meetingLink, type AptAct } from './acts';
+import { rolesOf } from '../data/roles';
+import { meeting, type AptAct } from './acts';
 import { capOf, groupSkills, shownExperience, shownProjects, shownWork, station, techOf, uses } from './stack';
 import type { Shell } from './shell';
 import { decor } from './decor';
@@ -271,7 +272,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   } else growPlant(add, S, 1.75, 0, -6.75, 1.3, 'broad', '#4a4d55', 4);
   const qb = at(S, -1.9, -1.36, 'n'); qb.position.y = 1.55;
   rbox(1.2, 0.84, 0.03, std({ color: '#c9ced6', metal: 0.6, rough: 0.3 }), 0, 0, 0, qb, 0.01);
-  plane(1.1, 0.74, std({ map: T.quest([c.profile.openTo.split(/[·.]/)[0]?.trim() || 'Build this apartment', 'Ship the next project', 'Find my Player 2']), rough: 0.6 }), 0, 0, 0.018, 0, qb);
+  plane(1.1, 0.74, std({ map: T.quest([c.profile.openTo.split(/[·.]/)[0]?.trim() || 'Build this apartment', 'Ship the next project', 'Find my next team']), rough: 0.6 }), 0, 0, 0.018, 0, qb);
   plant(S, 3.05, -1.55, 0.55);   // small: the door from the Project room opens in front of it
   anchor('room:study', 0, 1.4, -4.25, S);
 
@@ -354,7 +355,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
 
   // ============ LEADERSHIP ROOM (x 3.5…10.5, z 1.25…7.25) ============
   const P = R.trophy;
-  const items = c.beyond.items.slice(0, 6);
+  const items = rolesOf(c.beyond.items.slice(0, 6));
   made.trophy(P, items.length);
   const LW = 2.6, LH = LW * 0.65, tc = at(P, 7, 7.04, 'n'); tc.position.y = 1.62;
   rbox(LW + 0.08, LH + 0.08, 0.06, walnut, 0, 0, 0, tc, 0.015);
@@ -369,7 +370,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     add(new CylinderGeometry(0.09, 0.04, 0.14, 20), tg, 0, 0.19, 0, tr);
     for (const s of [-1, 1]) add(new TorusGeometry(0.04, 0.008, 8, 16, Math.PI), tg, s * 0.09, 0.2, 0, tr).rotation.z = s * -Math.PI / 2;
     trophies.push({ mesh: tr, glow: tg, home: tr.position.clone() });
-    click(`trophy:${i}`, tr, `${it.role} · ${it.org}`);
+    click(`trophy:${i}`, tr, `${it.role} · ${it.org}${it.past ? ' (past)' : ''}`);
   });
   click('coop', tc, 'Teams I help run');
   anchor('trophies', 7, 1.5, 6.9, P);
@@ -444,7 +445,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     ['LinkedIn', handle(c.profile.linkedin), c.profile.linkedin],
     ['GitHub', handle(c.profile.github), c.profile.github],
     ['LeetCode', handle(c.profile.leetcode ?? ''), c.profile.leetcode ?? ''],
-    ['Book a meeting', 'Pick a time by email', meetingLink(c)],
+    [meeting(c).plaque, meeting(c).detail, meeting(c).url],
   ] as const).filter((x) => x[2]);
   const measure = document.createElement('canvas').getContext('2d')!;
   const detailSize = fitDetail(tiles.map((x) => x[1]), (s, size) => { measure.font = `500 ${size}px Inter, "Segoe UI", sans-serif`; return measure.measureText(s).width; });

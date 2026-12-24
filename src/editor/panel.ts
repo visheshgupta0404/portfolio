@@ -71,7 +71,10 @@ const FORMS: Record<string, F[]> = {
   story: [{ key: 'gameover_title', label: 'Title', kind: 'text', max: 120 }, { key: 'gameover_body', label: 'Something that failed, and what it taught you', kind: 'area', max: 800 },
     { key: 'gameover_visible', label: 'Show the Game Over interlude in the tour', kind: 'bool' },
     { key: 'currently', label: 'Currently building / learning', kind: 'text', max: 160, hint: 'Shown in the GitHub room. Leave empty to hide.' },
-    { key: 'education', label: 'Education line (Essentials page)', kind: 'text', max: 300, hint: 'e.g. University · Degree · years · CGPA' }],
+    { key: 'education', label: 'Education line (Essentials page)', kind: 'text', max: 300, hint: 'e.g. University · Degree · years · CGPA' },
+    { key: 'meeting_url', label: 'Calendar link for meetings', kind: 'url', hint: 'e.g. your Cal.com or Google booking page. Empty: the button is an email.' },
+    { key: 'github_note', label: 'Note under the GitHub graph', kind: 'text', max: 200, hint: 'e.g. why some months are quiet. Shown only while the box below is ticked.' },
+    { key: 'github_note_visible', label: 'Show the GitHub note', kind: 'bool' }],
   blocks: [
     { key: 'title', label: 'Title', kind: 'text', max: 120 }, { key: 'body', label: 'Text', kind: 'area', max: 600 },
     { key: 'shape', label: 'Particle shape', kind: 'shape' }, { key: 'color', label: 'Colour', kind: 'color' },

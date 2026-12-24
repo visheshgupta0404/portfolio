@@ -154,13 +154,14 @@ describe('rooms and tech stack', () => {
   it('every room name says what is inside', () => {
     for (const r of ROOMS) { if (r.id !== 'hall') expect(r.name).toMatch(/ ROOM$/); expect(r.sees.length).toBeGreaterThan(5); expect(r.name).not.toMatch(/LIVING|SERVER|LOUNGE|CLOSET/); }
   });
-  it('places every skill once, and only claims a project that lists it', () => {
+  it('places every skill once, and only claims what a project really shows', () => {
     expect(groupSkills(c.skills).flatMap((g) => g.tags).sort()).toEqual([...c.skills].sort());
     const p = (slug: string) => c.projects.find((x) => x.slug === slug)!;
-    expect(uses(p('syncora'), 'React')).toBe(true); expect(uses(p('roleradar'), 'SQL')).toBe(false); expect(uses(p('scholarship-keep'), 'Java')).toBe(false);
+    expect(uses(p('syncora'), 'React')).toBe(true); expect(uses(p('scholarship-keep'), 'Java')).toBe(false); expect(uses(p('syncora'), 'Java')).toBe(false);
+    expect(uses(p('roleradar'), 'SQL')).toBe(true); expect(uses(p('fixonce'), 'SQL')).toBe(false);   // RoleRadar's code is full of real queries; FixOnce has none worth claiming
   });
   it('the last stop offers the r\u00e9sum\u00e9 and every link', () => {
     const links = buildAptActs({ ...c, profile: { ...c.profile, resume: '/files/cv.pdf' } }).at(-1)!.steps[0].blocks.find((b) => b.t === 'links');
-    expect(links?.t === 'links' && links.items.map((x) => x.label)).toEqual(['Read my resume', 'Email', 'Book a meeting', 'LinkedIn', 'GitHub', 'LeetCode']);
+    expect(links?.t === 'links' && links.items.map((x) => x.label)).toEqual(['Read my resume', 'Email', 'Email me to set up a time', 'LinkedIn', 'GitHub', 'LeetCode']);
   });
 });

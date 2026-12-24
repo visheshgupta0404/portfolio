@@ -10,7 +10,7 @@
     "leetcode": "https://leetcode.com/u/visheshgupta0404/",
     "photo": "/photo.webp",
     "resume": "",
-    "openTo": "Open to SDE internships and full-time roles · Delhi NCR or remote · can join immediately"
+    "openTo": "Open to SDE internships now · full-time from 2028 · Delhi NCR or remote"
   },
   "chapters": [
     {
@@ -72,7 +72,7 @@
       "title": "FixOnce",
       "subtitle": "Every incident, fixed only once",
       "hook": "At 3 AM, the engineer on call shouldn't have to rediscover yesterday's fix.",
-      "body": "FixOnce is an AI on-call teammate. It remembers what worked last time, suggests the fix, and waits for a human to approve it. In our demo outage, memory took it from 3 wrong tries to 1 right one. Built with Vedansh Mathur and Vishal Verma.",
+      "body": "FixOnce is an AI on-call teammate. It remembers what worked last time, suggests the fix, and waits for a human to approve it. In our demo outage it made 3 wrong tries without memory. With memory, the first try worked. Built with Vedansh Mathur and Vishal Verma.",
       "tech": [
         "Python",
         "FastAPI",
@@ -85,8 +85,8 @@
       "shape": "check",
       "color": "#6ee7a8",
       "visible": true,
-      "details": "## The problem\nWhen a service breaks at 3 AM, the fix usually lives in someone's head or an old chat thread. So the engineer on call starts from zero, and often repeats the steps that made things worse last time.\n\n## What we built\nAn AI on-call teammate that remembers. It recalls what worked in past incidents (and what made them worse), suggests one fix, and waits for a human to approve it.\n\nBuilt as a team of three with Vedansh Mathur and Vishal Verma.\n\n## How it works\n1. Triage: finds out what broke\n2. Recall: looks up lessons from past incidents\n3. Fixer: suggests a fix from an allowed list\n4. Human: approves it, or hands it to a senior\n5. Scribe: saves the lesson for next time\n\n## The result\n- 3 → 1 | tries to fix the same outage, memory off vs on\n- 5 of 5 | runs fixed on the first try with memory on\n- 35 | automated tests, run on every push\n\nMeasured on a repeatable demo outage, not on production traffic.\n\n## Under the hood\n![Memory off took 3 tries and went to a senior; memory on fixed it in 1 try](/projects/fixonce-memory.webp)\n\n- Human in control: the AI can only pick from an allowed list of actions, and nothing runs without approval.\n- Privacy: emails, IPs, secrets, card and phone numbers are masked in logs before any agent reads them.\n- When the same incident keeps coming back, a fifth agent flags it and suggests a permanent fix.\n- Works offline: without API keys, built-in rules and a stand-in memory run the full demo.",
-      "image": "/projects/fixonce.webp"
+      "details": "## The problem\nWhen a service breaks at 3 AM, the fix usually lives in someone's head or an old chat thread. So the engineer on call starts from zero, and often repeats the steps that made things worse last time.\n\n## What we built\nAn AI on-call teammate that remembers. It recalls what worked in past incidents (and what made them worse), suggests one fix, and waits for a human to approve it.\n\nBuilt as a team of three with Vedansh Mathur and Vishal Verma.\n\n## How it works\n1. Triage: finds out what broke\n2. Recall: looks up lessons from past incidents\n3. Fixer: suggests a fix from an allowed list\n4. Human: approves it, or hands it to a senior\n5. Scribe: saves the lesson for next time\n\n## The result\n- 1 try | to fix the demo outage with memory on\n- 3 wrong tries | with memory off, then it went to a senior\n- 5 of 5 | runs fixed on the first try with memory on\n- 35 | automated tests, run on every push\n\nMeasured on a repeatable demo outage, not on production traffic.\n\n## Under the hood\n![Memory off took 3 tries and went to a senior; memory on fixed it in 1 try](/projects/fixonce-memory.webp)\n\n- Human in control: the AI can only pick from an allowed list of actions, and nothing runs without approval.\n- Privacy: emails, IPs, secrets, card and phone numbers are masked in logs before any agent reads them.\n- When the same incident keeps coming back, a fifth agent flags it and suggests a permanent fix.\n- Works offline: without API keys, built-in rules and a stand-in memory run the full demo. The screenshots are from that offline demo; the 5 of 5 runs used real Meko memory and Gemini.",
+      "image": "/projects/fixonce-fixed.webp"
     },
     {
       "slug": "scholarship-keep",
@@ -114,7 +114,7 @@
       "title": "Syncora",
       "subtitle": "Different places, same moment",
       "hook": "When friends move to different cities, it's the ordinary evenings you miss.",
-      "body": "Private rooms for up to 6 people: shared YouTube playback, playlists and live chat. Each device tells a real seek apart from drift and corrects itself within a second.",
+      "body": "Private rooms for up to 6 people: shared YouTube playback, playlists and live chat. Each device tells a real seek apart from drift and corrects itself within a second. Used by 10+ friends.",
       "tech": [
         "React 19",
         "Supabase Realtime",
@@ -128,7 +128,7 @@
       "shape": "rings",
       "color": "#b69bff",
       "visible": true,
-      "details": "## The problem\nWhen friends move to different cities, it's the ordinary evenings you miss. Counting \"3, 2, 1, play\" on a call never stays in sync for long.\n\n## What I built\nPrivate rooms where up to 6 people watch and listen to YouTube together, with a shared playlist and live chat. You join with a link, and it installs like an app on Android and iPhone.\n\nA solo full-stack project.\n\n## How it works\n1. Room: a private invite link, up to 6 people\n2. Shared state: play, pause and seek are saved once for everyone\n3. Realtime: Supabase streams each change to every device\n4. Compare: each device checks its player against the room\n5. Correct: more than a second off, and it fixes itself\n\n## The result\n- 1 sec | drift allowed before a device corrects itself\n- 60 | automated tests, including database permissions\n- Live | installable app on Cloudflare Pages\n\n## Under the hood\n- The hard part was telling a real seek apart from normal drift, so the room never fights a user who jumped on purpose.\n- Row-level security protects every table, and tests check those permissions on an in-memory Postgres.\n- The YouTube search key stays on the server, with per-guest and daily limits.\n- Sign-up is protected by Cloudflare Turnstile.",
+      "details": "## The problem\nWhen friends move to different cities, it's the ordinary evenings you miss. Counting \"3, 2, 1, play\" on a call never stays in sync for long.\n\n## What I built\nPrivate rooms where up to 6 people watch and listen to YouTube together, with a shared playlist and live chat. You join with a link, and it installs like an app on Android and iPhone.\n\nA solo full-stack project.\n\n## How it works\n1. Room: a private invite link, up to 6 people\n2. Shared state: play, pause and seek are saved once for everyone\n3. Realtime: Supabase streams each change to every device\n4. Compare: each device checks its player against the room\n5. Correct: more than a second off, and it fixes itself\n\n## The result\n- 10+ | friends use it, with positive feedback\n- 1 sec | drift allowed before a device corrects itself\n- 60 | automated tests, including database permissions\n- Live | installable app on Cloudflare Pages\n\n## Under the hood\n- The hard part was telling a real seek apart from normal drift, so the room never fights a user who jumped on purpose.\n- Row-level security protects every table, and tests check those permissions on an in-memory Postgres.\n- The YouTube search key stays on the server, with per-guest and daily limits.\n- Sign-up is protected by Cloudflare Turnstile.",
       "image": "/projects/syncora.webp"
     },
     {
@@ -212,7 +212,7 @@
       "visible": true,
       "experience": true,
       "details": "## My role\nStudent developer on RetraLytix, a university project at BML Munjal University. I worked in a student team, with Dr. Kiran Sharma as mentor.\n\nPractice School II, May to July 2026.\n\n## What it does\nA web portal where researchers explore withdrawn (retracted) papers by country, journal, publisher and institution.\n\n- 66,000+ | withdrawn papers\n- 174 | countries\n\n## What I did\n1. Fair rates: retractions per 1,000 published papers, using publication counts from OpenAlex, so large and small countries compare fairly\n2. Longer caching: results are kept for 30 minutes instead of 5\n3. Preloading: common data is ready before anyone asks for it\n\n## The result\n- 0.3 s | repeat dashboard requests, down from 1.0 s\n- Live | open for anyone to explore\n\n## A closer look\n![Retractions over time on the RetraLytix dashboard](/projects/retralytix-time.webp)\n\n- The data comes from Retraction Watch and OpenAlex.\n- Built with React, Flask and PostgreSQL.",
-      "image": "/projects/retralytix.webp"
+      "image": "/projects/retralytix-fair.webp"
     }
   ],
   "skills": [
@@ -225,8 +225,10 @@
     "Next.js",
     "Node.js",
     "FastAPI",
+    "Flask",
     "PostgreSQL",
     "Supabase",
+    "Gemini API",
     "Docker",
     "Git",
     "GitHub Actions"
@@ -255,7 +257,7 @@
       },
       {
         "role": "Operations Lead",
-        "org": "Social Media Club BMU"
+        "org": "Social Media Club BMU · Jul 2025 – Jun 2026"
       },
       {
         "role": "25+ campus events",

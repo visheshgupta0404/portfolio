@@ -30,7 +30,8 @@ export const TABLES = {
   timeline: { year: t(12, 1), title: t(120, 1), visible: { k: 'bool' } },
   testimonials: { quote: t(400, 1), who: t(80, 1), visible: { k: 'bool' } },
   certificates: { title: t(120, 1), issuer: t(80), url: { k: 'url', path: true }, visible: { k: 'bool' } },
-  story: { gameover_title: t(120), gameover_body: t(800), gameover_visible: { k: 'bool' }, education: t(300), currently: t(160) },
+  story: { gameover_title: t(120), gameover_body: t(800), gameover_visible: { k: 'bool' }, education: t(300), currently: t(160),
+    meeting_url: { k: 'url' }, github_note: t(200), github_note_visible: { k: 'bool' } },
 } satisfies Record<string, Record<string, Field>>;
 
 export type Table = keyof typeof TABLES;

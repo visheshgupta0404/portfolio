@@ -168,7 +168,7 @@ export function linkTile(label: string, detail: string, icon: string, size = 36)
 }
 
 /** The Leadership room's board: a heading and one row per role. The left column stays free for the trophies. */
-export const rosterBoard = (heading: string, rows: { role: string; org: string }[]): Texture => tex(1280, 832, (g, w, h) => {
+export const rosterBoard = (heading: string, rows: { role: string; org: string; dates: string; past: boolean }[]): Texture => tex(1280, 832, (g, w, h) => {
   g.fillStyle = '#14100a'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#fff'; g.font = '800 66px Inter, "Segoe UI", sans-serif'; g.fillText(heading, 44, 94, w - 88);
   g.fillStyle = '#facc15'; g.fillRect(44, 122, w - 88, 7);
@@ -177,8 +177,8 @@ export const rosterBoard = (heading: string, rows: { role: string; org: string }
     const y = 146 + i * rh;
     g.fillStyle = i % 2 ? '#1d1810' : '#241d12'; g.beginPath(); g.roundRect(30, y, w - 60, rh - 10, 18); g.fill();
     const mid = y + (rh - 10) / 2;
-    g.fillStyle = '#fff'; g.font = '800 50px Inter, "Segoe UI", sans-serif'; g.fillText(r.org, 190, mid - 4, w - 240);
-    g.fillStyle = '#ffd98a'; g.font = '600 38px Inter, "Segoe UI", sans-serif'; g.fillText(r.role, 190, mid + 42, w - 240);
+    g.fillStyle = r.past ? '#b9b2a4' : '#fff'; g.font = '800 50px Inter, "Segoe UI", sans-serif'; g.fillText(r.org, 190, mid - 4, w - 240);
+    g.fillStyle = r.past ? '#a8956a' : '#ffd98a'; g.font = '600 38px Inter, "Segoe UI", sans-serif'; g.fillText([r.role, r.past ? `Past, ${r.dates}` : r.dates].filter(Boolean).join(' · '), 190, mid + 42, w - 240);
   });
 });
 

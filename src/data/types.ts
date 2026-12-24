@@ -77,6 +77,10 @@ export interface Content {
   gameOver?: GameOver | null;
   education?: string;
   currently?: string;
+  /** A real calendar page. Empty: the meeting link is an email. */
+  meeting?: string;
+  /** A line under the GitHub graph, only while it is ticked in the editor. */
+  githubNote?: string;
   chapters: Chapter[];
   projects: Project[];
   skills: string[];

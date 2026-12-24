@@ -1,0 +1,15 @@
+-- Content update of December 2026: availability, pictures, one FixOnce wording, Syncora users, Flask and Gemini API, the finished club role.
+-- Every line only replaces the exact old text, so anything already changed in the editor stays as it is.
+UPDATE profile SET open_to = 'Open to SDE internships now · full-time from 2028 · Delhi NCR or remote' WHERE id = 1 AND open_to = 'Open to SDE internships and full-time roles · Delhi NCR or remote · can join immediately';
+UPDATE projects SET image = '/projects/fixonce-fixed.webp' WHERE slug = 'fixonce' AND image = '/projects/fixonce.webp';
+UPDATE projects SET image = '/projects/retralytix-fair.webp' WHERE slug = 'retralytix' AND image = '/projects/retralytix.webp';
+UPDATE projects SET body = replace(body, 'In our demo outage, memory took it from 3 wrong tries to 1 right one.', 'In our demo outage it made 3 wrong tries without memory. With memory, the first try worked.') WHERE slug = 'fixonce' AND instr(body, 'In our demo outage it made 3 wrong tries without memory. With memory, the first try worked.') = 0;
+UPDATE projects SET details = replace(details, '- 3 → 1 | tries to fix the same outage, memory off vs on', '- 1 try | to fix the demo outage with memory on' || char(10) || '- 3 wrong tries | with memory off, then it went to a senior') WHERE slug = 'fixonce';
+UPDATE projects SET details = replace(details, '- Works offline: without API keys, built-in rules and a stand-in memory run the full demo.', '- Works offline: without API keys, built-in rules and a stand-in memory run the full demo. The screenshots are from that offline demo; the 5 of 5 runs used real Meko memory and Gemini.') WHERE slug = 'fixonce' AND instr(details, '- Works offline: without API keys, built-in rules and a stand-in memory run the full demo. The screenshots are from that offline demo; the 5 of 5 runs used real Meko memory and Gemini.') = 0;
+UPDATE projects SET body = replace(body, 'corrects itself within a second.', 'corrects itself within a second. Used by 10+ friends.') WHERE slug = 'syncora' AND instr(body, 'corrects itself within a second. Used by 10+ friends.') = 0;
+UPDATE projects SET details = replace(details, '- 1 sec | drift allowed', '- 10+ | friends use it, with positive feedback' || char(10) || '- 1 sec | drift allowed') WHERE slug = 'syncora' AND instr(details, '- 10+ | friends') = 0;
+UPDATE activities SET org = 'Social Media Club BMU · Jul 2025 – Jun 2026', sort = (SELECT max(sort) + 1 FROM activities) WHERE org = 'Social Media Club BMU';
+UPDATE skills SET sort = sort + 1 WHERE sort > (SELECT sort FROM skills WHERE name = 'FastAPI') AND NOT EXISTS (SELECT 1 FROM skills WHERE name = 'Flask');
+INSERT INTO skills (name, sort) VALUES ('Flask', (SELECT coalesce(max(sort), 0) + 1 FROM skills WHERE name = 'FastAPI')) ON CONFLICT (name) DO NOTHING;
+UPDATE skills SET sort = sort + 1 WHERE sort > (SELECT sort FROM skills WHERE name = 'Supabase') AND NOT EXISTS (SELECT 1 FROM skills WHERE name = 'Gemini API');
+INSERT INTO skills (name, sort) VALUES ('Gemini API', (SELECT coalesce(max(sort), 0) + 1 FROM skills WHERE name = 'Supabase')) ON CONFLICT (name) DO NOTHING;

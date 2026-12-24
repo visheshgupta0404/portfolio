@@ -22,7 +22,10 @@ h3 { margin: 0 0 6px; font-size: 20px; }
 .chip[aria-pressed="true"] { border-color: var(--accent); color: #fff; background: rgba(139,92,246,.2); }
 .project { padding: 16px 0; border-top: 1px dashed var(--line); }
 .project:first-of-type { border-top: 0; }
+.project::after { content: ''; display: block; clear: both; }
 .project[hidden] { display: none; }
+.shot { float: right; width: 208px; height: 130px; object-fit: cover; object-position: top; margin: 4px 0 10px 20px; border: 1px solid var(--line); border-radius: 8px; background: #0f1218; }
+@media (max-width: 620px) { .shot { width: 116px; height: 73px; margin-left: 12px; } }
 .stack span { display: inline-block; margin: 0 6px 6px 0; padding: 2px 9px; border-radius: 6px; background: rgba(255,255,255,.06); font-size: 12.5px; }
 .muted { color: var(--muted); } .small { font-size: 13px; }
 .tl { list-style: none; padding: 0; } .tl b { display: inline-block; min-width: 64px; color: #b9a3ff; }

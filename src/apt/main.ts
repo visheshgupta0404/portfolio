@@ -168,7 +168,7 @@ async function boot() {
     if (!d?.recent || !d.languages) throw new Error('no data');
     board.draw(d);
     const live = acts.find((a) => a.key === 'live');
-    if (live) { live.steps = githubSteps(d); onGithub(); }
+    if (live) { live.steps = githubSteps(d, content.githubNote); onGithub(); }
   }).catch(() => {
     board.draw(null, true);
     const live = acts.find((a) => a.key === 'live');
