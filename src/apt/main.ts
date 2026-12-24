@@ -10,7 +10,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { contentOnce, safeUrl } from '../data/source';
 import { intro as film } from '../intro';
 import { Guide, STAND, mixPose, pointPose, sitPose, talkPose, walkPose, wavePose, type Pose } from '../workshop/guide';
-import { audio, pressSound, wish } from './hear';
+import { audio, pressSound, whenHeard, wish } from './hear';
 import { songFor } from './sound';
 import { createBlinkingScreen } from '../game/screens';
 import { arrived as latePictures, isReplaced, paintLater, setDetail, paintNow } from '../game/paint';
@@ -212,9 +212,12 @@ async function boot() {
     if (i >= 0) title.replaceChildren(el('p', 't-k', 'Next room'), el('p', 't-room', roomName(acts[i].room)), el('p', 't-line', acts[i].roomLine));
   };
   const soundBtn = $('g-sound') as HTMLButtonElement;
-  const showSound = () => { soundBtn.setAttribute('aria-pressed', String(wish.on)); soundBtn.textContent = wish.on ? '♪ ON' : '♪ OFF'; };
+  const showSound = () => {   // "on" only when it can be heard: a browser may still wait for a click (scrolling does not count)
+    const waits = wish.on && !audio.on; soundBtn.classList.toggle('asks', waits);
+    soundBtn.setAttribute('aria-pressed', String(audio.on)); soundBtn.replaceChildren(...(waits ? ['♪ ', el('span', 'a-ask-t', 'Turn on '), 'sound'] : [audio.on ? '♪ ON' : '♪ OFF']));
+  };
   soundBtn.addEventListener('click', () => { pressSound(); showSound(); });
-  showSound();
+  whenHeard(showSound); showSound();
 
   // ---------- moving through the tour ----------
   const dip = $('a-dip');

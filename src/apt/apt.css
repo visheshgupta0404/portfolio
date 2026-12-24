@@ -98,6 +98,8 @@ dialog.term[open] { display: flex; }
 .a-btn.primary:hover, .a-btn.primary:focus-visible { border-color: var(--act); filter: brightness(1.08); }
 .a-btn.wait { cursor: progress; animation: a-wait .7s ease-in-out infinite alternate; } @keyframes a-wait { to { opacity: .6; } }
 .g-btn { transition: border-color .2s, color .2s, background-color .2s, transform .2s var(--ease-out); }
+@media (max-width: 560px) { .a-ask-t { display: none; } }
+.g-btn.asks { border-color: #ffd34d; color: #ffd34d; box-shadow: 0 0 14px rgba(255,211,77,.35); white-space: nowrap; }
 .g-btn:hover, .g-btn:focus-visible { border-color: var(--act); color: #fff; transform: translateY(-1px); }
 :focus-visible { outline: 2px solid var(--act); outline-offset: 3px; }
 
