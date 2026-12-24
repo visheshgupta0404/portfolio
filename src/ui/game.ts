@@ -1,7 +1,8 @@
 import type { Content, Project } from '../data/types';
 import { h } from '../story/render';
 import { track } from './track';
-import { decoysFor, quizPool, stackOf } from './quiz';
+import { decoysFor, quizPool } from './quiz';
+import { stackOf } from '../data/tools';
 
 const BEST_KEY = 'pf-gts-best';
 const ROUND_SECONDS = 20;

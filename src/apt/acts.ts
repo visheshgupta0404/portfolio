@@ -1,3 +1,4 @@
+import { rolesOf } from '../data/roles';
 import type { Calendar, Content, GithubStats, Project } from '../data/types';
 import type { Act } from '../game/acts';
 import { parseDetails, type Block, type Section } from '../data/casestudy';
@@ -44,7 +45,7 @@ export interface AptAct extends Act {
 }
 
 /** Fills the GitHub room's two steps with live data. */
-export function githubSteps(d: GithubStats): Step[] {
+export function githubSteps(d: GithubStats, note = ''): Step[] {
   const cal = d.calendar, s = cal && calendarStats(cal);
   const recent = d.recent.filter((r) => r.name !== d.user).slice(0, 3);
   return [
@@ -53,6 +54,7 @@ export function githubSteps(d: GithubStats): Step[] {
         { value: s.total.toLocaleString('en'), label: 'contributions in the last year' },
         { value: String(s.active), label: `active days, longest streak ${s.longest} days` },
       ] }] : [{ t: 'p' as const, text: 'The live graph is unavailable right now. You can see it on my GitHub profile.' }]),
+      ...(note ? [{ t: 'p' as const, text: note }] : []),
     ] },
     { label: 'Latest work', blocks: [
       { t: 'pairs', items: recent.map((r) => ({ name: r.name, text: r.description || r.language, url: r.url })) },
@@ -61,7 +63,9 @@ export function githubSteps(d: GithubStats): Step[] {
   ];
 }
 
-export const meetingLink = (c: Content) => `mailto:${c.profile.email}?subject=${encodeURIComponent(`Meeting with ${c.profile.name}`)}&body=${encodeURIComponent('Hi! I saw your portfolio and would like to talk. These times work for me:\n\n')}`;
+const mailToMeet = (c: Content) => `mailto:${c.profile.email}?subject=${encodeURIComponent(`Meeting with ${c.profile.name}`)}&body=${encodeURIComponent('Hi! I saw your portfolio and would like to talk. These times work for me:\n\n')}`;
+/** A calendar page once there is one (set in the editor), else a plain email. */
+export const meeting = (c: Content) => (c.meeting ? { label: 'Book a meeting', plaque: 'Book a meeting', detail: 'Pick a time in my calendar', url: c.meeting } : { label: 'Email me to set up a time', plaque: 'Set up a time', detail: 'Email me to set up a time', url: mailToMeet(c) });
 
 /** The sharp picture of an uploaded resume's first page, stored beside the PDF. */
 export const resumePicture = (pdf: string) => (/^\/files\/[a-z0-9._-]+\.pdf$/.test(pdf) ? `${pdf.replace(/pdf$/, 'webp')}?hd` : undefined);
@@ -151,8 +155,8 @@ export function buildAptActs(c: Content): AptAct[] {
     color: '#facc15', sky: 'midnight', spot: 'trophies', screen: 'lobby', level: 8, achievement: 'Team Player', stop: 'Leadership',
     at: [6.08, 5.85], look: 'camera', pose: 'talk', bubble: 'Building alone is fun. Teams ship bigger things.',
     cam: [7.25, 1.62, 3.3], lookAt: [7.1, 1.5, 6.95], camPhone: [7.1, 1.62, 2.75], lookPhone: [7, 1.5, 6.95],
-    eyebrow: 'Leading teams', title: c.beyond.title, body: c.beyond.body, tags: c.beyond.items.slice(0, 5).map((x) => x.org), links: [],
-    steps: [{ label: 'Why', blocks: [p(c.beyond.body)] }, ...(c.beyond.items.length ? [{ label: 'What I run', blocks: [{ t: 'pairs' as const, items: c.beyond.items.slice(0, 6).map((x) => ({ name: x.role, text: x.org })) }] }] : [])],
+    eyebrow: 'Leading teams', title: c.beyond.title, body: c.beyond.body, tags: rolesOf(c.beyond.items).slice(0, 5).map((x) => x.org), links: [],
+    steps: [{ label: 'Why', blocks: [p(c.beyond.body)] }, ...(c.beyond.items.length ? [{ label: 'What I run', blocks: [{ t: 'pairs' as const, items: rolesOf(c.beyond.items.slice(0, 6)).map((x) => ({ name: x.role, text: [x.org, x.dates && `${x.dates}${x.past ? ' (past)' : ''}`].filter(Boolean).join(' · ') })) }] }] : [])],
   });
   if (c.github?.visible !== false) acts.push({
     key: 'live', room: 'server', act: 'GITHUB ROOM', cart: 'GitHub', heading: 'GitHub room', sub: 'Live from GitHub', roomLine: 'My contribution graph, live from GitHub',
@@ -173,7 +177,7 @@ export function buildAptActs(c: Content): AptAct[] {
     steps: [{ label: 'Contact', blocks: [...(end?.body ?? []).slice(0, 1).map(p), p(c.profile.openTo), { t: 'links', items: [
       c.profile.resume ? { label: 'Read my resume', url: c.profile.resume, primary: true, view: resumePicture(c.profile.resume) } : { label: 'One-page resume', url: '/resume', primary: true },
       { label: 'Email', url: `mailto:${c.profile.email}` },
-      { label: 'Book a meeting', url: meetingLink(c) },
+      { label: meeting(c).label, url: meeting(c).url },
       ...(c.profile.linkedin ? [{ label: 'LinkedIn', url: c.profile.linkedin }] : []),
       ...(c.profile.github ? [{ label: 'GitHub', url: c.profile.github }] : []),
       ...(c.profile.leetcode ? [{ label: 'LeetCode', url: c.profile.leetcode }] : []),

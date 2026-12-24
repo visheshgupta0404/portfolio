@@ -15,6 +15,8 @@ const list = (s: string): string[] => {
  * so private columns/tables can never leak through this endpoint.
  */
 export async function readContent(db: D1Database, includeHidden = false): Promise<Content> {
+  // columns of migration 0014, read on their own: the site keeps working if the code is live before the migration
+  const extras = db.prepare('SELECT meeting_url, github_note, github_note_visible FROM story WHERE id = 1').first<{ meeting_url: string; github_note: string; github_note_visible: number }>().catch(() => null);
   const vis = includeHidden ? '1 = 1' : 'visible = 1';
   const [profile, chapters, projects, skills, blocks, activities, settings, timeline, testimonials, certificates, story] = await db.batch([
     db.prepare('SELECT name, headline, tagline, location, email, github, linkedin, leetcode, photo, resume, open_to FROM profile WHERE id = 1'),
@@ -29,6 +31,7 @@ export async function readContent(db: D1Database, includeHidden = false): Promis
     db.prepare(`SELECT title, issuer, url FROM certificates WHERE ${vis} ORDER BY sort, id`),
     db.prepare('SELECT gameover_title, gameover_body, gameover_visible, education, currently FROM story WHERE id = 1'),
   ]);
+  const E = await extras;
   const G = (story.results as unknown as { gameover_title: string; gameover_body: string; gameover_visible: number; education: string; currently: string }[])[0];
   const P = (profile.results as unknown as ProfileRow[])[0];
   const S = (settings.results as unknown as SettingsRow[])[0];
@@ -61,6 +64,8 @@ export async function readContent(db: D1Database, includeHidden = false): Promis
     certificates: certificates.results as unknown as { title: string; issuer: string; url: string }[],
     education: G?.education ?? '',
     currently: G?.currently ?? '',
+    meeting: E?.meeting_url ?? '',
+    githubNote: E && (includeHidden || E.github_note_visible === 1) ? E.github_note : '',
     gameOver: G && G.gameover_body && (includeHidden || G.gameover_visible === 1) ? { title: G.gameover_title, body: G.gameover_body } : null,
   };
 }
