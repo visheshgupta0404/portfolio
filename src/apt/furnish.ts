@@ -16,6 +16,7 @@ import { DOORS, ROOMS, room, type RoomId } from './layout';
 import { meetingLink, type AptAct } from './acts';
 import { capOf, groupSkills, shownExperience, shownProjects, shownWork, station, techOf, uses } from './stack';
 import type { Shell } from './shell';
+import { decor } from './decor';
 import { iconOf, iconOfUrl } from '../data/icons';
 
 type Mat = MeshStandardMaterial;
@@ -206,8 +207,8 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   cove(R.study, 'study', '#ffb765', 0.24); cove(R.lab, 'lab', '#6aa2ff', 0.26); cove(R.trophy, 'trophy', '#ffc04d', 0.19); cove(R.server, 'server', '#35e08a', 0.11); cove(R.living, 'living', '#ffab66', 0.20);
 
   // ============ STUDY (x −3.5…3.5, z −7.25…−1.25) ============
-  const S = R.study;
-  rug(S, 0, -4.4, 3.2, 2.2, std({ map: A.floorTex('carpet'), rough: 1, color: '#c9a27a' }));
+  const S = R.study, made = decor(kit);
+  made.study(S);
   // study desk by the back wall: laptop, lamp, books
   rbox(1.7, 0.05, 0.75, oak, -2.0, 0.74, -6.75, S);
   for (const x of [-2.78, -1.22]) box(0.05, 0.72, 0.66, oak, x, 0.36, -6.75, S);
@@ -269,7 +270,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     for (let i = 0; i < 3; i++) { rbox(1.1, 0.24, 0.02, std({ color: '#8d6a45', rough: 0.6 }), 0, 0.17 + i * 0.28, 0.255, cab, 0.01); rbox(0.18, 0.025, 0.03, metal, 0, 0.17 + i * 0.28, 0.275, cab, 0.01); }
     click('drawer', cab, 'Certificate drawer');
     c.certificates.slice(0, 3).forEach((cert, i) => plane(0.34, 0.24, std({ map: A.certificate(cert.title), rough: 0.8 }), 2.05 + i * 0.4, 1.35 + (i % 2) * 0.08, -7.15, 0, S));
-  } else plant(S, 0.9, -6.8, 1.15);
+  } else growPlant(add, S, 1.75, 0, -6.75, 1.3, 'broad', '#4a4d55', 4);
   const qb = at(S, -1.9, -1.36, 'n'); qb.position.y = 1.55;
   rbox(1.2, 0.84, 0.03, std({ color: '#c9ced6', metal: 0.6, rough: 0.3 }), 0, 0, 0, qb, 0.01);
   plane(1.1, 0.74, std({ map: T.quest([c.profile.openTo.split(/[·.]/)[0]?.trim() || 'Build this apartment', 'Ship the next project', 'Find my Player 2']), rough: 0.6 }), 0, 0, 0.018, 0, qb);
@@ -350,12 +351,13 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   for (let i = 0; i < 5; i++) add(new SphereGeometry(0.018, 8, 6), new MeshBasicMaterial({ color: new Color('#a3ff6a').multiplyScalar(2) }), Math.cos(i * 2) * 0.06, 0.85 + i * 0.03, Math.sin(i * 2) * 0.06, jar, false);
   click('bugjar', jar, 'The bug jar');
   plant(L, 10.0, -1.75, 0.9);
+  made.lab(L);
   anchor('room:lab', 7, 1.4, -4.25, L);
 
   // ============ LEADERSHIP ROOM (x 3.5…10.5, z 1.25…7.25) ============
   const P = R.trophy;
-  rug(P, 6.2, 4.0, 3.4, 2.4, std({ map: T.rugBase(), rough: 1, color: '#d8b46a' }));
   const items = c.beyond.items.slice(0, 6);
+  made.trophy(P, items.length);
   const LW = 2.6, LH = LW * 0.65, tc = at(P, 7, 7.04, 'n'); tc.position.y = 1.62;
   rbox(LW + 0.08, LH + 0.08, 0.06, walnut, 0, 0, 0, tc, 0.015);
   plane(LW, LH, new MeshBasicMaterial({ map: A.rosterBoard('Teams I help run', items), color: new Color(0.76, 0.76, 0.76) }), 0, 0, 0.034, 0, tc);
@@ -387,7 +389,6 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   for (const [x, z, f] of [[4.4, 3.7, 'e'], [6.4, 3.7, 'w']] as const) {
     armchair(kit, at(P, x, z, f), '#7a3f3a');
   }
-  plant(P, 10.0, 6.8, 1.1);
   anchor('room:trophy', 7, 1.4, 4.25, P);
 
   // ============ GITHUB ROOM (x −3.5…3.5, z 1.25…7.25) ============
@@ -412,18 +413,8 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
 
   // ============ CONTACT ROOM (x −10.5…−3.5, z 1.25…7.25) ============
   const Lv = R.living;
-  // meeting table by the big window
-  rug(Lv, -8.95, 4.3, 2.9, 3.2, std({ map: T.rugBase(), rough: 1, color: '#9fb0c8' }));
-  rbox(1.05, 0.05, 2.1, walnut, -8.95, 0.75, 4.3, Lv, 0.03);
-  for (const z of [3.55, 5.05]) { box(0.7, 0.03, 0.08, black, -8.95, 0.02, z, Lv); box(0.08, 0.72, 0.08, black, -8.95, 0.37, z, Lv); }
-  const seatC = std({ color: '#39424f', rough: 0.95 });
-  for (const [x, f] of [[-9.8, 'e'], [-8.1, 'w']] as const) for (const z of [3.75, 4.85]) {
-    const ch = at(Lv, x, z, f);
-    rbox(0.5, 0.08, 0.48, seatC, 0, 0.47, 0, ch, 0.04); rbox(0.48, 0.46, 0.06, seatC, 0, 0.8, -0.22, ch, 0.03);
-    add(new CylinderGeometry(0.025, 0.025, 0.42, 10), metal, 0, 0.23, 0, ch); add(new CylinderGeometry(0.22, 0.24, 0.025, 20), black, 0, 0.015, 0, ch);
-  }
-  for (const z of [3.75, 4.85]) for (const s of [-1, 1]) { const pad = plane(0.2, 0.28, white, -8.95 + s * 0.32, 0.777, z, 0, Lv); pad.rotation.x = -Math.PI / 2; }
-  const spk = at(Lv, -8.95, 4.3);
+  made.living(Lv);   // sofa, armchair, coffee table and lamp by the big window
+  const spk = at(Lv, -8.85, 4.95); spk.position.y = -0.372;   // on the coffee table
   add(new CylinderGeometry(0.07, 0.08, 0.14, 24), fabric, 0, 0.845, 0, spk);
   const ring = add(new TorusGeometry(0.06, 0.008, 8, 24), new MeshBasicMaterial({ color: new Color('#38bdf8').multiplyScalar(2) }), 0, 0.92, 0, spk, false); ring.rotation.x = Math.PI / 2;
   click('speaker', spk, 'Smart speaker: ask for directions');
@@ -472,8 +463,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     click(`link:${url}`, tg, label);
   });
   anchor('contact', -3.62, 1.5, 4.6, Lv);
-  // bean bag + cat by the window, plants, coat rack by the door
-  add(new SphereGeometry(0.6, 28, 20), std({ color: '#3b2a5c', rough: 0.95 }), -9.6, 0.28, 6.4, Lv).scale.set(1, 0.5, 1);
+  // the cat on the sofa, a plant, the coat rack by the door
   const cat = at(Lv, -9.6, 6.3); cat.position.y = 0.56; cat.rotation.y = 0.8;
   const fur = std({ color: '#d8873e', rough: 1 });
   add(new SphereGeometry(0.12, 18, 14), fur, 0, 0.05, 0, cat).scale.set(1.6, 0.75, 1);
@@ -481,7 +471,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   for (const s of [-1, 1]) add(new ConeGeometry(0.025, 0.05, 8), fur, 0.19, 0.15, 0.02 + s * 0.04, cat);
   add(new TorusGeometry(0.1, 0.018, 8, 20, Math.PI * 1.1), fur, -0.12, 0.02, 0.06, cat).rotation.x = Math.PI / 2;
   click('cat', cat, 'The cat');
-  plant(Lv, -10.05, 1.75, 1.1); plant(Lv, -5.6, 6.8, 1.15);
+  plant(Lv, -10.05, 1.75, 1.1);
   const coat = at(Lv, -3.95, 6.85);
   add(new CylinderGeometry(0.025, 0.03, 1.8, 10), walnut, 0, 0.9, 0, coat);
   for (let i = 0; i < 4; i++) add(new SphereGeometry(0.035, 8, 6), walnut, Math.cos(i * 1.57) * 0.12, 1.7, Math.sin(i * 1.57) * 0.12, coat);
