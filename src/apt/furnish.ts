@@ -153,7 +153,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   for (const o of [chair.top, chair.base]) o.position.set(DX, 0, -5.95); chair.top.rotation.y = Math.PI;
   click('chair', chair.top, 'Back to the start');
   const neon = new MeshBasicMaterial({ map: T.neon(c.profile.name.toUpperCase()), color: new Color('#ff4fd8').multiplyScalar(2.2), transparent: true, depthWrite: false });
-  plane(2.88, 0.72, neon, DX, 2.65, -7.15, 0, G);
+  plane(2.88, 0.72, neon, DX, 2.6, -7.15, 0, G);
   const ck = document.createElement('canvas'); ck.width = 512; ck.height = 192;
   const clockTex = new CanvasTexture(ck); clockTex.colorSpace = SRGBColorSpace;
   const drawClock = () => {
@@ -166,13 +166,14 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   rbox(0.84, 0.34, 0.05, black, -9.65, 2.7, -7.15, G);
   plane(0.78, 0.29, new MeshBasicMaterial({ map: clockTex, color: new Color(1.6, 1.6, 1.6) }), -9.65, 2.7, -7.12, 0, G);
   plane(0.6, 0.72, std({ map: T.calendar(), rough: 0.9 }), -9.65, 1.85, -7.16, 0, G);
-  const fridge = at(G, -10.1, -2.2, 'e');
-  rbox(0.6, 0.9, 0.58, std({ color: '#e9ebf0', rough: 0.35 }), 0, 0.45, 0, fridge, 0.04);
-  rbox(0.03, 0.3, 0.03, metal, 0.22, 0.55, 0.3, fridge, 0.01);
-  plane(0.3, 0.15, new MeshBasicMaterial({ map: T.fridgeLogo(), color: new Color('#22d3ee').multiplyScalar(1.6), transparent: true }), -0.05, 0.62, 0.292, 0, fridge);
-  click('fridge', fridge, 'Mini fridge');
   // the shelf unit: a console the cartridges plug into, and the cartridges themselves (the chapter menu)
   const { slot } = buildShelf(kit, G);
+  // a mini fridge built into the shelf's cabinet: in sight from the first stop, but easy to miss
+  const fridge = at(G, SHELF.x + SHELF.w / 4 - 0.006, SHELF.z + SHELF.d / 2 + 0.012);
+  rbox(SHELF.w / 2 - 0.05, 0.47, 0.035, std({ color: '#c9ced8', rough: 0.35, metal: 0.35 }), 0, 0.315, 0, fridge, 0.012);
+  rbox(0.022, 0.26, 0.022, metal, -0.27, 0.34, 0.032, fridge, 0.008);
+  plane(0.2, 0.1, new MeshBasicMaterial({ map: T.fridgeLogo(), color: new Color('#22d3ee').multiplyScalar(1.5), transparent: true }), 0.12, 0.45, 0.019, 0, fridge);
+  click('fridge', fridge, 'Mini fridge');
   const carts: Furniture['carts'] = [];
   acts.forEach((a, i) => {
     const home = new Vector3(SHELF.x - 0.55 + (i % 4) * 0.215, SHELF.boards[4 - Math.min(2, Math.floor(i / 4))] + 0.103, SHELF.z + 0.03);
@@ -180,7 +181,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     rbox(0.17, 0.2, 0.035, std({ color: '#262833', rough: 0.5 }), 0, 0, 0, cart, 0.012);
     plane(0.14, 0.17, std({ map: T.cartLabel(a.cart, a.color), rough: 0.6 }), 0, 0.005, 0.019, 0, cart);
     carts.push({ mesh: cart, home });
-    click(`act:${i}`, cart, `${a.act} · ${a.cart}`);
+    click(`act:${i}`, cart, a.cart);
   });
   // arcade cabinet on the wall shared with the study
   const arc = at(G, -3.95, -5.7, 'w');
@@ -460,8 +461,10 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     click(`link:${url}`, tg, label);
   });
   anchor('contact', -3.62, 1.5, 4.6, Lv);
-  // the cat on the sofa, a plant, the coat rack by the door
-  const cat = at(Lv, -9.6, 6.3); cat.position.y = 0.56; cat.rotation.y = 0.8;
+  // a plant and the coat rack by the door; the cat has the best seat: its own wall shelf above the tech stack
+  const perch = at(S, 3.42, -5.72, 'w'); perch.position.y = 2.7;
+  rbox(0.62, 0.028, 0.25, oak, 0, 0, 0.125, perch, 0.008); for (const s of [-1, 1]) rbox(0.02, 0.07, 0.16, black, s * 0.22, -0.045, 0.085, perch, 0.004);
+  const cat = at(S, 3.28, -5.72, 'w'); cat.position.y = 2.73;
   const fur = std({ color: '#d8873e', rough: 1 });
   add(new SphereGeometry(0.12, 18, 14), fur, 0, 0.05, 0, cat).scale.set(1.6, 0.75, 1);
   add(new SphereGeometry(0.075, 16, 12), fur, 0.18, 0.08, 0.02, cat);

@@ -102,8 +102,8 @@ export function createCard(host: HTMLElement, onStep: (s: number) => void, onFul
     const tech = a.project ? h('div', 'c-tech', ...techOf({ tech: a.project.tech }).flatMap((t) => { const s = iconOf(t); if (!s) return []; const l = logo(s); l.title = t; return [l]; })) : null;
     tech?.setAttribute('aria-hidden', 'true');   // the names are in the full case study
     host.replaceChildren(
-      h('div', 'c-top', h('p', 'c-eyebrow', a.eyebrow), others), h('h2', 'c-title', a.title), ...(a.project ? [h('div', 'c-subrow', h('p', 'c-sub', a.project.subtitle), tech)] : []),
-      ...(tabs.length ? [h('nav', 'c-tabs', ...tabs)] : []), h('div', 'c-panes', ...panes), ...(foot.length ? [h('div', 'c-links c-foot', ...foot)] : []), nextBtn,
+      h('p', 'c-eyebrow', a.eyebrow), h('h2', 'c-title', a.title), ...(a.project ? [h('div', 'c-subrow', h('p', 'c-sub', a.project.subtitle), tech)] : []),
+      ...(tabs.length ? [h('nav', 'c-tabs', ...tabs)] : []), h('div', 'c-panes', ...panes), ...(foot.length ? [h('div', 'c-links c-foot', ...foot)] : []), h('div', 'c-bar', others, nextBtn),
     );
     host.querySelector('.c-tabs')?.setAttribute('aria-label', 'Steps');
   };

@@ -36,7 +36,7 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
   addEventListener('touchmove', manual, { passive: true });
   addEventListener('touchend', () => { touching = false; idle = 0; }, { passive: true });
   addEventListener('pointerdown', (e) => { if (e.clientX >= document.documentElement.clientWidth) manual(); });
-  addEventListener('keydown', (e) => { if (['PageDown', 'PageUp', 'Home', 'End', 'ArrowUp', 'ArrowDown'].includes(e.key) && !(e.target instanceof HTMLInputElement)) manual(); });
+  addEventListener('keydown', (e) => { if (['PageDown', 'PageUp', 'ArrowUp', 'ArrowDown'].includes(e.key) && !(e.target instanceof HTMLInputElement)) manual(); });
   addEventListener('scroll', () => { idle = 0; }, { passive: true });
 
   const read = () => { const p = cur(); return p.kind === 'hold' ? hooks.dwell(p.act, rail.stepAt(x)) / rate : 0.1; };

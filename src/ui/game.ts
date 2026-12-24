@@ -1,6 +1,7 @@
 import type { Content, Project } from '../data/types';
 import { h } from '../story/render';
 import { track } from './track';
+import { decoysFor, quizPool, stackOf } from './quiz';
 
 const BEST_KEY = 'pf-gts-best';
 const ROUND_SECONDS = 20;
@@ -13,9 +14,8 @@ const best = () => Math.max(0, Number(localStorage.getItem(BEST_KEY)) || 0);
  */
 export function openGame(c: Content, onScore: (spec: string | null) => void) {
   if (document.querySelector('dialog.game')) return;
-  const pool = c.projects.filter((p) => p.tech.length >= 2);
+  const pool = quizPool(c);
   if (!pool.length) return;
-  const allTech = [...new Set([...c.projects.flatMap((p) => p.tech), ...c.skills])];
 
   const dlg = h('dialog', { class: 'game', 'aria-labelledby': 'game-title' }) as HTMLDialogElement;
   const close = () => { clearInterval(timer); dlg.close(); dlg.remove(); onScore(null); };
@@ -47,8 +47,8 @@ export function openGame(c: Content, onScore: (spec: string | null) => void) {
 
   const round = () => {
     const p = rounds[r];
-    const truth = new Set(shuffle(p.tech).slice(0, Math.min(3, p.tech.length)));
-    const decoys = shuffle(allTech.filter((t) => !p.tech.includes(t))).slice(0, 8 - truth.size);
+    const truth = new Set(shuffle(stackOf(p)).slice(0, 3));
+    const decoys = shuffle(decoysFor(p, c)).slice(0, 8 - truth.size);
     const picks = new Set<string>();
     let left = ROUND_SECONDS;
     const clock = h('span', { class: 'game-clock', 'aria-live': 'off' }, `${left}s`);

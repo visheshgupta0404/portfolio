@@ -1,3 +1,4 @@
+import { workerFont } from '../data/font';
 import { Film, T_STILL, T_TYPING } from './film';
 import type { FilmSetup, FromFilm, ToFilm } from './types';
 
@@ -6,7 +7,7 @@ const page = self as unknown as { postMessage(m: FromFilm): void; onmessage: ((e
 let film: Film | null = null, setup: FilmSetup | null = null, canvases: [OffscreenCanvas, OffscreenCanvas] | null = null, t = 0, last = 0, started = 0, slow = 0, told = false, skip = false, typing = false;
 // Fetched while the page still waits for its text.
 const photo = fetch('/intro-me.webp').then((r) => { if (!r.ok) throw new Error(`photo ${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b));
-photo.catch(() => {});
+photo.catch(() => {}); const font = workerFont(1500);
 const say = (is: 'playing' | 'still' | 'failed') => page.postMessage({ is });
 const fail = (e: unknown) => { console.info('intro: showing the still picture instead', e); film?.close(true); film = null; say('failed'); };
 
@@ -31,7 +32,7 @@ function frame(now: number) {
 page.onmessage = async ({ data }) => {
   try {
     if (data.do === 'start') {
-      setup = { ...data.setup, photo: await photo }; canvases = [data.gl, data.cv];
+      await font; setup = { ...data.setup, photo: await photo }; canvases = [data.gl, data.cv];
       film = new Film(data.gl, data.cv, setup);
       page.requestAnimationFrame(frame);
     } else if (data.do === 'layout' && setup && canvases && film) {   // the window changed: the title moved, so go to the picture as it is now
