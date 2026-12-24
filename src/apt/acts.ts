@@ -66,6 +66,9 @@ export const meetingLink = (c: Content) => `mailto:${c.profile.email}?subject=${
 /** The sharp picture of an uploaded resume's first page, stored beside the PDF. */
 export const resumePicture = (pdf: string) => (/^\/files\/[a-z0-9._-]+\.pdf$/.test(pdf) ? `${pdf.replace(/pdf$/, 'webp')}?hd` : undefined);
 
+/** The stop for a project's short name (-1: it is not on the tour). */
+export const projectStop = (acts: Pick<AptAct, 'project'>[], slug: string) => acts.findIndex((a) => a.project?.slug === slug);
+
 export function buildAptActs(c: Content): AptAct[] {
   const ch = (slug: string) => c.chapters.find((x) => x.slug === slug);
   const p = (s: string): StepBlock => ({ t: 'p', text: s });
@@ -75,7 +78,7 @@ export function buildAptActs(c: Content): AptAct[] {
   const count = ['no', 'one', 'two', 'three', 'four', 'five'][projects.length];
 
   acts.push({
-    key: 'prologue', room: 'gaming', screenId: 'gaming', act: 'START', cart: `${c.profile.name} Start`, heading: 'About me room', sub: 'Meet your host', roomLine: 'Come in and say hi',
+    key: 'prologue', room: 'gaming', screenId: 'gaming', act: 'START', cart: 'About me', heading: 'About me room', sub: 'Meet your host', roomLine: 'Come in and say hi',
     color: '#8b5cf6', sky: 'sunset', spot: 'desk', screen: 'menu', level: 1, achievement: 'Press Start', stop: 'About me',
     at: [-5.75, -5.25], look: 'camera', pose: 'wave', bubble: `Hey, I'm ${name}. Come on in, I'll show you around.`,
     cam: [-6.35, 1.62, -1.95], lookAt: [-6.7, 1.3, -5.6], lookPhone: [-6.0, 1.25, -5.4], glance: [-10.5, -5.1], glancePhone: [-10.5, -3.3],
@@ -94,7 +97,7 @@ export function buildAptActs(c: Content): AptAct[] {
   });
   const fun = ch('fundamentals');
   acts.push({
-    key: 'skills', room: 'study', act: 'STUDY ROOM', cart: 'Level 1 Tech Stack', heading: 'Study room', sub: 'My tech stack', roomLine: 'My tech stack, and where I used it',
+    key: 'skills', room: 'study', act: 'STUDY ROOM', cart: 'Tech stack', heading: 'Study room', sub: 'My tech stack', roomLine: 'My tech stack, and where I used it',
     color: '#22d3ee', sky: 'dusk', spot: 'skills', screen: 'rpg', level: 3, achievement: 'Skill Tree Unlocked', stop: 'Tech stack',
     at: [2.4, -6.35], look: 'camera', bubbleLeft: true, pose: 'point', bubble: 'Every key here is something I build with.',
     cam: [-0.45, 1.62, -4.65], lookAt: [3.4, 1.6, -4.95], lookPhone: [3.4, 1.6, -4.72], camPhone: [-2.4, 1.62, -4.4],
@@ -110,7 +113,7 @@ export function buildAptActs(c: Content): AptAct[] {
   if (work) {
     const sections = parseDetails(work.details);
     acts.push({
-      key: 'experience', room: 'lab', act: 'PROJECT ROOM', cart: `Campaign ${work.title}`, heading: 'Project room', sub: 'Experience', roomLine,
+      key: 'experience', room: 'lab', act: 'PROJECT ROOM', cart: work.title, heading: 'Project room', sub: 'Experience', roomLine,
       color: work.color || '#5aa9ff', sky: 'night', spot: 'experience', screen: 'boss', level: 4, achievement: 'Real World Unlocked', stop: 'Experience',
       at: [10.05, -2.5], look: 'camera', pose: 'talk', bubble: '',
       cam: [6.8, 1.68, -3.9], lookAt: [10.3, 1.76, -3.9], camPhone: [6.2, 1.68, -3.9],
@@ -124,7 +127,7 @@ export function buildAptActs(c: Content): AptAct[] {
     const sections = parseDetails(x.details), links = linksOf(x);
     const { x: X, k, z: Z } = station(i, projects.length);
     acts.push({
-      key: `project:${i}`, room: 'lab', act: 'PROJECT ROOM', cart: `Boss Fight ${x.title}`, heading: i === 0 && !work ? 'Project room' : x.title, sub: `Project ${i + 1} of ${projects.length}`,
+      key: `project:${i}`, room: 'lab', act: 'PROJECT ROOM', cart: x.title, heading: i === 0 && !work ? 'Project room' : x.title, sub: `Project ${i + 1} of ${projects.length}`,
       roomLine,
       color: x.color || '#ef4444', sky: i < 2 ? 'late' : 'midnight', spot: `poster:${i}`, screen: 'boss', level: 4 + Math.min(i, 2), achievement: `Boss Defeated: ${x.title}`, stop: x.title,
       at: [X + 1.0 * k, -6.45], look: `poster:${i}`, pose: i % 2 ? 'talk' : 'point', bubble: i === 0 ? 'My projects live here. Each one fixes a real problem.' : x.subtitle,
@@ -136,7 +139,7 @@ export function buildAptActs(c: Content): AptAct[] {
     });
   });
   if (c.gameOver?.body) acts.push({
-    key: 'gameover', room: 'lab', screenId: 'lab', act: 'PROJECT ROOM', cart: 'Glitched', heading: 'Game over', sub: 'What failed, and what it taught me', roomLine: 'What failed, and what it taught me',
+    key: 'gameover', room: 'lab', screenId: 'lab', act: 'PROJECT ROOM', cart: 'What failed', heading: 'Game over', sub: 'What failed, and what it taught me', roomLine: 'What failed, and what it taught me',
     color: '#ff2d55', sky: 'midnight', spot: 'labscreen', screen: 'glitch', level: 7, achievement: 'Respawned', stop: 'Game over',
     at: [4.4, -5.9], look: 'camera', pose: 'talk', bubble: 'Not every run is a win. This one taught me the most.',
     cam: [6.6, 1.62, -4.4], lookAt: [3.6, 1.65, -4.4],
@@ -144,7 +147,7 @@ export function buildAptActs(c: Content): AptAct[] {
     steps: [{ label: 'The story', blocks: c.gameOver.body.split(/\n{2,}/).map(p) }],
   });
   if (c.beyond?.visible !== false) acts.push({
-    key: 'coop', room: 'trophy', screenId: 'trophy', act: 'LEADERSHIP ROOM', cart: 'Level 8 Co-op', heading: 'Leadership room', sub: 'Leading teams', roomLine: 'Teams and events I help run',
+    key: 'coop', room: 'trophy', screenId: 'trophy', act: 'LEADERSHIP ROOM', cart: 'Leadership', heading: 'Leadership room', sub: 'Leading teams', roomLine: 'Teams and events I help run',
     color: '#facc15', sky: 'midnight', spot: 'trophies', screen: 'lobby', level: 8, achievement: 'Team Player', stop: 'Leadership',
     at: [6.08, 5.85], look: 'camera', pose: 'talk', bubble: 'Building alone is fun. Teams ship bigger things.',
     cam: [7.25, 1.62, 3.3], lookAt: [7.1, 1.5, 6.95], camPhone: [7.1, 1.62, 2.75], lookPhone: [7, 1.5, 6.95],
@@ -152,7 +155,7 @@ export function buildAptActs(c: Content): AptAct[] {
     steps: [{ label: 'Why', blocks: [p(c.beyond.body)] }, ...(c.beyond.items.length ? [{ label: 'What I run', blocks: [{ t: 'pairs' as const, items: c.beyond.items.slice(0, 6).map((x) => ({ name: x.role, text: x.org })) }] }] : [])],
   });
   if (c.github?.visible !== false) acts.push({
-    key: 'live', room: 'server', act: 'GITHUB ROOM', cart: 'Level 9 Live Server', heading: 'GitHub room', sub: 'Live from GitHub', roomLine: 'My contribution graph, live from GitHub',
+    key: 'live', room: 'server', act: 'GITHUB ROOM', cart: 'GitHub', heading: 'GitHub room', sub: 'Live from GitHub', roomLine: 'My contribution graph, live from GitHub',
     color: '#22c55e', sky: 'deep', spot: 'monitorwall', screen: 'dashboard', level: 9, achievement: 'Live Server', stop: 'GitHub',
     at: [-1.4, 6.3], look: 'camera', pose: 'talk', bubble: 'This is my real GitHub graph. It updates itself.',
     cam: [0.1, 1.64, 3.0], lookAt: [0, 1.66, 7.1], camPhone: [0, 1.64, 1.85],
@@ -161,7 +164,7 @@ export function buildAptActs(c: Content): AptAct[] {
   });
   const end = c.chapters.find((x) => x.place === 'end');
   acts.push({
-    key: 'player2', room: 'living', act: 'CONTACT ROOM', cart: 'Player 2 Insert Coin', heading: 'Contact room', sub: 'Resume and links', roomLine: 'My resume, and every way to reach me',
+    key: 'player2', room: 'living', act: 'CONTACT ROOM', cart: 'Contact me', heading: 'Contact room', sub: 'Resume and links', roomLine: 'My resume, and every way to reach me',
     color: '#ffd28a', sky: 'sunrise', spot: 'contact', screen: 'player2', level: 9, achievement: 'Tour Complete 100%', stop: 'Resume and contact',
     at: [-3.98, 5.85], look: 'camera', pose: 'talk', bubble: 'Take my resume, or click any plaque to reach me.',
     cam: [-7.05, 1.62, 4.35], lookAt: [-3.6, 1.55, 4.8], lookPhone: [-3.6, 1.55, 4.6], camPhone: [-7.95, 1.62, 4.5],
