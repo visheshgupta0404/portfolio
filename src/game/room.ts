@@ -172,8 +172,7 @@ export function buildGameRoom(scene: Scene, c: Content, acts: Act[]): GameRoom {
   drawClock();
   rbox(0.84, 0.34, 0.05, black, -6.15, 3.35, -4.97, 0.02);
   plane(0.78, 0.29, new MeshBasicMaterial({ map: clockTex, color: new Color(1.6, 1.6, 1.6) }), -6.15, 3.35, -4.94);
-  const cal = plane(0.6, 0.72, std({ map: T.calendar(), rough: 0.9 }), -6.15, 2.45, -4.98);
-  click('calendar', cal, 'My timeline');
+  plane(0.6, 0.72, std({ map: T.calendar(), rough: 0.9 }), -6.15, 2.45, -4.98);
   const fridge = new Group(); fridge.position.set(-6.35, 0, -4.45); g.add(fridge);
   rbox(0.6, 0.9, 0.58, std({ color: '#e9ebf0', rough: 0.35 }), 0, 0.45, 0, 0.04, fridge);
   rbox(0.03, 0.3, 0.03, metal, 0.22, 0.55, 0.3, 0.01, fridge);

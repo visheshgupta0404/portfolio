@@ -41,17 +41,6 @@ dialog.a-panel p { margin: 0 0 14px; color: #b7c0d1; }
 .a-panel-list { display: grid; gap: 8px; }
 .a-panel-list button { text-align: left; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: inherit; font: 600 14px Inter, "Segoe UI", sans-serif; cursor: pointer; }
 .a-panel-list button:hover, .a-panel-list button:focus-visible { border-color: var(--act); }
-/* the timeline: one line with a coloured dot per step, in the colours of the hallway frames */
-.a-time { list-style: none; margin: 18px 0 0; padding: 0; }
-.a-time li { --dot: #f59e0b; position: relative; padding: 0 0 18px 28px; }
-.a-time li:nth-child(6n+2) { --dot: #a78bfa; } .a-time li:nth-child(6n+3) { --dot: #22d3ee; } .a-time li:nth-child(6n+4) { --dot: #f87171; } .a-time li:nth-child(6n+5) { --dot: #22c55e; } .a-time li:nth-child(6n) { --dot: #ffd28a; }
-.a-time li:last-child { padding-bottom: 0; }
-.a-time li::before { content: ''; position: absolute; left: 3px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--dot); }
-.a-time li:not(:last-child)::after { content: ''; position: absolute; left: 8px; top: 22px; bottom: 2px; width: 2px; border-radius: 1px; background: rgba(255,255,255,.16); }
-.a-time-y { display: block; margin-bottom: 4px; font: 700 12px Inter, "Segoe UI", sans-serif; letter-spacing: .08em; color: var(--dot); }
-.a-time-t { font: 600 16px/1.4 Inter, "Segoe UI", sans-serif; color: #e8ecf4; }
-button.a-time-t { padding: 2px 0; border: 0; background: none; text-align: left; cursor: pointer; outline-offset: 1px; }
-button.a-time-t:hover, button.a-time-t:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
 .a-panel-x { position: absolute; top: 10px; right: 14px; background: none; border: 0; color: #8a93a6; font-size: 26px; cursor: pointer; }
 
 /* terminal + Guess the Stack dialogs (shared modules from the classic site) */
