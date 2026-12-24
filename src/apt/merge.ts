@@ -1,5 +1,5 @@
-import { BufferAttribute, BufferGeometry, Color, FrontSide, Matrix4, Mesh, MeshStandardMaterial, type Material, type Object3D } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BufferAttribute, Color, FrontSide, Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry, type Material, type Object3D } from 'three';
+import { fuse } from './solids';
 
 /**
  * Draw-call diet: inside one room, every static mesh that shares a material (and shadow flags)
@@ -32,17 +32,7 @@ export function mergeStatic(room: Object3D, keep: Set<Object3D>): { before: numb
   let merged = 0;
   for (const list of groups.values()) {
     if (list.length < 2) continue;
-    const geos = list.map((m) => {
-      let g = (m.geometry as BufferGeometry).clone();
-      if (g.index) g = g.toNonIndexed();
-      for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
-      g.morphAttributes = {};
-      return g.applyMatrix4(new Matrix4().multiplyMatrices(inv, m.matrixWorld));
-    });
-    const geo = mergeGeometries(geos, false);
-    geos.forEach((g) => g.dispose());
-    if (!geo) continue;
-    const one = new Mesh(geo, list[0].material);
+    const one = new Mesh(fuse(list.map((m) => ({ g: m.geometry, m: new Matrix4().multiplyMatrices(inv, m.matrixWorld) }))), list[0].material);
     one.castShadow = list[0].castShadow; one.receiveShadow = list[0].receiveShadow;
     one.name = 'merged';
     for (const m of list) m.removeFromParent();
@@ -88,17 +78,14 @@ export function mergePlain(root: Object3D, keep: Set<Object3D>, special: Set<Mat
   let gone = 0, mine: MeshStandardMaterial | null = null; const c = new Color();
   for (const list of groups.values()) {
     if (list.length < 2) continue;
-    const geo = mergeGeometries(list.map((m) => {
-      const src = m.geometry as BufferGeometry, mat = m.material as MeshStandardMaterial, n = src.attributes.position.count, g = new BufferGeometry();
-      g.setAttribute('position', src.attributes.position.clone()); g.setAttribute('normal', src.attributes.normal.clone());
-      const col = new Uint8Array(n * 3), feel = new Uint8Array(n * 2); c.copy(mat.color);
-      // stored like the square root, so the dark tones keep their steps
-      const q = [c.r, c.g, c.b].map((v) => Math.round(Math.sqrt(Math.min(1, v)) * 255)); for (let i = 0; i < n; i++) { col.set(q, i * 3); feel[i * 2] = Math.round(mat.roughness * 255); feel[i * 2 + 1] = Math.round(mat.metalness * 255); }
-      g.setAttribute('color', new BufferAttribute(col, 3, true)); g.setAttribute('feel', new BufferAttribute(feel, 2, true));
-      g.setIndex(src.index ? src.index.clone() : new BufferAttribute(Uint32Array.from({ length: n }, (_, i) => i), 1));
-      return g.applyMatrix4(new Matrix4().multiplyMatrices(inv, m.matrixWorld));
-    }), false);
-    if (!geo) continue;
+    const geo = fuse(list.map((m) => ({ g: m.geometry, m: new Matrix4().multiplyMatrices(inv, m.matrixWorld) })), false);
+    const points = geo.attributes.position.count, col = new Uint8Array(points * 3), feel = new Uint8Array(points * 2); let at = 0;
+    for (const m of list) {
+      const mat = m.material as MeshStandardMaterial, n = m.geometry.attributes.position.count, r = Math.round(mat.roughness * 255), metal = Math.round(mat.metalness * 255); c.copy(mat.color);
+      const [x, y, z] = [c.r, c.g, c.b].map((v) => Math.round(Math.sqrt(Math.min(1, v)) * 255));   // stored like the square root, so the dark tones keep their steps
+      for (const end = at + n; at < end; at++) { col[at * 3] = x; col[at * 3 + 1] = y; col[at * 3 + 2] = z; feel[at * 2] = r; feel[at * 2 + 1] = metal; }
+    }
+    geo.setAttribute('color', new BufferAttribute(col, 3, true)); geo.setAttribute('feel', new BufferAttribute(feel, 2, true));
     const one = new Mesh(geo, own ? (mine ??= plainMaterial()) : (everywhere ??= plainMaterial()));
     one.castShadow = list[0].castShadow; one.receiveShadow = list[0].receiveShadow; one.name = 'plain';
     for (const m of list) m.removeFromParent();

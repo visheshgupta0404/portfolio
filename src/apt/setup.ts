@@ -1,5 +1,5 @@
 import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry, type Material, type Object3D, type Texture } from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { boxShape, planeShape, roundedShape } from './solids';
 import * as T from '../game/textures';
 import { cable, cushion, joined, keycaps, leaves, loft, outline, placed, turned, upright } from './craft';
 
@@ -9,7 +9,7 @@ export interface Kit { led: MeshStandardMaterial; black: Material; metal: Materi
 
 const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
 const std = (color: string, rough = 0.6, metal = 0, map: Texture | null = null) => new MeshStandardMaterial({ color, roughness: rough, metalness: metal, map });
-const freshRounded = (w: number, h: number, d: number, r = 0.006, seg = 2) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2.05, h / 2.05, d / 2.05));
+const freshRounded = (w: number, h: number, d: number, r = 0.006, seg = 2) => roundedShape(w, h, d, seg, Math.min(r, w / 2.05, h / 2.05, d / 2.05));
 /** The same box is only worked out once. */
 const boxes = new Map<string, BufferGeometry>();
 const rounded = (w: number, h: number, d: number, r = 0.006, seg = 2): BufferGeometry => { const k = `${w},${h},${d},${r},${seg}`; let g = boxes.get(k); if (!g) boxes.set(k, g = freshRounded(w, h, d, r, seg)); return g; };
@@ -27,9 +27,9 @@ const dark = () => new MeshBasicMaterial({ map: softTex(), color: '#000000', tra
 let darkM: MeshBasicMaterial | null = null;
 /** The soft shadow every object leaves where it touches the floor or a shelf. */
 export const contact = (parent: Object3D, x: number, y: number, z: number, w: number, d: number) => {
-  const p = new Mesh(new PlaneGeometry(w, d), darkM ??= dark()); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.renderOrder = 1; p.raycast = () => {}; parent.add(p); return p;
+  const p = new Mesh(planeShape(w, d), darkM ??= dark()); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.renderOrder = 1; p.raycast = () => {}; parent.add(p); return p;
 };
-const flat = (parent: Object3D, m: Material, x: number, y: number, z: number, w: number, d: number) => { const p = new Mesh(new PlaneGeometry(w, d), m); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.renderOrder = 2; p.raycast = () => {}; parent.add(p); return p; };
+const flat = (parent: Object3D, m: Material, x: number, y: number, z: number, w: number, d: number) => { const p = new Mesh(planeShape(w, d), m); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.renderOrder = 2; p.raycast = () => {}; parent.add(p); return p; };
 
 // ---------- plants ----------
 let leafM: MeshStandardMaterial | null = null, stemM: MeshStandardMaterial | null = null, soilM: MeshStandardMaterial | null = null;
@@ -139,7 +139,7 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
     contact(parent, DX + s * 1.10, 0.008, Z0, 0.36, 1.15);
   }
   put(rounded(2.1, 0.05, 0.07, 0.008), black, DX, 0.72, Z0 - 0.16, parent); put(rounded(1.5, 0.012, 0.16, 0.004), black, DX, 0.655, Z0 - 0.30, parent);
-  put(new BoxGeometry(2.66, 0.010, 0.012), led, DX, TOP - 0.040, Z0 + 0.405, parent, false);   // light strip under the front edge
+  put(boxShape(2.66, 0.010, 0.012), led, DX, TOP - 0.040, Z0 + 0.405, parent, false);   // light strip under the front edge
   contact(parent, DX, 0.007, Z0, 3.2, 1.35);
   // desk mat: contour lines, a sewn edge
   const mat = T.tex(1536, 640, (g, w, h) => {
@@ -171,21 +171,21 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
     });
   });
   const kb = new Group(); kb.position.set(DX - 0.03, TOP + 0.006, -6.452); kb.rotation.x = 0.055; parent.add(kb);
-  put(rounded(W + 0.014, 0.017, D + 0.014, 0.006, 3), alu, 0, 0.009, 0, kb); put(new BoxGeometry(W + 0.002, 0.002, D + 0.002), led, 0, 0.0178, 0, kb, false);
+  put(rounded(W + 0.014, 0.017, D + 0.014, 0.006, 3), alu, 0, 0.009, 0, kb); put(boxShape(W + 0.002, 0.002, D + 0.002), led, 0, 0.0178, 0, kb, false);
   put(keycaps(keys, W, D), new MeshStandardMaterial({ map: caps, roughness: 0.62 }), 0, 0.0195, 0, kb, false);
   put(turned([[0, 0], [0.0085, 0], [0.0085, 0.012], [0.0072, 0.0135], [0, 0.0135]], 24), alu, 7.35 * U, 0.018, -2.6 * U, kb, false);
   put(cable([[0.03, 0.01, -D / 2], [0.05, 0.012, -0.13], [0.02, 0.006, -0.22], [0.08, 0.004, -0.38]], 0.0026, 20), rubber, 0, 0, 0, kb, false);
   // mouse: a palm-shaped shell, split buttons, wheel, light line
   const mouse = new Group(); mouse.position.set(DX + 0.37, TOP + 0.005, -6.450); mouse.rotation.y = -0.10; parent.add(mouse);
   put(cushion({ w: 0.066, d: 0.122, h: 0.026, p: 3, edge: 0.020, crown: 0.012, n: 36, warp: (v, up) => { const t = v.z / 0.122; v.x *= 1 - 0.14 * Math.exp(-(((t - 0.02) / 0.18) ** 2)); if (up) v.y += Math.max(0, v.y) * 0.5 * Math.exp(-(((t - 0.12) / 0.30) ** 2)); v.y = Math.max(v.y, -0.012); } }), std('#e9e7ee', 0.38), 0, 0.0135, 0, mouse);
-  put(new BoxGeometry(0.0013, 0.004, 0.050), rubber, 0, 0.0308, -0.034, mouse, false).rotation.x = -0.20; put(placed(new CylinderGeometry(0.0085, 0.0085, 0.0065, 18), 0, 0, 0, 0, 0, Math.PI / 2), rubber, 0, 0.0285, -0.034, mouse, false);
+  put(boxShape(0.0013, 0.004, 0.050), rubber, 0, 0.0308, -0.034, mouse, false).rotation.x = -0.20; put(placed(new CylinderGeometry(0.0085, 0.0085, 0.0065, 18), 0, 0, 0, 0, 0, Math.PI / 2), rubber, 0, 0.0285, -0.034, mouse, false);
   put(placed(new TorusGeometry(0.031, 0.0013, 6, 30, Math.PI), 0, 0, 0, Math.PI / 2), led, 0, 0.0105, 0.028, mouse, false);
 
   // ---------- monitors ----------
   const screen = (w: number, h: number, m: Material, x: number, y: number, z: number, ry: number) => {
     const g = new Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g);
     put(rounded(w + 0.016, h + 0.026, 0.014, 0.005, 3), plastic, 0, -0.005, -0.004, g); put(rounded(w * 0.72, h * 0.62, 0.030, 0.012, 3), plastic, 0, -0.01, -0.024, g);
-    put(new PlaneGeometry(w, h), m, 0, 0, 0.0036, g, false); put(new BoxGeometry(w + 0.004, 0.0016, 0.0012), alu, 0, -h / 2 - 0.0085, 0.0034, g, false); put(new BoxGeometry(0.010, 0.0018, 0.0014), led, w / 2 - 0.03, -h / 2 - 0.0135, 0.0034, g, false);
+    put(planeShape(w, h), m, 0, 0, 0.0036, g, false); put(boxShape(w + 0.004, 0.0016, 0.0012), alu, 0, -h / 2 - 0.0085, 0.0034, g, false); put(boxShape(0.010, 0.0018, 0.0014), led, w / 2 - 0.03, -h / 2 - 0.0135, 0.0034, g, false);
     return g;
   };
   const main = screen(1.10, 0.619, art.main, DX, 1.285, -6.955, 0);
@@ -193,7 +193,7 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
   put(loft([0, 0.5, 1].map((u) => outline(20, 0.075 - 0.012 * u, 0.026, 5).map((v) => new Vector3(v.x, TOP + 0.012 + u * 0.40, -7.03 + v.z + u * 0.03)))), alu, 0, 0, 0, parent).position.x = DX;
   put(rounded(0.30, 0.012, 0.21, 0.006, 3), alu, DX, TOP + 0.006, -7.0, parent); contact(parent, DX, TOP + 0.0015, -6.98, 0.46, 0.34);
   // a light bar on top of it, and the pool of light it makes
-  put(placed(new CylinderGeometry(0.0115, 0.0115, 0.46, 18), 0, 0, 0, 0, 0, Math.PI / 2), black, 0, 0.331, 0.022, main); put(new BoxGeometry(0.42, 0.003, 0.006), new MeshBasicMaterial({ color: new Color('#fff0d8').multiplyScalar(1.5) }), 0, 0.3205, 0.026, main, false); put(rounded(0.05, 0.034, 0.036, 0.006), black, 0, 0.322, -0.004, main);
+  put(placed(new CylinderGeometry(0.0115, 0.0115, 0.46, 18), 0, 0, 0, 0, 0, Math.PI / 2), black, 0, 0.331, 0.022, main); put(boxShape(0.42, 0.003, 0.006), new MeshBasicMaterial({ color: new Color('#fff0d8').multiplyScalar(1.5) }), 0, 0.3205, 0.026, main, false); put(rounded(0.05, 0.034, 0.036, 0.006), black, 0, 0.322, -0.004, main);
   // the side ones on jointed arms clamped to the desk
   for (const [s, m] of [[-1, art.code], [1, art.status]] as const) {
     const x = DX + s * 1.075, ry = -s * 0.42, z = -6.86; screen(0.89, 0.50, m, x, 1.30, z, ry);
@@ -261,12 +261,12 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
     chip(60, 40, 130, 330); chip(210, 40, 330, 80); chip(430, 520, 250, 160); chip(80, 520, 300, 46); chip(80, 640, 300, 46); for (let i = 0; i < 12; i++) chip(206 + i * 27, 126, 18, 26, '#596072'); for (let i = 0; i < 8; i++) { g.fillStyle = '#8d96aa'; g.beginPath(); g.arc(620 + (i % 2) * 46, 380 + (i >> 1) * 32, 11, 0, 7); g.fill(); }
     g.fillStyle = '#aab6d8'; g.font = `800 34px ${FONT}`; g.fillText('VG · Z99', 455, 606);
   });
-  const boardP = put(new PlaneGeometry(0.29, 0.31), new MeshStandardMaterial({ map: board, roughness: 0.5, metalness: 0.3, emissive: '#ffffff', emissiveMap: board, emissiveIntensity: 0.40 }), -0.108, 0.285, -0.062, box, false); boardP.rotation.y = Math.PI / 2;
+  const boardP = put(planeShape(0.29, 0.31), new MeshStandardMaterial({ map: board, roughness: 0.5, metalness: 0.3, emissive: '#ffffff', emissiveMap: board, emissiveIntensity: 0.40 }), -0.108, 0.285, -0.062, box, false); boardP.rotation.y = Math.PI / 2;
   // memory, graphics card, cooler with its little display
-  for (let i = 0; i < 4; i++) { put(new BoxGeometry(0.034, 0.105, 0.005), inner, -0.088, 0.335, 0.012 + i * 0.012, box, false); put(new BoxGeometry(0.007, 0.105, 0.0055), led, -0.069, 0.335, 0.012 + i * 0.012, box, false); }
-  put(rounded(0.125, 0.042, 0.275, 0.008, 3), std('#d8dae2', 0.32, 0.5), -0.035, 0.193, -0.062, box); put(rounded(0.118, 0.006, 0.262, 0.002), plastic, -0.035, 0.2165, -0.062, box, false); put(new BoxGeometry(0.002, 0.006, 0.235), led, 0.0285, 0.196, -0.062, box, false);
+  for (let i = 0; i < 4; i++) { put(boxShape(0.034, 0.105, 0.005), inner, -0.088, 0.335, 0.012 + i * 0.012, box, false); put(boxShape(0.007, 0.105, 0.0055), led, -0.069, 0.335, 0.012 + i * 0.012, box, false); }
+  put(rounded(0.125, 0.042, 0.275, 0.008, 3), std('#d8dae2', 0.32, 0.5), -0.035, 0.193, -0.062, box); put(rounded(0.118, 0.006, 0.262, 0.002), plastic, -0.035, 0.2165, -0.062, box, false); put(boxShape(0.002, 0.006, 0.235), led, 0.0285, 0.196, -0.062, box, false);
   const face = T.tex(256, 256, (g, w) => { g.fillStyle = '#05060a'; g.fillRect(0, 0, w, w); g.lineWidth = 16; g.strokeStyle = '#2a2350'; g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke(); g.strokeStyle = '#a78bfa'; g.beginPath(); g.arc(128, 128, 104, 2.4, 5.4); g.stroke(); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = `800 84px ${FONT}`; g.fillText('42°', 134, 150); g.fillStyle = '#b9a8ff'; g.font = `700 28px ${FONT}`; g.fillText('CPU', 128, 190); });
-  put(placed(new CylinderGeometry(0.036, 0.038, 0.045, 30), 0, 0, 0, 0, 0, Math.PI / 2), plastic, -0.082, 0.335, -0.070, box); const lcd = put(new PlaneGeometry(0.058, 0.058), new MeshBasicMaterial({ map: face }), -0.0585, 0.335, -0.070, box, false); lcd.rotation.y = Math.PI / 2;
+  put(placed(new CylinderGeometry(0.036, 0.038, 0.045, 30), 0, 0, 0, 0, 0, Math.PI / 2), plastic, -0.082, 0.335, -0.070, box); const lcd = put(planeShape(0.058, 0.058), new MeshBasicMaterial({ map: face }), -0.0585, 0.335, -0.070, box, false); lcd.rotation.y = Math.PI / 2;
   for (const s of [0, 1]) put(cable([[-0.070, 0.352, -0.098 - s * 0.006], [-0.030 + s * 0.012, 0.375, -0.125 - s * 0.012], [-0.025 + s * 0.012, 0.415, -0.110 - s * 0.012], [-0.050, 0.448, -0.080 - s * 0.012]], 0.0062, 14), rubber, 0, 0, 0, box, false);
   put(rounded(0.13, 0.026, 0.30, 0.004), inner, -0.045, 0.448, -0.02, box);
   for (let i = 0; i < 5; i++) put(cable([[-0.10, 0.205, 0.060 + i * 0.006], [-0.030, 0.190, 0.085 + i * 0.006], [0.0, 0.140, 0.080 + i * 0.006], [-0.01, 0.095, 0.070 + i * 0.006]], 0.0024, 10), i % 2 ? pinkCable : whiteCable, 0, 0, 0, box, false);
@@ -277,7 +277,7 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
     const f = new Group(); f.position.set(-0.070, 0.165 + i * 0.125, 0.155); f.rotation.y = Math.PI / 2; box.add(f);
     put(new TorusGeometry(0.058, 0.0045, 6, 40), plastic, 0, 0, 0, f, false); put(ringG, led, 0, 0, 0.004, f, false); const b = put(blades, fanM, 0, 0, 0, f, false); fans.push(b);
   }
-  put(new PlaneGeometry(CD - 0.02, CH - 0.02), glass, CW / 2 - 0.004, CH / 2, 0, box, false).rotation.y = Math.PI / 2; put(new PlaneGeometry(CW - 0.02, CH - 0.02), glass, 0, CH / 2, CD / 2 - 0.004, box, false);
+  put(planeShape(CD - 0.02, CH - 0.02), glass, CW / 2 - 0.004, CH / 2, 0, box, false).rotation.y = Math.PI / 2; put(planeShape(CW - 0.02, CH - 0.02), glass, 0, CH / 2, CD / 2 - 0.004, box, false);
   put(new CylinderGeometry(0.008, 0.008, 0.004, 16), led, 0.07, CH + 0.010, 0.17, box, false);
   put(cable([[DX - 1.75, 0.60, -7.0], [DX - 1.45, 0.42, -7.08], [DX - 1.15, 0.52, -7.08], [DX - 0.9, 0.66, -7.05]], 0.006, 24), rubber, 0, 0, 0, parent, false); put(cable([[DX - 1.75, 0.56, -7.02], [DX - 1.40, 0.34, -7.09], [DX - 1.05, 0.48, -7.09], [DX - 0.8, 0.66, -7.05]], 0.0045, 24), rubber, 0, 0, 0, parent, false);
   return { main, can, pc, fans, blobs };
@@ -301,7 +301,7 @@ function books(put: Put, parent: Object3D, x: number, y: number, z: number, list
   list.forEach((b, i) => {
     const d = 0.155 + (i % 3) * 0.012, g = freshRounded(b.w, b.h, d, 0.004, 2), uv = g.attributes.uv, p = g.attributes.position, lean = leanLast && i === list.length - 1 ? 0.16 : 0;
     for (let q = 0; q < uv.count; q++) uv.setXY(q, (i + 0.5 + (p.getX(q) / b.w) * 0.94) / list.length, 0.5 + (p.getY(q) / b.h) * 0.98);
-    covers.push(placed(g, at + b.w / 2 + lean * b.h * 0.5, y + b.h / 2 - (lean ? 0.002 : 0), z - (i % 2) * 0.006, 0, 0, lean)); pages.push(placed(new BoxGeometry(b.w * 0.72, 0.004, d - 0.012), at + b.w / 2 + lean * b.h * 0.05, y + b.h + 0.0005, z, 0, 0, lean)); at += b.w + 0.0015;
+    covers.push(placed(g, at + b.w / 2 + lean * b.h * 0.5, y + b.h / 2 - (lean ? 0.002 : 0), z - (i % 2) * 0.006, 0, 0, lean)); pages.push(placed(boxShape(b.w * 0.72, 0.004, d - 0.012), at + b.w / 2 + lean * b.h * 0.05, y + b.h + 0.0005, z, 0, 0, lean)); at += b.w + 0.0015;
   });
   put(joined(covers), cover, 0, 0, 0, parent); put(joined(pages), paper, 0, 0, 0, parent, false);
   return at - x;
@@ -318,15 +318,15 @@ export function buildShelf(k: Kit, parent: Object3D): { slot: Vector3 } {
     S.boards.slice(0, 5).forEach((y, i) => { const y0 = (1 - (S.boards[i + 1] - 0.02) / top) * h, y1 = (1 - y / top) * h, gr = q.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, 'rgba(255,196,120,.85)'); gr.addColorStop(0.25, 'rgba(255,176,96,.42)'); gr.addColorStop(1, 'rgba(255,160,80,.05)'); q.fillStyle = gr; q.fillRect(0, y0, w, y1 - y0); });
   });
   const inM = new MeshStandardMaterial({ map: inside, roughness: 0.75, emissive: '#ffffff', emissiveMap: inside, emissiveIntensity: 0.42 });
-  put(new PlaneGeometry(W - 0.05, top), inM, 0, top / 2, -D / 2 + 0.008, g, false);
-  const strip = new MeshBasicMaterial({ color: new Color('#ffcf8f').multiplyScalar(1.5) }); for (let i = 1; i < 6; i++) put(new BoxGeometry(W - 0.09, 0.006, 0.010), strip, 0, S.boards[i] - 0.028, -D / 2 + 0.030, g, false);
+  put(planeShape(W - 0.05, top), inM, 0, top / 2, -D / 2 + 0.008, g, false);
+  const strip = new MeshBasicMaterial({ color: new Color('#ffcf8f').multiplyScalar(1.5) }); for (let i = 1; i < 6; i++) put(boxShape(W - 0.09, 0.006, 0.010), strip, 0, S.boards[i] - 0.028, -D / 2 + 0.030, g, false);
   // cabinet: two doors with a gap, brass pulls, plinth
   for (const s of [-1, 1]) { put(rounded(W / 2 - 0.036, 0.455, 0.020, 0.005), walnut, s * (W / 4 - 0.006), 0.315, D / 2 - 0.004, g); put(placed(new CylinderGeometry(0.0055, 0.0055, 0.15, 12), 0, 0, 0), brass, s * 0.045, 0.40, D / 2 + 0.022, g); for (const y of [0.34, 0.46]) put(placed(new CylinderGeometry(0.004, 0.004, 0.022, 8), 0, 0, 0, Math.PI / 2), brass, s * 0.045, y, D / 2 + 0.012, g, false); }
   put(rounded(W - 0.08, 0.07, D - 0.05, 0.004), black, 0, 0.035, 0, g); contact(parent, S.x, 0.008, S.z + 0.05, W * 1.35, 0.95);
 
   // row 0: a small console (cartridges plug in here), a controller, vinyl-size box
   const con = new Group(); con.position.set(-0.05, S.boards[0], 0.0); g.add(con);
-  put(rounded(0.36, 0.050, 0.22, 0.014, 4), std('#e8e5ee', 0.38), 0, 0.031, 0, con); put(rounded(0.362, 0.010, 0.222, 0.004), matte, 0, 0.031, 0, con); put(rounded(0.20, 0.010, 0.052, 0.004), matte, 0, 0.057, -0.03, con); put(new BoxGeometry(0.11, 0.0035, 0.002), led, -0.08, 0.042, 0.1105, con, false);
+  put(rounded(0.36, 0.050, 0.22, 0.014, 4), std('#e8e5ee', 0.38), 0, 0.031, 0, con); put(rounded(0.362, 0.010, 0.222, 0.004), matte, 0, 0.031, 0, con); put(rounded(0.20, 0.010, 0.052, 0.004), matte, 0, 0.057, -0.03, con); put(boxShape(0.11, 0.0035, 0.002), led, -0.08, 0.042, 0.1105, con, false);
   for (const x of [0.10, 0.135]) put(turned([[0, 0], [0.011, 0], [0.011, 0.004], [0, 0.005]], 18), std('#8b5cf6', 0.45), x, 0.056, 0.065, con, false); contact(g, -0.05, S.boards[0] + 0.002, 0, 0.52, 0.34);
   const pad = new Group(); pad.position.set(0.34, S.boards[0] + 0.024, 0.045); pad.rotation.set(0.16, -0.45, 0); g.add(pad);
   put(cushion({ w: 0.150, d: 0.098, h: 0.028, p: 2.6, edge: 0.014, crown: 0.006, n: 48, warp: (v) => { const u = Math.abs(v.x) / 0.075; if (v.z > 0) v.z *= 0.45 + 1.15 * Math.max(0, u - 0.30); v.y -= 0.010 * Math.max(0, v.z / 0.05) * u; } }), std('#2a2b33', 0.5), 0, 0, 0, pad);
@@ -352,10 +352,10 @@ export function buildShelf(k: Kit, parent: Object3D): { slot: Vector3 } {
 /** Vertical wooden slats on dark felt: the wall behind the desk, washed from below by the light strip. */
 export function slatWall(k: Kit, parent: Object3D, x0: number, x1: number, y0: number, y1: number, z: number, glow = 0.86) {
   const { put, walnut, led } = k, slats: BufferGeometry[] = [], step = 0.058, w = x1 - x0;
-  put(new PlaneGeometry(w, y1 - y0), std('#0c0b10', 1), (x0 + x1) / 2, (y0 + y1) / 2, z + 0.002, parent, false);
+  put(planeShape(w, y1 - y0), std('#0c0b10', 1), (x0 + x1) / 2, (y0 + y1) / 2, z + 0.002, parent, false);
   for (let x = x0 + step / 2; x < x1; x += step) { const g = new BoxGeometry(0.036, y1 - y0, 0.022), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * 1.6 + x * 3.1, (x * 7.7) % 1 + uv.getX(i) * 0.06); slats.push(placed(g, x, (y0 + y1) / 2, z + 0.013)); }
   put(joined(slats), walnut, 0, 0, 0, parent); put(rounded(w + 0.02, 0.018, 0.034, 0.004), walnut, (x0 + x1) / 2, y1 + 0.008, z + 0.017, parent);
-  put(new BoxGeometry(w * 0.80, 0.012, 0.012), led, (x0 + x1) / 2, glow, z + 0.036, parent, false);
+  put(boxShape(w * 0.80, 0.012, 0.012), led, (x0 + x1) / 2, glow, z + 0.036, parent, false);
 }
 /** Curtains: cloth in soft folds, hung from a rail. */
 export function curtain(k: Kit, parent: Object3D, z0: number, z1: number, x: number, y0: number, y1: number, color: string) {
@@ -368,7 +368,7 @@ export function curtain(k: Kit, parent: Object3D, z0: number, z1: number, x: num
 let fall: Texture | null = null;
 export function wash(parent: Object3D, color: string, k: number, x: number, z: number, len: number, ry: number, y = 3.1, h = 1.1) {
   fall ??= T.tex(64, 256, (g, w, hh) => { g.clearRect(0, 0, w, hh); const gr = g.createLinearGradient(0, 0, 0, hh); for (let i = 0; i <= 10; i++) { const q = i / 10; gr.addColorStop(q, `rgba(255,255,255,${((1 - q) ** 2.4).toFixed(3)})`); } g.fillStyle = gr; g.fillRect(0, 0, w, hh); });
-  const p = new Mesh(new PlaneGeometry(len, Math.abs(h)), new MeshBasicMaterial({ map: fall, color: new Color(color).multiplyScalar(k), transparent: true, depthWrite: false, blending: AdditiveBlending }));
+  const p = new Mesh(planeShape(len, Math.abs(h)), new MeshBasicMaterial({ map: fall, color: new Color(color).multiplyScalar(k), transparent: true, depthWrite: false, blending: AdditiveBlending }));
   p.position.set(x, y - h / 2, z); p.rotation.set(0, ry, h < 0 ? Math.PI : 0); p.renderOrder = 2; p.raycast = () => {}; parent.add(p); return p;
 }
 
