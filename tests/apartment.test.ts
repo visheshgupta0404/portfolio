@@ -1,7 +1,7 @@
-import { frameStops } from '../src/apt/fit';
+import { fovOf, frameStops } from '../src/apt/fit';
 import { describe, expect, it } from 'vitest';
 import raw from '../public/content.json';
-import { DOORS, ROOMS, doorPoints, roomAt, route } from '../src/apt/layout';
+import { DOORS, ROOMS, WALL_H, WINDOWS, doorPoints, roomAt, route } from '../src/apt/layout';
 import { buildRail, UNIT_S, type Sample } from '../src/apt/rail';
 import { buildAptActs } from '../src/apt/acts';
 import { parseDetails } from '../src/data/casestudy';
@@ -10,6 +10,13 @@ import { calendarStats, monthLabels, parseCalendar } from '../src/data/calendar'
 import { groupSkills, uses } from '../src/apt/stack';
 
 describe('apartment layout', () => {
+  it('keeps every window inside its own wall and clear of the doors', () => {
+    for (const w of WINDOWS) {
+      const r = ROOMS.find((q) => q.id === w.room)!, [lo, hi] = w.axis === 'x' ? [r.x0, r.x1] : [r.z0, r.z1];
+      expect(w.from).toBeGreaterThan(lo); expect(w.to).toBeLessThan(hi); expect(w.y0).toBeGreaterThan(0); expect(w.y1).toBeLessThan(WALL_H);
+      for (const d of DOORS) if (d.axis === w.axis && d.at === w.at) expect(d.c + d.w / 2 < w.from || d.c - d.w / 2 > w.to).toBe(true);
+    }
+  });
   it('rooms tile the floor plan without overlapping centres', () => {
     for (const r of ROOMS) expect(roomAt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2)).toBe(r.id);
     expect(roomAt(20, 0)).toBeNull();
@@ -65,6 +72,15 @@ describe.each([[1536, 730], [1280, 720], [1920, 1080], [1000, 600], [800, 700], 
     expect(wMax).toBeLessThan(95);
     expect(aMax).toBeLessThan(6);
     expect(jMax).toBeLessThan(260);
+  });
+  it('looks out of the big window on the way into the first room, then turns to the host', () => {
+    const w = WINDOWS.find((q) => q.room === 'gaming')!, seg = rail.segs[0], half = Math.atan(Math.tan((fovOf(winW, winH) * Math.PI) / 360) * (winW / winH));
+    let seen = 0;
+    for (let k = 0; k <= 1; k += 0.01) {
+      const s = S(seg.start + seg.walk * k); if (roomAt(s.x, s.z) !== 'gaming') continue;
+      const off = Math.atan2(w.at - s.x, (w.from + w.to) / 2 - s.z) - s.yaw; if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < half) seen++;
+    }
+    expect(seen).toBeGreaterThan(3);
   });
   it('stays clear of every wall and only crosses them through doors', () => {
     for (let i = 0; i <= n; i++) {

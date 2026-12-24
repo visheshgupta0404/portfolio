@@ -33,6 +33,10 @@ export interface AptAct extends Act {
   camPhone?: V3;
   /** A wall picture to show as large as the window allows: its size and centre, and which way it faces. Overrides cam and lookAt. */
   frame?: { w: number; h: number; at: V3; faces: 's' | 'w'; keep?: number };
+  /** Something to look at on the way in (x, z): the big window. */
+  glance?: [number, number];
+  /** The same on upright screens, which see less to the sides. */
+  glancePhone?: [number, number];
   steps: Step[];
   links: { label: string; url: string; primary?: boolean }[];
   /** Project and experience stops: everything, for the full case study. `index` is the wall screen (-1: the experience screen). */
@@ -74,7 +78,7 @@ export function buildAptActs(c: Content): AptAct[] {
     key: 'prologue', room: 'gaming', screenId: 'gaming', act: 'START', cart: `${c.profile.name} Start`, heading: 'About me room', sub: 'Meet your host', roomLine: 'Come in and say hi',
     color: '#8b5cf6', sky: 'sunset', spot: 'desk', screen: 'menu', level: 1, achievement: 'Press Start', stop: 'About me',
     at: [-5.75, -5.25], look: 'camera', pose: 'wave', bubble: `Hey, I'm ${name}. Come on in, I'll show you around.`,
-    cam: [-6.35, 1.62, -1.95], lookAt: [-6.7, 1.3, -5.6], lookPhone: [-6.0, 1.25, -5.4],
+    cam: [-6.35, 1.62, -1.95], lookAt: [-6.7, 1.3, -5.6], lookPhone: [-6.0, 1.25, -5.4], glance: [-10.5, -5.1], glancePhone: [-10.5, -3.3],
     eyebrow: c.profile.headline, title: `Hi, I'm ${c.profile.name}`, body: c.profile.tagline, links: [],
     steps: [
       { label: 'About me', blocks: [p(c.profile.tagline), p(c.profile.openTo)] },
