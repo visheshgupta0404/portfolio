@@ -2,7 +2,7 @@ import type { RoomId } from './layout';
 
 /**
  * Sound for the tour: one soft lo-fi song per room, a wooden door, and key taps while he types.
- * On by default, but browsers allow no sound before the visitor's first click, tap or key; until then nothing plays and nothing is downloaded. Songs: see public/music/README.md.
+ * On by default, but most browsers allow no sound before the visitor's first click, tap or key (see hear.ts); until then nothing plays and nothing is downloaded. Songs: see public/music/README.md.
  */
 export const SONGS: Partial<Record<RoomId, string>> = {
   gaming: 'faded-in-the-sunlight',
@@ -39,7 +39,7 @@ export function chime(c: BaseAudioContext, to: AudioNode, at: number): number {
   return 3;
 }
 
-/** What the visitor wants to hear: on by default, off when they said so before (remembered on their device) or asked their browser to save data. */
+/** What the visitor wants to hear: on by default, off when they said so before (as long as the given storage remembers it) or asked their browser to save data. */
 export function soundWish(store: Pick<Storage, 'getItem' | 'setItem'> | null, saveData = false) {
   const KEY = 'tour-sound'; let said: string | null = null; try { said = store?.getItem(KEY) ?? null; } catch { /* storage is blocked */ }
   let on = said ? said !== 'off' : !saveData;
@@ -102,11 +102,12 @@ export function createTourSound() {
     if (!document.hidden) await d.el.play().catch(() => {});
   };
 
-  const tap = () => {
+  /** `late`: seconds from now. */
+  const tap = (late = 0, to: AudioNode = master) => {
     const c = ctx!, b = c.createBuffer(1, c.sampleRate * 0.03, c.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.004));
     const s = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; bp.type = 'bandpass'; bp.frequency.value = 1800 + Math.random() * 1400; g.gain.value = 0.07;
-    s.connect(bp).connect(g).connect(master); s.start();
+    s.connect(bp).connect(g).connect(to); s.start(c.currentTime + late);
   };
 
   const wake = () => { if (!ctx || !on || document.hidden) return; void ctx.resume(); for (const d of decks) if (d.room && d.idleAt === Infinity) void d.el.play().catch(() => {}); };
@@ -152,6 +153,13 @@ export function createTourSound() {
       const long = chime(c, g, t); setTimeout(() => { g.disconnect(); if (ringing === g) { ringing = null; void c.suspend(); } }, long * 1000 + 300);
     },
     setTyping(v: boolean) { typing = v; },
+    /** Keys for the opening film, planned ahead so a busy page can't make them stumble. Returns how to stop them. */
+    type(ms: number): () => void {
+      if (!on || !ctx) return () => {};
+      const g = ctx.createGain(); g.gain.value = 1.5; g.connect(master);
+      for (let t = 0.02; t < ms / 1000; t += 0.055 + Math.random() * (Math.random() < 0.12 ? 0.2 : 0.075)) tap(t, g);
+      return () => g.gain.setTargetAtTime(0, ctx!.currentTime, 0.02);
+    },
     tick(now: number) { if (!on || !typing || now < nextKey) return; tap(); nextKey = now + 60 + Math.random() * (Math.random() < 0.15 ? 380 : 110); },
   };
 }

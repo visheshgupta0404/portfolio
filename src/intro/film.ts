@@ -13,7 +13,8 @@ import type { FilmSetup } from './types';
  * Runs in a worker (worker.ts): the page is busy building the rooms meanwhile.
  */
 type G = OffscreenCanvasRenderingContext2D;
-export const T_PICTURE = 6.2, T_STILL = 8.4;   // the code becomes the picture; the picture stands still
+const TYPED = 78;   // letters a second
+export const T_TYPING = 1.35, T_PICTURE = 6.2, T_STILL = 8.4;   // the code becomes the picture; the picture stands still
 
 const MONO = 'ui-monospace, Consolas, Menlo, monospace', ACC = '#b79bff', DEEP = '#120a07', PAGE_BG = '#17100d';
 const HUE = { k: ACC, s: '#ffd34d', f: '#c9d3e6', p: '#8d96a8', t: '#d5dae4' };
@@ -117,6 +118,8 @@ export class Film {
     }
     this.art = art; this.near = near;
   }
+  /** How long the keys are heard: until the last letter, or until the camera is inside the screen. */
+  get typingMs() { return 1000 * Math.min(this.chars / TYPED, 4.3 - T_TYPING); }
   /** Prepares pictures for up to `ms`; true when all are there. */
   prepare(ms: number): boolean {
     const until = performance.now() + ms;
@@ -243,7 +246,7 @@ export class Film {
     const from = V(3.6 * Math.min(1, far > 1.5 ? 0.7 : 1), 1.5, 6.2).multiplyScalar(far), low = V(0, 0.55, 0), p = V(0, 0, 0), l = V(0, 0, 0), front = V(0, 0, 0);
     const at = (t: number) => {
       const w = soft(t, 0.1, 0.9); bulb.color.copy(on).multiplyScalar(0.06 + 0.94 * w); wide.opacity = 0.5 * w; hot.opacity = 0.7 * w; lamp.intensity = 7 * w; s.environmentIntensity = mix(0.5, 1.15, w); key.intensity = mix(0.4, 1.35, w);
-      lid.rotation.x = mix(1.5, OPEN, soft(t, 0.1, 1.7)); type((t - 1.35) * 78); screen.uniforms.lit.value = soft(t, 0.7, 1.4); spill.intensity = 1.1 * screen.uniforms.lit.value;
+      lid.rotation.x = mix(1.5, OPEN, soft(t, 0.1, 1.7)); type((t - T_TYPING) * TYPED); screen.uniforms.lit.value = soft(t, 0.7, 1.4); spill.intensity = 1.1 * screen.uniforms.lit.value;
       const k = soft(t, 0, 3), z = Math.min(1, this.z0 * Math.pow(this.z1 / this.z0, soft(t, 3.1, 4.7))); front.copy(C).addScaledVector(N, fill / z); c.position.copy(p.copy(from).lerp(front, k)); c.lookAt(l.copy(low).lerp(C, k));
     };
     for (const t of [0, 2.9]) { at(t); gl.render(s, c); }   // programs and textures are ready before the first frame

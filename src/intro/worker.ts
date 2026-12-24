@@ -1,13 +1,13 @@
-import { Film, T_PICTURE, T_STILL } from './film';
+import { Film, T_STILL, T_TYPING } from './film';
 import type { FilmSetup, FromFilm, ToFilm } from './types';
 
 /** Plays the opening film on its own thread, so it stays smooth while the page builds the apartment. */
 const page = self as unknown as { postMessage(m: FromFilm): void; onmessage: ((e: MessageEvent<ToFilm>) => void) | null; requestAnimationFrame(f: (t: number) => void): number; close(): void };
-let film: Film | null = null, setup: FilmSetup | null = null, canvases: [OffscreenCanvas, OffscreenCanvas] | null = null, t = 0, last = 0, started = 0, slow = 0, told = false, skip = false;
+let film: Film | null = null, setup: FilmSetup | null = null, canvases: [OffscreenCanvas, OffscreenCanvas] | null = null, t = 0, last = 0, started = 0, slow = 0, told = false, skip = false, typing = false;
 // Fetched while the page still waits for its text.
 const photo = fetch('/intro-me.webp').then((r) => { if (!r.ok) throw new Error(`photo ${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b));
 photo.catch(() => {});
-const say = (is: FromFilm['is']) => page.postMessage({ is });
+const say = (is: 'playing' | 'still' | 'failed') => page.postMessage({ is });
 const fail = (e: unknown) => { console.info('intro: showing the still picture instead', e); film?.close(true); film = null; say('failed'); };
 
 function frame(now: number) {
@@ -22,6 +22,7 @@ function frame(now: number) {
     if (t >= T_STILL) film.prepare(Infinity);
     film.draw(t);
     if (now === started) say('playing');
+    if (!typing && t >= T_TYPING && t < T_STILL) { typing = true; page.postMessage({ is: 'typing', ms: film.typingMs }); }
     if (t >= T_STILL) { if (!told) { told = true; say('still'); } return; }   // the picture stands: nothing more to draw
     page.requestAnimationFrame(frame);
   } catch (e) { fail(e); }
@@ -31,7 +32,7 @@ page.onmessage = async ({ data }) => {
   try {
     if (data.do === 'start') {
       setup = { ...data.setup, photo: await photo }; canvases = [data.gl, data.cv];
-      film = new Film(data.gl, data.cv, setup); if (setup.short) { t = T_PICTURE; film.prepare(Infinity); }
+      film = new Film(data.gl, data.cv, setup);
       page.requestAnimationFrame(frame);
     } else if (data.do === 'layout' && setup && canvases && film) {   // the window changed: the title moved, so go to the picture as it is now
       film.close(true); setup = { ...setup, ...data.layout, short: true }; film = new Film(canvases[0], canvases[1], setup); film.prepare(Infinity); const over = told; t = T_STILL; last = 0; if (over) film.draw(t); else page.requestAnimationFrame(frame);
