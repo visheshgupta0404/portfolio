@@ -15,7 +15,7 @@ export const href = (u: string): string | null => {
 };
 const a = (u: string, text: string, cls = '') => { const h = href(u); return h ? `<a${cls ? ` class="${cls}"` : ''} href="${esc(h)}"${h.startsWith('/') || h.startsWith('mailto:') ? '' : ' rel="noopener noreferrer" target="_blank"'}>${esc(text)}</a>` : ''; };
 
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 /** The Essentials page (recruiter fast lane): one fast, printable page with no 3D, built from the same content as the tour. */
 export function renderResume(c: Content, origin: string): string {
@@ -41,7 +41,9 @@ export function renderResume(c: Content, origin: string): string {
 <title>${esc(p.name)} · ${esc(p.headline)} · Essentials</title>
 <meta name="description" content="${esc(`${p.name}: ${p.headline}. ${p.openTo}`.slice(0, 160))}">
 <link rel="canonical" href="${esc(origin)}/resume">
-<link rel="icon" href="/favicon.svg">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/inter-5.3.2.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/resume.css">
 <script src="/resume.js" defer></script>
 </head>
