@@ -1,8 +1,8 @@
 import {
-  BoxGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry,
+  CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry,
   type BufferGeometry, type Material, type Object3D,
 } from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { boxShape, planeShape, roundedShape } from './solids';
 import * as T from '../game/textures';
 import { cable, cushion, turned, upright } from './craft';
 import { armchair, contact, plant, pool, type Kit } from './setup';
@@ -18,10 +18,10 @@ const spot = (p: Object3D, x: number, z: number, f: Face = 's', turn = 0) => { c
 export function decor(kit: Kit) {
   const { walnut, black, metal } = kit;
   const put = (g: Object3D, geo: BufferGeometry, m: Material, x: number, y: number, z: number, shadow = true) => kit.put(geo, m, x, y, z, g, shadow);
-  const box = (g: Object3D, w: number, h: number, d: number, m: Material, x: number, y: number, z: number, shadow = true) => put(g, new BoxGeometry(w, h, d), m, x, y, z, shadow);
-  const rb = (g: Object3D, w: number, h: number, d: number, m: Material, x: number, y: number, z: number, r = 0.015) => put(g, new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m, x, y, z);
+  const box = (g: Object3D, w: number, h: number, d: number, m: Material, x: number, y: number, z: number, shadow = true) => put(g, boxShape(w, h, d), m, x, y, z, shadow);
+  const rb = (g: Object3D, w: number, h: number, d: number, m: Material, x: number, y: number, z: number, r = 0.015) => put(g, roundedShape(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m, x, y, z);
   const cyl = (g: Object3D, r0: number, r1: number, h: number, m: Material, x: number, y: number, z: number, n = 20, shadow = true) => put(g, new CylinderGeometry(r0, r1, h, n), m, x, y, z, shadow);
-  const face = (g: Object3D, w: number, h: number, m: Material, x: number, y: number, z: number) => put(g, new PlaneGeometry(w, h), m, x, y, z, false);
+  const face = (g: Object3D, w: number, h: number, m: Material, x: number, y: number, z: number) => put(g, planeShape(w, h), m, x, y, z, false);
   const glowOn = (g: Object3D, w: number, h: number, c: string, k: number, x: number, y: number, z: number, flat = false) => { const o = face(g, w, h, pool(c, k), x, y, z); if (flat) o.rotation.x = -Math.PI / 2; o.receiveShadow = false; o.renderOrder = 2; o.raycast = () => {}; return o; };
   const brass = std('#c79a45', 0.28, 0.95), dark = std('#17181d', 0.5, 0.1), cream = std('#ece6da', 0.8);
   const shelfLight = (wood: string, light: string) => new MeshBasicMaterial({ map: T.tex(64, 256, (q, w, h) => { q.fillStyle = wood; q.fillRect(0, 0, w, h); const g = q.createLinearGradient(0, 0, 0, h); g.addColorStop(0, light); g.addColorStop(0.45, `${light}88`); g.addColorStop(1, `${light}10`); q.fillStyle = g; q.fillRect(0, 0, w, h); }) });
@@ -126,7 +126,7 @@ export function decor(kit: Kit) {
         rb(c, W, 0.5, D, walnut, 0, 0.27, D / 2); for (const s of [-1, 1]) { rb(c, W / 2 - 0.03, 0.42, 0.02, walnut, s * W / 4, 0.27, D + 0.005, 0.006); cyl(c, 0.006, 0.006, 0.16, brass, s * 0.05, 0.3, D + 0.03, 8, false); }
         for (const s of [-1, 1]) for (const z of [0.02, D - 0.02]) box(c, 0.03, H - 0.5, 0.03, black, s * (W / 2 - 0.015), 0.5 + (H - 0.5) / 2, z); rb(c, W, 0.06, D, walnut, 0, H, D / 2); box(c, W - 0.04, H - 0.55, 0.012, std('#4a3420', 0.8), 0, 1.5, 0.012, false);
         for (let i = 0; i < 4; i++) { const y = 0.53 + i * 0.49; box(c, W - 0.05, 0.014, D - 0.04, i ? std('#9fb4bd', 0.1, 0.2) : walnut, 0, y, D / 2, false); box(c, W - 0.1, 0.01, 0.014, warm, 0, y + 0.465, 0.05, false); face(c, W - 0.06, 0.49, caseBack, 0, y + 0.245, 0.022); }
-        const pane = put(c, new PlaneGeometry(W - 0.06, H - 0.56), new MeshStandardMaterial({ color: '#ffffff', roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.07, depthWrite: false }), 0, 1.5, D, false); pane.raycast = () => {};
+        const pane = put(c, planeShape(W - 0.06, H - 0.56), new MeshStandardMaterial({ color: '#ffffff', roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.07, depthWrite: false }), 0, 1.5, D, false); pane.raycast = () => {};
         const z = D * 0.55, Y = (i: number) => 0.54 + i * 0.49;
         const cup = (x: number, y: number, k: number, m: Material) => { const g = new Group(); g.position.set(x, y, z); g.scale.setScalar(k); c.add(g); box(g, 0.13, 0.05, 0.13, dark, 0, 0.025, 0, false); put(g, turned([[0, 0.05], [0.045, 0.05], [0.014, 0.08], [0.012, 0.12], [0.03, 0.14], [0.075, 0.2], [0.085, 0.29], [0.078, 0.29], [0.06, 0.2], [0, 0.16]], 30), m, 0, 0, 0, false); for (const s of [-1, 1]) { const h = put(g, new TorusGeometry(0.04, 0.008, 8, 18, Math.PI), m, s * 0.085, 0.235, 0, false); h.rotation.z = -s * Math.PI / 2; } };
         // one cup for each team on the board, and a plate that says so

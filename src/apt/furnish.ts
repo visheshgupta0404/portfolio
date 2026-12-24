@@ -1,8 +1,8 @@
 import {
-  BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry,
+  CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
   RepeatWrapping, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3, type BufferGeometry, type Material, type Texture,
 } from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { boxShape, planeShape, roundedShape } from './solids';
 import type { Content } from '../data/types';
 import * as T from '../game/textures';
 import { CPU, swapPicture } from '../game/paint';
@@ -81,11 +81,11 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const add = (geo: BufferGeometry, m: Material, x: number, y: number, z: number, parent: Object3D, shadow = true) => {
     const mesh = new Mesh(geo, m); mesh.position.set(x, y, z); mesh.castShadow = shadow; mesh.receiveShadow = true; parent.add(mesh); return mesh;
   };
-  const boxes = new Map<string, RoundedBoxGeometry>();   // identical pieces share one shape
+  const boxes = new Map<string, BufferGeometry>();   // identical pieces share one shape
   const rounded = (w: number, h: number, d: number, r: number) => {
     const key = `${w}|${h}|${d}|${r}`;
     let g = boxes.get(key);
-    if (!g) boxes.set(key, (g = new RoundedBoxGeometry(w, h, d, 3, r)));
+    if (!g) boxes.set(key, (g = roundedShape(w, h, d, 3, r)));
     return g;
   };
   const sameBox = new Map<string, ReturnType<typeof rounded>>();   // the same box is only worked out once
@@ -93,9 +93,9 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     const k = `${w},${h},${d},${r}`; let g = sameBox.get(k); if (!g) sameBox.set(k, g = rounded(w, h, d, Math.min(r, w / 2.1, h / 2.1, d / 2.1)));
     return add(g, m, x, y, z, parent);
   };
-  const box = (w: number, h: number, d: number, m: Material, x: number, y: number, z: number, parent: Object3D, shadow = true) => add(new BoxGeometry(w, h, d), m, x, y, z, parent, shadow);
+  const box = (w: number, h: number, d: number, m: Material, x: number, y: number, z: number, parent: Object3D, shadow = true) => add(boxShape(w, h, d), m, x, y, z, parent, shadow);
   const plane = (w: number, h: number, m: Material, x: number, y: number, z: number, ry: number, parent: Object3D) => {
-    const p = add(new PlaneGeometry(w, h), m, x, y, z, parent, false); p.rotation.y = ry; return p;
+    const p = add(planeShape(w, h), m, x, y, z, parent, false); p.rotation.y = ry; return p;
   };
   /** A group placed at (x, z) and turned to face a direction: 'n' (−z), 's' (+z), 'e' (+x), 'w' (−x). */
   const at = (parent: Object3D, x: number, z: number, face: 'n' | 's' | 'e' | 'w' = 's') => {
@@ -405,7 +405,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     const rk = at(V, side * 2.95, z, side < 0 ? 'e' : 'w');
     rbox(0.62, 2.0, 0.8, std({ color: '#111418', rough: 0.5, metal: 0.4 }), 0, 1.0, 0, rk, 0.02);
     plane(0.56, 1.9, std({ map: A.rackFace(stack[(j + (side > 0 ? 3 : 0)) % stack.length]), rough: 0.6, emissive: '#ffffff', ei: 0.1 }), 0, 1.0, 0.405, 0, rk);
-    for (let k = 0; k < 8; k++) add(new BoxGeometry(0.025, 0.025, 0.01), rackLeds[(k + j) % 3], 0.2, 0.25 + k * 0.2, 0.41, rk, false);
+    for (let k = 0; k < 8; k++) add(boxShape(0.025, 0.025, 0.01), rackLeds[(k + j) % 3], 0.2, 0.25 + k * 0.2, 0.41, rk, false);
     click('rack', rk, `Server: ${stack[(j + (side > 0 ? 3 : 0)) % stack.length]}`);
   }));
   anchor('room:server', 0, 1.4, 4.25, V);
@@ -487,7 +487,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const bell = new Group(); bell.position.set(0.75, 1.3, 0.09); outside.add(bell);
   rbox(0.08, 0.13, 0.025, white, 0, 0, 0, bell, 0.01);
   add(new CylinderGeometry(0.018, 0.018, 0.02, 16), new MeshBasicMaterial({ color: new Color('#ffd9a0').multiplyScalar(1.6) }), 0, 0.02, 0.015, bell, false).rotation.x = Math.PI / 2;
-  const touch = new Mesh(new PlaneGeometry(0.34, 0.4), new MeshBasicMaterial()); touch.position.z = 0.03; touch.visible = false; touch.userData.hit = true; bell.add(touch);   // easy to hit, also with a finger
+  const touch = new Mesh(planeShape(0.34, 0.4), new MeshBasicMaterial()); touch.position.z = 0.03; touch.visible = false; touch.userData.hit = true; bell.add(touch);   // easy to hit, also with a finger
   click('doorbell', bell, 'Ring the doorbell');
   const mat = plane(1.0, 0.62, std({ map: A.doormat(), rough: 1 }), 0, 0.008, 0.6, 0, outside); mat.rotation.x = -Math.PI / 2;
   click('mat', mat, 'Welcome mat');

@@ -1,12 +1,13 @@
 import {
-  AdditiveBlending, BackSide, BoxGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  Object3D, PlaneGeometry, RepeatWrapping, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3, type Texture,
+  AdditiveBlending, BackSide, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  Object3D, RepeatWrapping, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3, type Texture,
 } from 'three';
 import { DOORS, DOOR_H, ROOMS, WALL_H, WALL_T, WINDOWS, roomAt, type DoorDef, type RoomId } from './layout';
 import * as T from '../game/textures';
 import { woodFloor } from '../workshop/textures';
 import { doorPlate, floorTex, namePlate } from './textures';
 import * as Arch from './arch';
+import { boxShape, planeShape } from './solids';
 
 /** One fadeable wall panel: both painted faces share the fade. `axis`/`at`/`from`/`to` describe it in plan view. */
 interface Panel { mats: MeshStandardMaterial[]; axis: 'x' | 'z'; at: number; from: number; to: number; fade: number }
@@ -75,7 +76,7 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
         if (p1 - p0 < 0.01 || y1 - y0 < 0.01) return;
         for (const [off, m] of [[-WALL_T / 4, mNeg], [WALL_T / 4, mPos]] as const) {
           const len = p1 - p0, h = y1 - y0;
-          const geo = L.axis === 'x' ? new BoxGeometry(len, h, WALL_T / 2) : new BoxGeometry(WALL_T / 2, h, len);
+          const geo = L.axis === 'x' ? boxShape(len, h, WALL_T / 2) : boxShape(WALL_T / 2, h, len);
           const mesh = new Mesh(geo, m);
           const c = (p0 + p1) / 2;
           if (L.axis === 'x') mesh.position.set(c, (y0 + y1) / 2, L.at + off); else mesh.position.set(L.at + off, (y0 + y1) / 2, c);
@@ -107,11 +108,11 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     const w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
     const tex: Texture = r.floor === 'wood' ? woodFloor() : floorTex(r.floor);
     tex.wrapS = tex.wrapT = RepeatWrapping; tex.repeat.set(w / 4, d / 4);
-    const floor = new Mesh(new PlaneGeometry(w, d), new MeshStandardMaterial({ map: tex, roughness: r.floor === 'tile' || r.floor === 'steel' ? 0.35 : r.floor === 'dark' ? 0.42 : 0.6, metalness: r.floor === 'steel' ? 0.3 : 0 }));
+    const floor = new Mesh(planeShape(w, d), new MeshStandardMaterial({ map: tex, roughness: r.floor === 'tile' || r.floor === 'steel' ? 0.35 : r.floor === 'dark' ? 0.42 : 0.6, metalness: r.floor === 'steel' ? 0.3 : 0 }));
     if (r.floor === 'dark') floor.material.color.setRGB(1.25, 1.1, 1.15);   // the darkest room: its boards still have to be seen
     floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0, cz); floor.receiveShadow = true;
     rooms[r.id].add(floor);   // comes and goes with its room
-    const ceil = new Mesh(new PlaneGeometry(w, d), ceilM);
+    const ceil = new Mesh(planeShape(w, d), ceilM);
     ceil.rotation.x = Math.PI / 2; ceil.position.set(cx, WALL_H, cz); ceil.visible = false;   // only stops clicks: the real one is built below
     group.add(ceil); ceilings.push(ceil);
     // round ceiling light (emissive disc; the actual light is the shared key light)
@@ -120,7 +121,7 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     rooms[r.id].add(disc);
   }
   // roof slab so the sun can only enter through windows
-  const roof = new Mesh(new BoxGeometry(21.6, Arch.TRAY + 0.2, 14.8), new MeshStandardMaterial({ color: '#111', shadowSide: DoubleSide }));
+  const roof = new Mesh(boxShape(21.6, Arch.TRAY + 0.2, 14.8), new MeshStandardMaterial({ color: '#111', shadowSide: DoubleSide }));
   roof.position.set(0, WALL_H + 0.02 + (Arch.TRAY + 0.2) / 2, 0); roof.castShadow = true; roof.visible = true; group.add(roof);
   roof.material.colorWrite = false; roof.material.depthWrite = false;
 
@@ -136,23 +137,23 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     if (d.axis === 'x') g.position.set(d.c, 0, d.at); else { g.position.set(d.at, 0, d.c); g.rotation.y = Math.PI / 2; }
     group.add(g);
     const fm = d.b === 'outside' ? frameM : Arch.black;
-    for (const s of [-1, 1]) { const post = new Mesh(new BoxGeometry(0.07, DOOR_H + 0.07, WALL_T + 0.04), fm); post.position.set(s * (d.w / 2 + 0.031), DOOR_H / 2, 0);   // 4 mm proud of the wall's edge, or the two flicker
+    for (const s of [-1, 1]) { const post = new Mesh(boxShape(0.07, DOOR_H + 0.07, WALL_T + 0.04), fm); post.position.set(s * (d.w / 2 + 0.031), DOOR_H / 2, 0);   // 4 mm proud of the wall's edge, or the two flicker
       g.add(post); }
-    const head = new Mesh(new BoxGeometry(d.w + 0.14, 0.07, WALL_T + 0.04), fm); head.position.set(0, DOOR_H + 0.031, 0); g.add(head);
+    const head = new Mesh(boxShape(d.w + 0.14, 0.07, WALL_T + 0.04), fm); head.position.set(0, DOOR_H + 0.031, 0); g.add(head);
     if (d.b === 'outside') {   // light outside, beside the lobby; black inside, like every other door
-      const z = WALL_T / 2 + 0.026, trim = (w: number, h: number, x: number, y: number) => { const o = new Mesh(new BoxGeometry(w, h, 0.012), Arch.black); o.position.set(x, y, z); g.add(o); };
+      const z = WALL_T / 2 + 0.026, trim = (w: number, h: number, x: number, y: number) => { const o = new Mesh(boxShape(w, h, 0.012), Arch.black); o.position.set(x, y, z); g.add(o); };
       for (const s of [-1, 1]) trim(0.074, DOOR_H + 0.07, s * (d.w / 2 + 0.031), DOOR_H / 2); trim(d.w + 0.144, 0.074, 0, DOOR_H + 0.031);
     }
     const hinge = new Group(); hinge.position.set(-d.w / 2, 0, 0); g.add(hinge);
-    const leaf = new Mesh(new BoxGeometry(d.w - 0.02, DOOR_H - 0.02, 0.045), d.b === 'outside' ? frontM : leafM);
+    const leaf = new Mesh(boxShape(d.w - 0.02, DOOR_H - 0.02, 0.045), d.b === 'outside' ? frontM : leafM);
     leaf.position.set(d.w / 2, DOOR_H / 2, 0); leaf.castShadow = true; hinge.add(leaf); solids.push(leaf);
     const knob = new Mesh(new SphereGeometry(0.03, 12, 10), metal); knob.position.set(d.w - 0.1, 1.0, 0.04); hinge.add(knob);
     const knob2 = knob.clone(); knob2.position.z = -0.04; hinge.add(knob2);
     if (d.b !== 'outside') { hinge.remove(knob, knob2); Arch.dressDoor(hinge, leaf, d); }
     // The name plate is fixed to the door itself, so it swings with it. Each side names the room behind the door.
     const plate = (side: 1 | -1, map: Texture, w: number, h: number) => {
-      const back = new Mesh(new BoxGeometry(w + 0.02, h + 0.02, 0.014), plateM); back.position.set(d.w / 2, 1.58, side * 0.029); hinge.add(back);
-      const face = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, color: new Color(0.72, 0.72, 0.72) }));
+      const back = new Mesh(boxShape(w + 0.02, h + 0.02, 0.014), plateM); back.position.set(d.w / 2, 1.58, side * 0.029); hinge.add(back);
+      const face = new Mesh(planeShape(w, h), new MeshBasicMaterial({ map, color: new Color(0.72, 0.72, 0.72) }));
       face.position.set(d.w / 2, 1.58, side * 0.0375); if (side < 0) face.rotation.y = Math.PI; hinge.add(face);
     };
     if (d.b === 'outside') plate(-1, namePlate(who.name, who.line), 0.66, 0.234);
@@ -167,22 +168,22 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     if (w.axis === 'x') g.position.set(c, 0, w.at); else { g.position.set(w.at, 0, c); g.rotation.y = Math.PI / 2; }
     rooms[w.room].add(g);   // comes and goes with its room
     Arch.bars(g, len, w.y0, w.y1, w.y0 > 0.5);
-    const pane = new Mesh(new PlaneGeometry(len, h), glass); pane.position.set(0, (w.y0 + w.y1) / 2, 0); g.add(pane);
+    const pane = new Mesh(planeShape(len, h), glass); pane.position.set(0, (w.y0 + w.y1) / 2, 0); g.add(pane);
   }
 
   // ---------- outside: a small lobby in front of the door (gone once you are in, so it never blocks a window) ----------
   const porch = new Group(); porch.position.set(-10.5, 0, 0); porch.rotation.y = -Math.PI / 2; group.add(porch);
   const LW = 4.4, LD = 5;
   const tiles = floorTex('tile'); tiles.wrapS = tiles.wrapT = RepeatWrapping; tiles.repeat.set(LW / 6, LD / 4);
-  const landing = new Mesh(new PlaneGeometry(LW, LD), new MeshStandardMaterial({ map: tiles, roughness: 0.4 }));
+  const landing = new Mesh(planeShape(LW, LD), new MeshStandardMaterial({ map: tiles, roughness: 0.4 }));
   landing.rotation.x = -Math.PI / 2; landing.position.set(0, 0, LD / 2); landing.receiveShadow = true; porch.add(landing);
-  const over = new Mesh(new PlaneGeometry(LW, LD), new MeshStandardMaterial({ color: '#26282e', roughness: 1 }));
+  const over = new Mesh(planeShape(LW, LD), new MeshStandardMaterial({ color: '#26282e', roughness: 1 }));
   over.rotation.x = Math.PI / 2; over.position.set(0, WALL_H, LD / 2); porch.add(over);
   const sideM = paintFor('outside').clone(); sideM.color.setRGB(1.35, 0.95, 0.72);   // the lamp's warmth, like the wall with the door
   for (const s of [-1, 1]) {
-    const side = new Mesh(new PlaneGeometry(LD, WALL_H), sideM); side.position.set(s * LW / 2, WALL_H / 2, LD / 2); side.rotation.y = -s * Math.PI / 2; porch.add(side);
+    const side = new Mesh(planeShape(LD, WALL_H), sideM); side.position.set(s * LW / 2, WALL_H / 2, LD / 2); side.rotation.y = -s * Math.PI / 2; porch.add(side);
   }
-  const lamp = new Mesh(new BoxGeometry(0.25, 0.12, 0.08), new MeshBasicMaterial({ color: new Color('#ffd9a0').multiplyScalar(2) }));
+  const lamp = new Mesh(boxShape(0.25, 0.12, 0.08), new MeshBasicMaterial({ color: new Color('#ffd9a0').multiplyScalar(2) }));
   lamp.position.set(0, 2.55, 0.11); porch.add(lamp);
 
   // ---------- sky dome + city ring (seen through every window) ----------
