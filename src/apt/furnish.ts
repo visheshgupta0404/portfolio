@@ -274,7 +274,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const qb = at(S, -1.9, -1.36, 'n'); qb.position.y = 1.55;
   rbox(1.2, 0.84, 0.03, std({ color: '#c9ced6', metal: 0.6, rough: 0.3 }), 0, 0, 0, qb, 0.01);
   plane(1.1, 0.74, std({ map: T.quest([c.profile.openTo.split(/[·.]/)[0]?.trim() || 'Build this apartment', 'Ship the next project', 'Find my Player 2']), rough: 0.6 }), 0, 0, 0.018, 0, qb);
-  plant(S, 3.0, -1.75, 0.9);
+  plant(S, 3.05, -1.55, 0.55);   // small: the door from the Project room opens in front of it
   anchor('room:study', 0, 1.4, -4.25, S);
 
   // ============ PROJECT ROOM (x 3.5…10.5, z −7.25…−1.25) ============

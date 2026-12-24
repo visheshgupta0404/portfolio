@@ -93,25 +93,26 @@ export function decor(kit: Kit) {
     for (let i = 0; i < 18; i++) { q.fillStyle = i % 4 ? 'rgba(127,176,255,.55)' : c; const bh = 14 + r() * 70; q.fillRect(34 + i * 39, h - 26 - bh, 22, bh); }
   });
   const lab = (L: Object3D) => {
-    const wall = spot(L, 5.2, -1.335, 'n');   // the bare wall left of the hallway door, seen on the way out
+    const wall = spot(L, 5.5, -1.335, 'n');   // the bare wall left of the hallway door, seen on the way out
     box(L, 6.6, 0.012, 0.03, lit('#4f8dff', 1.6), 7, 0.008, -6.32, false); glowOn(L, 7.4, 1.2, '#4f8dff', 0.5, 7, 0.012, -6.15, true);
     // a maker's bench: tools on the wall, a 3D printer at work
-    const W = 2.35; rb(wall, W, 0.06, 0.62, walnut, 0, 0.88, 0.37); for (const s of [-1, 1]) { box(wall, 0.06, 0.85, 0.06, black, s * (W / 2 - 0.08), 0.43, 0.1); box(wall, 0.06, 0.85, 0.06, black, s * (W / 2 - 0.08), 0.43, 0.64); } box(wall, W - 0.2, 0.03, 0.5, black, 0, 0.22, 0.36);
-    rb(wall, 0.62, 0.52, 0.5, std('#2b3548', 0.5, 0.3), 0.85, 0.58, 0.36); for (let i = 0; i < 3; i++) { box(wall, 0.56, 0.14, 0.012, std('#3c4c69', 0.45, 0.3), 0.85, 0.42 + i * 0.165, 0.615); box(wall, 0.2, 0.014, 0.022, metal, 0.85, 0.46 + i * 0.165, 0.628); }
+    const W = 1.76;   // the open Study door needs the first metre
+    rb(wall, W, 0.06, 0.62, walnut, 0, 0.88, 0.37); for (const s of [-1, 1]) { box(wall, 0.06, 0.85, 0.06, black, s * (W / 2 - 0.08), 0.43, 0.1); box(wall, 0.06, 0.85, 0.06, black, s * (W / 2 - 0.08), 0.43, 0.64); } box(wall, W - 0.2, 0.03, 0.5, black, 0, 0.22, 0.36);
+    rb(wall, 0.62, 0.52, 0.5, std('#2b3548', 0.5, 0.3), 0.46, 0.58, 0.36); for (let i = 0; i < 3; i++) { box(wall, 0.56, 0.14, 0.012, std('#3c4c69', 0.45, 0.3), 0.46, 0.42 + i * 0.165, 0.615); box(wall, 0.2, 0.014, 0.022, metal, 0.46, 0.46 + i * 0.165, 0.628); }
     const peg = T.tex(1024, 480, (q, w, h) => { q.fillStyle = '#c99b66'; q.fillRect(0, 0, w, h); q.fillStyle = 'rgba(60,30,10,.55)'; for (let y = 20; y < h; y += 32) for (let x = 20; x < w; x += 32) { q.beginPath(); q.arc(x, y, 4, 0, 7); q.fill(); } });
     rb(wall, W, 1.22, 0.03, new MeshStandardMaterial({ map: peg, roughness: 0.8 }), 0, 1.72, 0.02); box(wall, W - 0.1, 0.02, 0.03, lit('#ffe2b0', 1.8), 0, 2.36, 0.12, false); glowOn(wall, W * 1.15, 1.7, '#ffcf8f', 0.5, 0, 1.75, 0.04);
     const red = std('#d5473b', 0.45), blu = std('#2f7de1', 0.45), yel = std('#f0b52e', 0.45);
-    for (let i = 0; i < 4; i++) { const x = -1.1 + i * 0.12, m = [red, blu, yel, red][i]; put(wall, new CapsuleGeometry(0.017, 0.075, 4, 10), m, x, 1.98, 0.06, false); cyl(wall, 0.005, 0.005, 0.15 + i * 0.012, metal, x, 1.84, 0.06, 8, false); }   // screwdrivers
-    for (let i = 0; i < 4; i++) { const x = -0.52 + i * 0.1, L2 = 0.3 - i * 0.04; box(wall, 0.02, L2, 0.008, metal, x, 1.95 - i * 0.01, 0.05, false); for (const e of [-1, 1]) put(wall, new TorusGeometry(0.02, 0.007, 6, 14, 4.6), metal, x, 1.95 + e * (L2 / 2 + 0.012), 0.05, false); }   // spanners
-    cyl(wall, 0.016, 0.018, 0.3, std('#8a5a34'), 0.06, 1.88, 0.06, 12, false); rb(wall, 0.14, 0.05, 0.05, metal, 0.06, 2.05, 0.06);   // hammer
+    for (let i = 0; i < 4; i++) { const x = -0.8 + i * 0.1, m = [red, blu, yel, red][i]; put(wall, new CapsuleGeometry(0.017, 0.075, 4, 10), m, x, 1.98, 0.06, false); cyl(wall, 0.005, 0.005, 0.15 + i * 0.012, metal, x, 1.84, 0.06, 8, false); }   // screwdrivers
+    for (let i = 0; i < 4; i++) { const x = -0.37 + i * 0.1, L2 = 0.3 - i * 0.04; box(wall, 0.02, L2, 0.008, metal, x, 1.95 - i * 0.01, 0.05, false); for (const e of [-1, 1]) put(wall, new TorusGeometry(0.02, 0.007, 6, 14, 4.6), metal, x, 1.95 + e * (L2 / 2 + 0.012), 0.05, false); }   // spanners
+    cyl(wall, 0.016, 0.018, 0.3, std('#8a5a34'), 0.11, 1.88, 0.06, 12, false); rb(wall, 0.14, 0.05, 0.05, metal, 0.11, 2.05, 0.06);   // hammer
     for (const s of [-1, 1]) { put(wall, new CapsuleGeometry(0.011, 0.13, 4, 8), red, 0.28 + s * 0.026, 1.84, 0.06, false).rotation.z = s * 0.16; box(wall, 0.02, 0.07, 0.014, metal, 0.28 + s * 0.008, 1.97, 0.06, false); }   // pliers
-    for (let i = 0; i < 3; i++) { const o = put(wall, new TorusGeometry(0.075 - i * 0.004, 0.012, 8, 28), [blu, yel, red][i], 0.52 + i * 0.2, 1.95, 0.06, false); o.scale.y = 1.15; }   // cables
-    for (let i = 0; i < 6; i++) rb(wall, 0.13, 0.09, 0.1, [blu, yel, red, yel, blu, red][i], -1.08 + i * 0.16, 1.32, 0.09, 0.01);   // part bins
-    const pr = new Group(); pr.position.set(-0.78, 0.91, 0.36); wall.add(pr); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(pr, 0.025, 0.46, 0.025, black, sx * 0.21, 0.23, sz * 0.19); box(pr, 0.46, 0.05, 0.42, black, 0, 0.025, 0); box(pr, 0.46, 0.03, 0.42, black, 0, 0.46, 0); box(pr, 0.4, 0.014, 0.014, metal, 0, 0.32, 0.02); box(pr, 0.06, 0.07, 0.06, std('#e8762c'), 0.02, 0.31, 0.03); put(pr, new ConeGeometry(0.012, 0.03, 10), brass, 0.02, 0.26, 0.03).rotation.x = Math.PI;
+    for (let i = 0; i < 3; i++) { const o = put(wall, new TorusGeometry(0.075 - i * 0.004, 0.012, 8, 28), [blu, yel, red][i], 0.44 + i * 0.17, 1.95, 0.06, false); o.scale.y = 1.15; }   // cables
+    for (let i = 0; i < 6; i++) rb(wall, 0.13, 0.09, 0.1, [blu, yel, red, yel, blu, red][i], -0.8 + i * 0.16, 1.32, 0.09, 0.01);   // part bins
+    const pr = new Group(); pr.position.set(-0.63, 0.91, 0.36); wall.add(pr); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(pr, 0.025, 0.46, 0.025, black, sx * 0.21, 0.23, sz * 0.19); box(pr, 0.46, 0.05, 0.42, black, 0, 0.025, 0); box(pr, 0.46, 0.03, 0.42, black, 0, 0.46, 0); box(pr, 0.4, 0.014, 0.014, metal, 0, 0.32, 0.02); box(pr, 0.06, 0.07, 0.06, std('#e8762c'), 0.02, 0.31, 0.03); put(pr, new ConeGeometry(0.012, 0.03, 10), brass, 0.02, 0.26, 0.03).rotation.x = Math.PI;
     put(pr, turned([[0, 0], [0.06, 0], [0.085, 0.05], [0.07, 0.11], [0.05, 0.15], [0.056, 0.19], [0.05, 0.19], [0, 0.18]], 30), std('#38bdf8', 0.35), 0, 0.055, 0.02); box(pr, 0.38, 0.008, 0.01, lit('#bfe0ff', 1.8), 0, 0.44, 0.19, false); glowOn(pr, 0.8, 0.8, '#7fb0ff', 0.35, 0, 0.056, 0, true);
-    const oc = screenArt(1, '#34d399'); rb(wall, 0.46, 0.3, 0.2, std('#39404e', 0.5), -0.1, 1.06, 0.25, 0.02); face(wall, 0.28, 0.2, new MeshBasicMaterial({ map: oc, color: '#cccccc' }), -0.17, 1.07, 0.352); for (let i = 0; i < 3; i++) cyl(wall, 0.018, 0.018, 0.02, cream, 0.06, 1.0 + i * 0.065, 0.355, 14, false).rotation.x = Math.PI / 2;
+    const oc = screenArt(1, '#34d399'); rb(wall, 0.46, 0.3, 0.2, std('#39404e', 0.5), -0.13, 1.06, 0.25, 0.02); face(wall, 0.28, 0.2, new MeshBasicMaterial({ map: oc, color: '#cccccc' }), -0.2, 1.07, 0.352); for (let i = 0; i < 3; i++) cyl(wall, 0.018, 0.018, 0.02, cream, 0.03, 1.0 + i * 0.065, 0.355, 14, false).rotation.x = Math.PI / 2;
     box(wall, 0.24, 0.006, 0.17, std('#136b4a', 0.5), 0.36, 0.914, 0.42); for (let i = 0; i < 5; i++) box(wall, 0.03, 0.012, 0.03, dark, 0.28 + (i % 3) * 0.07, 0.922, 0.38 + (i % 2) * 0.07, false); put(wall, cable([[0.24, 0.92, 0.42], [0.12, 0.93, 0.5], [0.0, 0.92, 0.42], [-0.02, 0.96, 0.36]], 0.004), red, 0, 0, 0, false);
-    const st = spot(L, 5.2, -2.05); cyl(st, 0.18, 0.18, 0.05, std('#2b3548', 0.8), 0, 0.62, 0, 26); cyl(st, 0.025, 0.025, 0.58, metal, 0, 0.32, 0); cyl(st, 0.2, 0.22, 0.025, dark, 0, 0.013, 0, 26); contact(st, 0, 0.01, 0, 0.7, 0.7);
+    const st = spot(L, 5.35, -2.1); cyl(st, 0.18, 0.18, 0.05, std('#2b3548', 0.8), 0, 0.62, 0, 26); cyl(st, 0.025, 0.025, 0.58, metal, 0, 0.32, 0); cyl(st, 0.2, 0.22, 0.025, dark, 0, 0.013, 0, 26); contact(st, 0, 0.01, 0, 0.7, 0.7);
     contact(wall, 0, 0.01, 0.4, W * 1.2, 1.2);
   };
 
