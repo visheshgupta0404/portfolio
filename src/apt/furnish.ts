@@ -16,7 +16,7 @@ import * as A from './textures';
 import { DOORS, ROOMS, room, type RoomId } from './layout';
 import { rolesOf } from '../data/roles';
 import { meeting, type AptAct } from './acts';
-import { capOf, groupSkills, shownExperience, shownProjects, shownWork, station, techOf, uses } from './stack';
+import { capOf, groupSkills, isFixOnce, shownExperience, shownProjects, shownWork, station, techOf, uses } from './stack';
 import type { Shell } from './shell';
 import { decor } from './decor';
 import { iconOf, iconOfUrl } from '../data/icons';
@@ -68,6 +68,10 @@ export interface Furniture {
   door: Record<'button' | 'ring' | 'gap' | 'floor', MeshBasicMaterial>;
   /** The light switches, one per room: the part that tips, and the small lamp that shows where it is. */
   switches: { room: RoomId; rocker: Object3D; lamp: MeshBasicMaterial }[];
+  /** The red button beside FixOnce that starts the simulated outage: the part that goes in, its warning lamp, and that lamp's light on the wall. */
+  breaker: { cap: Object3D; lamp: MeshBasicMaterial; halo: MeshBasicMaterial } | null;
+  /** What glows by itself in the project room and goes dim with the power. `k`: how bright it was set last. */
+  dims: { m: MeshBasicMaterial; full: Color; k: number }[];
   /** Fetches the picture of the resume: the largest picture and the last one you get to, so it lets everything else go first. */
   loadResume: () => void;
   linkWall: LinkWall | null;
@@ -112,8 +116,8 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     return add(g, m, x, y, z, parent);
   };
   const box = (w: number, h: number, d: number, m: Material, x: number, y: number, z: number, parent: Object3D, shadow = true) => add(boxShape(w, h, d), m, x, y, z, parent, shadow);
-  const plane = (w: number, h: number, m: Material, x: number, y: number, z: number, ry: number, parent: Object3D) => {
-    const p = add(planeShape(w, h), m, x, y, z, parent, false); p.rotation.y = ry; return p;
+  const plane = <M extends Material>(w: number, h: number, m: M, x: number, y: number, z: number, ry: number, parent: Object3D) => {
+    const p = add(planeShape(w, h), m, x, y, z, parent, false) as Mesh<BufferGeometry, M>; p.rotation.y = ry; return p;
   };
   /** A group placed at (x, z) and turned to face a direction: 'n' (−z), 's' (+z), 'e' (+x), 'w' (−x). */
   const at = (parent: Object3D, x: number, z: number, face: 'n' | 's' | 'e' | 'w' = 's') => {
@@ -157,11 +161,14 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   drawClock();
   const groups = groupSkills(c.skills).slice(0, 5);
   let dressed: ReturnType<typeof decor> | null = null; const made = () => (dressed ??= decor(kit));
+  const dims = (m: MeshBasicMaterial) => { F.dims.push({ m, full: m.color.clone(), k: 1 }); F.own.push(m); };
   // Hidden light along the top of the walls in the other rooms, each in the colour of its room.
   const cove = (g: Object3D, id: 'study' | 'lab' | 'living' | 'server' | 'trophy', color: string, k: number) => {
-    const r = room(id), cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, w = r.x1 - r.x0 - 0.2, d = r.z1 - r.z0 - 0.2, m = new MeshBasicMaterial({ color: new Color(color).multiplyScalar(1.15) });
+    const r = room(id), cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, w = r.x1 - r.x0 - 0.2, d = r.z1 - r.z0 - 0.2, m = new MeshBasicMaterial({ color: new Color(color).multiplyScalar(1.15) }); let glow: MeshBasicMaterial | null = null;
+    if (id === 'lab') dims(m);
     for (const [x, z, len, ry] of [[cx, r.z0 + 0.1, w, 0], [cx, r.z1 - 0.1, w, Math.PI], [r.x0 + 0.1, cz, d, Math.PI / 2], [r.x1 - 0.1, cz, d, -Math.PI / 2]] as const) {
-      box(ry % Math.PI ? 0.02 : len, 0.02, ry % Math.PI ? len : 0.02, m, x, 3.13, z, g, false); wash(g, color, k, x + Math.sin(ry) * 0.006, z + Math.cos(ry) * 0.006, len, ry, 3.12, 1.5);
+      box(ry % Math.PI ? 0.02 : len, 0.02, ry % Math.PI ? len : 0.02, m, x, 3.13, z, g, false); const w1 = wash(g, color, k, x + Math.sin(ry) * 0.006, z + Math.cos(ry) * 0.006, len, ry, 3.12, 1.5);
+      if (id === 'lab') { if (glow) w1.material = glow; else dims(glow = w1.material); }
     }
   };
   /** A wall screen showing the real app (cropped to 16:10); cover art until, or unless, the picture loads. */
@@ -193,11 +200,25 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     const touch = new Mesh(planeShape(0.26, 0.3), new MeshBasicMaterial()); touch.position.z = 0.03; touch.visible = false; touch.userData.hit = true; g.add(touch);   // easy to hit, also with a finger
     F.switches.push({ room: id, rocker, lamp }); click(`switch:${id}`, g, 'Light switch');
   };
+  /** The big red button beside the name of FixOnce: "Break the server". */
+  const breaker = (parent: Object3D, right: number, y: number, SW: number) => {
+    const w = SW * 0.42, hh = SW * 0.082, g = at(parent, right - w / 2 - SW * 0.085, -7.165), cap = new Group(), lamp = new MeshBasicMaterial({ color: new Color('#ff5a36').multiplyScalar(0.5) }); g.position.y = y;
+    rbox(w + 0.03, hh + 0.03, 0.02, black, 0, 0, 0.004, g, 0.02); g.add(cap);
+    rbox(w, hh, 0.034, std({ color: '#c81e1e', rough: 0.42 }), 0, 0, 0.022, cap, 0.022);
+    plane(w * 0.94, hh * 0.8, new MeshBasicMaterial({ transparent: true, color: new Color(0.86, 0.86, 0.86), map: T.tex(768, 144, (q, tw, th) => {
+      q.clearRect(0, 0, tw, th); q.fillStyle = '#ffffff'; q.font = '800 78px Inter, "Segoe UI", sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('Break the server', tw / 2, th / 2 + 4, tw - 30);
+    }) }), 0, 0, 0.0402, 0, cap);
+    const lx = w / 2 + SW * 0.05; const ring = add(new CylinderGeometry(SW * 0.030, SW * 0.032, 0.02, 24), black, lx, 0, 0.004, g, false); ring.rotation.x = Math.PI / 2;
+    const dome = add(new SphereGeometry(SW * 0.023, 20, 12), lamp, lx, 0, 0.014, g, false); dome.scale.z = 0.7;
+    const halo = plane(SW * 1.7, SW * 1.1, pool('#ff2a14', 0), 0, 0, 0.018, 0, g); halo.renderOrder = 3; halo.raycast = () => {}; halo.userData.hit = true;   // light, not part of the button
+    const touch = new Mesh(planeShape(w + SW * 0.13, hh + 0.08), new MeshBasicMaterial()); touch.position.set(SW * 0.03, 0, 0.05); touch.visible = false; touch.userData.hit = true; g.add(touch);
+    F.breaker = { cap, lamp, halo: halo.material }; F.own.push(lamp, halo.material); click('breaker', g, 'Break the server (a simulation)');
+  };
   const shine = () => new MeshBasicMaterial({ color: new Color(0, 0, 0), transparent: true, depthWrite: false, blending: AdditiveBlending });
 
   const F: Furniture = {
     anchors, clickables, marks: {}, led, rugGlow, neon, screens, shown: c.gameOver?.body ? ['gaming', 'lab'] : ['gaming'], codeTex, carts: [], own: [], slot: new Vector3(), stack: { keys: [], head: () => {} }, trophies: [], frames: [], signs: [], rackLeds: [], stationGlow: [],
-    wallScreens: [], workScreen: null, sharp: {}, doorbell: shell.porch, door: { button: new MeshBasicMaterial(), ring: pool('#ffd9a0', 0), gap: shine(), floor: pool('#ffc98a', 0) }, switches: [], loadResume: () => {}, linkWall: null, chair: { top: new Group(), base: new Group() }, fans: [], blobs: [], clock: { tex: clockTex, draw: drawClock }, rooms: { hall, gaming, study, lab, trophy, server, living },
+    wallScreens: [], workScreen: null, sharp: {}, doorbell: shell.porch, door: { button: new MeshBasicMaterial(), ring: pool('#ffd9a0', 0), gap: shine(), floor: pool('#ffc98a', 0) }, switches: [], breaker: null, dims: [], loadResume: () => {}, linkWall: null, chair: { top: new Group(), base: new Group() }, fans: [], blobs: [], clock: { tex: clockTex, draw: drawClock }, rooms: { hall, gaming, study, lab, trophy, server, living },
   };
 
   function* gaming(): Build {
@@ -377,7 +398,8 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
       const screen = plane(SW, SH, sm, x, 1.95, -7.12, 0, L);
       F.wallScreens.push(sm);
       if (p.image) F.sharp[`project:${i}`] = { mesh: screen, w: SW, h: SH, src: p.image };
-      titlePlate(p.title, col, SW, x, 1.95 + SH / 2 + 0.2 * k, -7.15, 0, L);
+      dims(titlePlate(p.title, col, SW, x, 1.95 + SH / 2 + 0.2 * k, -7.15, 0, L).material);
+      if (isFixOnce(p)) breaker(L, x + SW / 2, 1.95 + SH / 2 + 0.2 * k + 0.004, SW);
       click(`project:${i}`, screen, `${p.title}: open the full case study`);
       add(new CylinderGeometry(0.03, 0.03, 0.1, 12), std({ color: '#f5f5f5', rough: 0.4 }), x + 0.45 * k, 0.84, -6.65, L);
     }

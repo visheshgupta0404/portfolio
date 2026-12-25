@@ -14,6 +14,8 @@ export function groupSkills(skills: string[]): { name: string; tags: string[] }[
 }
 
 export const shownProjects = (c: Content) => c.projects.filter((p) => p.visible !== false && !p.experience).slice(0, 5);
+/** The project the simulated outage belongs to. */
+export const isFixOnce = (p: { title: string }) => /^fix\s?once$/i.test(p.title.trim());
 /** The work experience on the big screen of the project room (the first one marked so in the editor). */
 export const shownExperience = (c: Content) => c.projects.find((p) => p.visible !== false && p.experience);
 /** Everything the tour explains, experience first. */

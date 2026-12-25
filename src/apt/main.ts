@@ -26,11 +26,12 @@ import { fetchModel } from './model';
 import { setupEditorEntry } from '../editor/entry';
 import { buildAptActs, githubSteps, keyOf, projectStop, resumePicture, type AptAct } from './acts';
 import { createGithubBoard } from './board';
-import { shownWork } from './stack';
+import { isFixOnce, shownWork } from './stack';
 import { SKY, hourOf, skyAt } from './sky';
 import { createSpots, hintsFor } from './spots';
 import { CHEAT, SECRETS, createSecrets } from './secrets';
 import { drawPass, openPass } from './pass';
+import { createBreaker } from './breaker';
 import { createRoute, type Leg } from './route';
 import { BRISK, COMES_FROM, FOLLOW, HELLO, TURNS, Welcome } from './welcome';
 import { buildShell } from './shell';
@@ -232,10 +233,13 @@ async function boot() {
     },
   });
   const jumpTo = (i: number) => (i < 0 ? player.top() : player.go(i, 0)), actOf = (key: string) => acts.findIndex((a) => a.key === key);
+  /** The stop with the red button: a simulated outage that FixOnce fixes together with the visitor. */
+  const breakAt = acts.findIndex((a) => a.key.startsWith('project:') && isFixOnce(a)), breakIt = () => { player.pause(); spots.hide(); if (curAct === breakAt) breaker.start(); else jumpTo(breakAt); };
   /** The very last step: there is no next one, so the panel offers the way back to the home screen. */
   const atEnd = () => curAct === acts.length - 1 && rail.stepAt(player.x) === acts[curAct].steps.length - 1;
   const goHome = () => { player.top(); setTimeout(() => startBtn.focus({ preventScroll: true }), reduced ? 50 : 400); };
-  const cardUi = createCard(card, (s) => { player.pause(); if (curAct >= 0) player.go(curAct, s); }, (a) => { player.pause(); track('project', a.project?.slug ?? ''); openCaseStudy(a); }, () => { player.pause(); if (atEnd()) goHome(); else player.next(); }, { to: (key) => { player.pause(); jumpTo(actOf(key)); }, list: acts.flatMap((a, i) => (a.project ? [{ i, key: a.key, title: a.title, n: a.project.index + 1 }] : [])), go: (i) => { player.pause(); jumpTo(i); } });
+  const cardUi = createCard(card, (s) => { player.pause(); if (curAct >= 0) player.go(curAct, s); }, (a) => { player.pause(); track('project', a.project?.slug ?? ''); openCaseStudy(a); }, () => { player.pause(); if (atEnd()) goHome(); else player.next(); }, { to: (key) => { player.pause(); jumpTo(actOf(key)); }, list: acts.flatMap((a, i) => (a.project ? [{ i, key: a.key, title: a.title, n: a.project.index + 1 }] : [])), go: (i) => { player.pause(); jumpTo(i); },
+    extra: (a) => { if (acts.indexOf(a) !== breakAt) return null; const b = el('button', 'c-btn c-break', 'Break the server') as HTMLButtonElement; b.type = 'button'; b.addEventListener('click', () => breakIt()); return b; } });
   onGithub = () => cardUi.refresh();
   const mapBox = $('a-map'), map = createMinimap(mapBox, (r: RoomId) => {
     const i = acts.findIndex((a) => a.room === r);
@@ -430,6 +434,7 @@ async function boot() {
     if (SAY[h.key]) return say(SAY[h.key], h.obj);
     player.pause();
     if (h.key.startsWith('project:') || h.key === 'experience') { const i = acts.findIndex((a) => a.key === h.key); if (i >= 0) { if (i === curAct) openCaseStudy(acts[i]); else jumpTo(i); } return; }
+    if (h.key === 'breaker') return breakIt();
     if (h.key === 'chair') return jumpTo(0);
     if (h.key === 'desk') return line >= 0 && !touch ? MODES[line].run() : chooseMode();   // a finger covers all three lines
     if (h.key === 'code') return terminal();
@@ -459,6 +464,8 @@ async function boot() {
   });
   addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || document.querySelector('dialog[open]')) return;
+    if (breaker.on && e.key === 'Escape') { e.preventDefault(); breaker.stop(); return; }
+    if (breaker.on && e.key === ' ' && !(e.target as Element | null)?.closest?.('button,a')) { e.preventDefault(); return; }   // not the moment to walk on by accident
     if (e.key === 'Escape' || e.key === 'p') { e.preventDefault(); menu(); return; }
     if (e.key === 'q') { questLog(); return; }
     if (e.key === 't' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); terminal(); return; }
@@ -513,7 +520,8 @@ async function boot() {
     const d = innerHeight / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * Math.min((innerWidth - 36) / w, (innerHeight - 120) / h));
     Object.assign(near, { on: true, at: faces === 's' ? { x: at[0], y: at[1], z: at[2] + d, yaw: Math.PI, pitch: 0, stage: 0 } : { x: at[0] - d, y: at[1], z: at[2], yaw: Math.PI / 2, pitch: 0, stage: 0 } });
   };
-  const spots = createSpots(canvas), pointed = new Set<RoomId>(); let spotsFor = '';
+  const breaker = createBreaker({ F, card, sound: audio, phone, reduced, session, onFixed: () => gesture('cheer', 1) });
+  const spots = createSpots(canvas), pointed = new Set<string>(); let spotsFor = '';
   let sky = skyAt(hourOf(new Date())), lampK = 0;
   // ---------- quality levels ----------
   const extras = new Extras(phone); let frameNo = 0, lastNow = 0;
@@ -679,7 +687,8 @@ async function boot() {
     head.copy(guide.root.position).setY(1.45);
 
     // ---------- act theme ----------
-    const color = cA.set(P.color).lerp(cB.set(A.color), blendK);
+    breaker.tick(dt, now, curAct === breakAt && holding, !!breaker.on && !!document.querySelector('dialog[open]'));
+    const power = breaker.power, color = cA.set(P.color).lerp(cB.set(A.color), blendK); if (breaker.glow) color.lerp(cB.set('#ff3a24'), breaker.glow * 0.9);
     F.led.emissive.copy(color); F.rugGlow.emissive.copy(color);
     accentL.color.copy(color); lineMat.color.copy(color).multiplyScalar(2.2);
     // The page's accent changes once per move: rewriting it every frame restyles the whole page every frame.
@@ -689,32 +698,32 @@ async function boot() {
     const skyOf = (a: AptAct) => (a.key === 'prologue' ? sky : SKY[a.sky]), sa = early ? SKY[acts[0].sky] : skyOf(P), sb = skyOf(A), k = !early ? blendK : part.kind === 'walk' ? ss(part.k, 0.3, 0.75) : 0;
     const mix = (p: number, q: number) => p + (q - p) * k;
     shell.sky.top.set(sa.top).lerp(cC.set(sb.top), k); shell.sky.bottom.set(sa.bottom).lerp(cC.set(sb.bottom), k);
-    sun.color.set(sa.sun).lerp(cC.set(sb.sun), k); sun.intensity = mix(sa.si, sb.si);
+    sun.color.set(sa.sun).lerp(cC.set(sb.sun), k); sun.intensity = mix(sa.si, sb.si) * power;
     (shell.sky.sun.material as { opacity: number }).opacity = mix(sa.sunVis, sb.sunVis);
     (shell.sky.moon.material as { opacity: number }).opacity = mix(sa.moon, sb.moon);
     shell.sky.windows.opacity = mix(sa.city, sb.city);
     shell.sky.skyline.color.copy(shell.sky.bottom).multiplyScalar(0.12);
     if (shell.view.visible) { shell.city.set(shell.sky.top, shell.sky.bottom, mix(sa.city, sb.city)); shell.city.tick(reduced ? 0 : t); }
     const stage = 0.2 + 0.8 * S.stage;
-    hemi.intensity = mix(sa.hemi, sb.hemi) * (1.15 - stage * 0.35) + ambient + brightK * 1.5;
+    hemi.intensity = (mix(sa.hemi, sb.hemi) * (1.15 - stage * 0.35) + ambient + brightK * 1.5) * power;
 
     // lights follow the camera's room (key) and the act's room (accent + spot)
     const camRoom = roomAt(camPos.x, camPos.z);
     const kr = roomDef(camRoom ?? 'hall');
-    brightK += ((camRoom && litRooms.has(camRoom) ? BRIGHT[camRoom] : 0) - brightK) * sm(0.12); scene.environmentIntensity = 0.18 + brightK * 0.35;
+    brightK += ((camRoom && litRooms.has(camRoom) ? BRIGHT[camRoom] : 0) - brightK) * sm(0.12); scene.environmentIntensity = (0.18 + brightK * 0.35) * power;
     ambient += ((camRoom ? AMBIENT[camRoom] : 0.1) - ambient) * sm(0.05);
     keyAt.lerp(tmp2.set(early ? -5 : (kr.x0 + kr.x1) / 2, 2.9, (kr.z0 + kr.z1) / 2), sm(0.06));
     key.position.copy(keyAt); key.color.lerp(cC.set(kr.light), sm(0.08));
     lampK += (greeting.light - lampK) * sm(0.1);
-    key.intensity += ((camRoom === 'hall' ? 5 : camRoom === null ? 3 + lampK * 6 : 8 - stage * 2) + brightK * 5 - key.intensity) * sm(0.08);
+    key.intensity += (((camRoom === 'hall' ? 5 : camRoom === null ? 3 + lampK * 6 : 8 - stage * 2) + brightK * 5) * power - key.intensity) * sm(0.08);
     const lit = blendK > 0.5 ? A : P, ar = roomDef(lit.room);
     accAt.lerp(tmp2.set((ar.x0 + ar.x1) / 2, 2.6, (ar.z0 + ar.z1) / 2), sm(0.06));
-    accentL.position.copy(accAt); accentL.intensity = 5 + stage * 2;
+    accentL.position.copy(accAt); accentL.intensity = (5 + stage * 2) * Math.max(power, breaker.glow * 0.7);
     spotAt.lerp(F.anchors[lit.spot].getWorldPosition(tmp2), sm(0.06));
     spot.target.position.copy(spotAt);
     spot.position.set(MathUtils.lerp(accAt.x, spotAt.x, 0.4), 3.05, MathUtils.lerp(accAt.z, spotAt.z, 0.4));
     spot.color.copy(white).lerp(color, 0.35);
-    spot.intensity = 8 + stage * 7;   // the spot sits ~1 m from its target: more washes posters out under bloom
+    spot.intensity = (8 + stage * 7) * power;   // the spot sits ~1 m from its target: more washes posters out under bloom
 
     // ---------- rooms: draw only what's near; doors open before you reach them ----------
     let shadowDue = frameNo === 4, doorsMoving = false;   // the first shadows can wait until the curtain is up
@@ -796,7 +805,7 @@ async function boot() {
     });
     if (now > closeUntil) closeUp = -1;
     F.rackLeds.forEach((m, i) => m.color.set(Math.sin(t * (5 + i * 3) + i) > 0 ? '#22c55e' : '#0b3d1e').multiplyScalar(2));
-    F.stationGlow.forEach((m, i) => { const on = A.key === `project:${i}` ? 2.4 : acts.findIndex((a) => a.key === `project:${i}`) < actIdx ? 1.2 : 0.3; m.emissiveIntensity += (on - m.emissiveIntensity) * sm(0.08); });
+    F.stationGlow.forEach((m, i) => { const on = (A.key === `project:${i}` ? 2.4 : acts.findIndex((a) => a.key === `project:${i}`) < actIdx ? 1.2 : 0.3) * power; m.emissiveIntensity += (on - m.emissiveIntensity) * sm(0.08); });
     F.carts.forEach((c, i) => { const p = c.mesh.position.lerp(!early && i === actIdx ? F.slot : hisThing === `act:${i}` ? tmp2.copy(c.home).setZ(c.home.z + 0.07) : c.home, sm(0.08)); c.moved.set(p.x - c.home.x, p.y - c.home.y, p.z - c.home.z, c.moved.w); });
     if (!reduced && shell.rooms.gaming.visible) {
       for (const f of F.fans) f.rotation.z = (f.rotation.z - dt * 7.5) % (Math.PI * 2);
@@ -811,7 +820,7 @@ async function boot() {
     const btn = player.playing ? '❚❚ Pause' : part.kind === 'door' || atEnd() ? '' : toured ? '▶ Continue' : '▶ Play';
     if (btn !== pauseLabel) { pauseLabel = btn; pauseBtn.hidden = !btn; if (btn) { pauseBtn.textContent = btn; pauseBtn.setAttribute('aria-label', `${btn.slice(btn.indexOf(' ') + 1)} the tour`); } }
     if (secretBtn.hidden && !early && (actIdx > 0 || secrets.size)) { secretBtn.hidden = false; document.body.classList.add('hunting'); }
-    cardUi.show(stopIdx >= 0 && !near.on ? A : null, step, step < A.steps.length - 1 ? `Next: ${A.steps[step + 1].label}` : next ? (next.room === A.room ? `Next: ${next.stop}` : `Next room: ${roomName(next.room)}`) : 'Back to home', !next && step === A.steps.length - 1);
+    cardUi.show(stopIdx >= 0 && !near.on && !breaker.on ? A : null, step, step < A.steps.length - 1 ? `Next: ${A.steps[step + 1].label}` : next ? (next.room === A.room ? `Next: ${next.stop}` : `Next room: ${roomName(next.room)}`) : 'Back to home', !next && step === A.steps.length - 1);
     if (holding) visitedActs.add(actIdx);
     if (stopIdx !== arrived) { arrived = stopIdx; arrivedAt = now; }
     showTitle(part.kind === 'walk' && !seg.sameRoom && part.k > 0.04 && part.k < 0.8 ? actIdx : -1);
@@ -831,11 +840,11 @@ async function boot() {
     if (near.next && holding && !moving && !behind && A.key === 'player2') { near.next = ''; stepUp([-3.6, 1.79, 4.0], 1.12, 1.02, 'w'); }   // the upper two thirds of the resume
     if (route.on && !behind) route.tick(dt);
     // What can be clicked here: pointed out once per room, when everything has settled.
-    if (holding && !moving && !near.k && !pointed.has(A.room) && now - arrivedAt > 1100 && !document.querySelector('dialog[open]')) {
-      pointed.add(A.room); spotsFor = A.key; spots.show(hintsFor(A.key).flatMap(([key, label]) => { const c = F.clickables.find((q) => q.key === key || (key.endsWith(':') && q.key.startsWith(key))); return c ? [{ obj: c.obj, label }] : []; }), now);
+    if (holding && !moving && !near.k && !breaker.on && !pointed.has(actIdx === breakAt ? A.key : A.room) && now - arrivedAt > 1100 && !document.querySelector('dialog[open]')) {
+      pointed.add(A.room); pointed.add(A.key); spotsFor = A.key; spots.show(hintsFor(A.key).flatMap(([key, label]) => { const c = F.clickables.find((q) => q.key === key || (key.endsWith(':') && q.key.startsWith(key))); return c ? [{ obj: c.obj, label }] : []; }).concat(actIdx === breakAt ? F.clickables.filter((q) => q.key === 'breaker').map((q) => ({ obj: q.obj, label: '' })) : []), now);
     } else if (spots.on && (!holding || moving || near.k || A.key !== spotsFor)) spots.hide();
-    // One short line from the host as you arrive; the panel carries the explanation.
-    const greet = stopIdx >= 0 && step === 0 && now - arrivedAt < 4600 && !(A.project && A.project.index > 0);
+    // One short line from the host as you arrive; the panel carries the explanation. (Not beside the red button: it would cover it.)
+    const greet = stopIdx >= 0 && stopIdx !== breakAt && step === 0 && now - arrivedAt < 4600 && !(A.project && A.project.index > 0);
     const words = now < sayUntil ? sayLine : greet && !near.on ? A.bubble : '';
     if (words && bubble.textContent !== words) bubble.textContent = words;
     if (toastUntil && now > toastUntil) { toast.classList.remove('on'); toastUntil = 0; }
@@ -876,7 +885,7 @@ async function boot() {
     camera.updateMatrixWorld();
     spots.update(camera, now, stacked(innerWidth, innerHeight) ? card.offsetTop : innerHeight);
     const resting = holding && !moving && !pixelOn && (near.k === 0 || near.k === 1);
-    sharp.update(resting ? F.sharp[A.key] ?? null : null, camera);
+    sharp.update(resting && !breaker.on ? F.sharp[A.key] ?? null : null, camera);
     if (!linkWall && F.linkWall && rooms.ready('living')) linkWall = createLinkWall(renderer.domElement, F.linkWall);
     linkWall?.update(resting && A.key === 'player2', camera, hostBody);
     const outside = part.kind === 'door' && part.k < 0.3 && now < sayUntil && !(greeting.on && greeting.t >= HELLO);   // answered from behind the door: the words belong beside the bell
@@ -942,7 +951,7 @@ async function boot() {
   (window as unknown as { __apt: unknown }).__apt = { rail, player, acts, DOORS, lights: { spot, accentL, key, hemi }, picture, pace, camera, guide, renderer, scene, audio, shell, secrets,
     /** For tests: what a click at this point of the window would hit. */
     at: (px: number, py: number) => { const was = ndc.clone(); ndc.set((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2); const h = pick(); ndc.copy(was); return h?.key ?? null; },
-    get keys() { return targets().map((q) => q.key); }, get labels() { return targets().map((q) => q.label); }, terminal, rooms, pictures, greeting, route, spots, near, hidden, litRooms, voice, get pointsAt() { return pointsAt; } };
+    get keys() { return targets().map((q) => q.key); }, get labels() { return targets().map((q) => q.label); }, terminal, rooms, pictures, greeting, route, spots, near, hidden, litRooms, voice, breaker, get pointsAt() { return pointsAt; } };
 }
 
 /** No WebGL (or something broke): never leave a blank page. Point to the essentials. */

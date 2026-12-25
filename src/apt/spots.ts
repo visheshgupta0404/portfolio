@@ -1,6 +1,6 @@
 import { Box3, Matrix4, Vector3, type Camera, type Mesh, type Object3D } from 'three';
 
-/** Something in the room that answers a click, and a few words on what it does. */
+/** Something in the room that answers a click, and a few words on what it does (none: it says so itself). */
 export interface Spot { obj: Object3D; label: string }
 
 /** What a room points out as you settle there: one or two things, by the key they are clicked with. The secrets are left for you to find. */
@@ -41,7 +41,7 @@ export function createSpots(after: HTMLElement) {
       hide(); until = now + 5000;
       list = spots.map((s) => {
         const el = document.createElement('div'), ring = document.createElement('i'), say = document.createElement('span');
-        el.className = 'a-spot'; say.textContent = `Tap: ${s.label}`; el.append(ring, say); host.append(el);
+        el.className = 'a-spot'; say.textContent = s.label && `Tap: ${s.label}`; say.hidden = !s.label; el.append(ring, say); host.append(el);
         return { el, say, wide: 0, at: cornersOf(s.obj), was: '' };
       });
       for (const s of list) s.wide = s.say.offsetWidth;

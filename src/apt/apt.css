@@ -287,6 +287,20 @@ dialog.a-case[open] { animation: a-pop .35s var(--ease-out); }
 /* cut between far rooms */
 .a-dip { position: fixed; inset: 0; z-index: 3; background: #040408; opacity: 0; pointer-events: none; transition: opacity .26s ease; }
 .a-dip.on { opacity: 1; }
+/* the simulated outage: takes the place of the text while it lasts, with the buttons always in the same spot */
+.c-break { border-color: #ff6b5e; } .c-break::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #ff5447; }
+.g-card.a-out { height: 432px; border-color: rgba(255,107,94,.55); outline: none; } .a-out.good { border-color: rgba(94,224,160,.5); }
+.o-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .o-chip { margin: 0; padding: 3px 9px; border-radius: 6px; background: #ffd38a; color: #221503; font: 700 12px/1.3 Inter, "Segoe UI", sans-serif; }
+.o-t { font: 600 13.5px/1.3 Inter, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; color: #ffb4aa; } .good .o-t { color: #a6afc0; } .a-out .c-title { margin-top: 8px; }
+.o-steps { display: flex; gap: 4px; margin: 12px 0 0; padding: 0; list-style: none; font: 600 12.5px/1.2 Inter, "Segoe UI", sans-serif; color: #97a0b2; } .o-steps li { flex: 1 1 auto; min-width: 0; } .o-steps i { display: block; height: 3px; margin-bottom: 7px; background: rgba(255,255,255,.16); transition: background-color .3s; }
+.o-steps .done i { background: #5ee0a0; } .o-steps .done { color: #b7c0d1; } .o-steps [aria-current] { color: #fff; } .o-steps [aria-current] i { background: #ff8a7a; }
+.o-say { margin: 12px 0 0; min-height: 3em; font-size: 15px; line-height: 1.45; color: #e6eaf2; }
+.g-card > .o-box { flex: 1 1 0; min-height: 0; margin-top: 8px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; }
+.o-fix { padding: 10px 13px; border-radius: 10px; background: rgba(255,255,255,.08); font-size: 13.5px; line-height: 1.4; color: #c3cad8; } .o-fix p { margin: 0; font-size: 12.5px; } .o-fix strong { display: block; margin: 1px 0 2px; font-size: 16px; line-height: 1.3; color: #fff; } .o-fix.ok { background: rgba(94,224,160,.14); }
+.o-tries { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.35; color: #c3cad8; } .o-tries li { display: flex; gap: 8px; } .o-tries i { flex: none; width: 13px; font-style: normal; font-weight: 700; color: #ff8a7a; } .o-tries .good i { color: #5ee0a0; } .o-tries strong { font-weight: 600; }
+.o-vs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; } .o-vs.one { grid-template-columns: 1fr; } .o-vs div { padding: 9px 13px; border-radius: 10px; background: rgba(255,255,255,.08); } .o-vs div:last-child { background: rgba(94,224,160,.14); } .o-vs dt { font-size: 12.5px; color: #b7c0d1; } .o-vs dd { margin: 0; font-size: 13px; line-height: 1.35; color: #d5dbe6; } .o-vs dd strong { display: block; font-size: 25px; line-height: 1.2; color: #fff; }
+.o-foot { margin-top: 12px; } .o-foot .c-btn { min-height: 40px; } .o-out { margin-left: auto; } .o-foot [aria-disabled="true"] { opacity: .45; cursor: default; } .o-foot .primary.ask { background: #5ee0a0; border-color: #5ee0a0; }
+
 /* Only said when it takes a moment: most rooms are ready long before you get there. */
 .a-dip::after { content: "Switching on the lights: " attr(data-room); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 90vw; text-align: center; color: #ffd34d; font: 600 15px/1.4 ui-monospace, Consolas, monospace; opacity: 0; }
 .a-dip.on::after { opacity: 1; transition: opacity .3s ease .5s; }
@@ -302,6 +316,7 @@ dialog.a-case[open] { animation: a-pop .35s var(--ease-out); }
   .a-intro { top: 11vh; height: auto; padding-top: 0; } .a-intro h1 { order: 1; font-size: clamp(38px, 12.6vw, 92px); line-height: 1; } .a-intro h1 b { display: inline; } .a-line { display: none; } .a-intro > * { order: 2; } .a-intro .g-press { order: 0; margin: 0 0 8px; font-size: 18px; letter-spacing: .1em; } .a-intro p.a-role { margin: 12px 0 22px; font-size: 13px; line-height: 1.55; letter-spacing: .14em; } .a-choose { margin: 0 0 18px; }
   .a-intro::before { content: ''; position: fixed; inset: 0 0 auto; height: 46vh; z-index: -1; background: linear-gradient(rgba(5,6,10,.92) 62%, transparent); pointer-events: none; }
   .a-intro .a-btn { padding-inline: 14px; }
+  .g-card.a-out { height: min(422px, 50vh); height: min(422px, 50svh); } .o-foot { gap: 6px; } .o-foot .c-btn { padding-inline: 11px; } .o-say { font-size: 14.5px; margin-top: 10px; } .o-foot { margin-top: 9px; }
   .c-chip { font-size: 12.5px; gap: 5px; padding-right: 7px; } .c-chips { gap: 4px; } .c-groups { gap: 7px; }
 }
 @media (max-height: 620px) and (min-aspect-ratio: 6/5) {
@@ -333,6 +348,7 @@ dialog.a-pic.page { width: min(1000px, 100% - 16px); }
 /* a narrow panel: one tap to every project, then an arrow to the next step (its name stays for screen readers) */
 .g-card { container-type: inline-size; }
 @container (max-width: 385px) {
+  .c-foot:has(.c-break) .c-logo, .c-break::before { display: none; } .c-foot:has(.c-break) .c-btn { padding-inline: 11px; }
   .c-switch { flex: 1; } .c-switch button { flex: 1 1 0; }
   .c-switch + .c-next { flex: none; width: 44px; font-size: 0; text-align: center; } .c-switch + .c-next::after { margin: 0; font-size: 20px; }
 }
@@ -346,6 +362,7 @@ dialog.a-pic.page { width: min(1000px, 100% - 16px); }
   .g-card .c-title { margin: 0; font-size: 20px; } .g-card .c-sub { margin-top: 1px; font-size: 13.5px; } .g-card .c-tabs { margin-top: 8px; } .g-card .c-tab { padding: 5px 0 4px; }
   .g-bubble { max-width: none; padding: 7px 12px; border-radius: 10px; font-size: 12.5px; white-space: nowrap; }
   .g-card .c-panes, .g-card .c-foot, .g-card .c-bar { margin-top: 8px; } .g-card .c-p, .g-card .c-ul { font-size: 14px; line-height: 1.42; }
+  .a-out .o-steps { margin-top: 7px; } .a-out .o-steps i { margin-bottom: 4px; } .a-out .c-title { margin-top: 2px; } .a-out .o-say { margin-top: 7px; min-height: 0; font-size: 13.5px; } .o-fix { padding: 6px 11px; } .o-foot { margin-top: 7px; }
 }
 /* fingers: at least 44 × 44 px to hit. Most things keep their look and get a larger area around them that nobody sees. */
 @media (pointer: coarse) {
