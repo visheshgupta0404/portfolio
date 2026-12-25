@@ -15,6 +15,9 @@
 .a-btn.primary { background: var(--act); border-color: var(--act); color: #0b0b14; }
 .a-btn:hover, .a-btn:focus-visible { transform: translateY(-1px); border-color: #fff; }
 .a-ess { text-decoration: none; }
+/* An emoji makes the browser load its whole emoji font, before any script can start: it comes a moment later, still under the curtain. */
+.lit .a-bolt::before { content: '⚡'; }
+@media (scripting: none) { .a-bolt::before { content: '⚡'; } }
 .a-skip { position: fixed; top: 10px; left: 10px; z-index: 100; padding: 10px 16px; border-radius: 10px; background: #ffd34d; color: #111; font-weight: 700; text-decoration: none; transform: translateY(-160%); transition: transform .2s; }
 .a-skip:focus-visible { transform: none; }
 
@@ -127,6 +130,7 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
 .a-boot.still .a-boot-foot, .a-boot.gone .a-boot-foot { opacity: 0; }
 .a-boot-foot p { margin: 0; flex: 1; min-width: max-content; } .a-boot-foot b { margin-left: 10px; color: #ffd34d; }
 .a-boot-link { padding: 4px 0; border: 0; background: none; color: #b9a8ff; font: inherit; text-decoration: none; cursor: pointer; } .a-boot-link:hover, .a-boot-link:focus-visible { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.a-boot-link[hidden] { display: none; } .a-boot-link.come { padding: 5px 14px; border-radius: 99px; background: #ffd34d; color: #191007; } .a-boot-link.come:hover, .a-boot-link.come:focus-visible { background: #ffe07f; color: #191007; text-decoration: none; }
 .a-boot-sound { padding: 5px 14px; border: 1px solid #ffd34d; border-radius: 99px; color: #ffd34d; } .a-boot-sound[hidden] { display: none; } .a-boot-sound.done { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .6s; }
 .a-boot-bar { flex: 0 0 100%; height: 3px; border-radius: 3px; background: rgba(255,255,255,.13); overflow: hidden; }
 .a-boot-bar span { display: block; height: 100%; background: linear-gradient(90deg, #8b5cf6, #ff4fd8); transform-origin: 0 50%; transform: scaleX(0); transition: transform .6s ease-out; }
@@ -244,6 +248,9 @@ dialog.a-case[open] { animation: a-pop .35s var(--ease-out); }
 /* cut between far rooms */
 .a-dip { position: fixed; inset: 0; z-index: 3; background: #040408; opacity: 0; pointer-events: none; transition: opacity .26s ease; }
 .a-dip.on { opacity: 1; }
+/* Only said when it takes a moment: most rooms are ready long before you get there. */
+.a-dip::after { content: "Switching on the lights: " attr(data-room); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 90vw; text-align: center; color: #ffd34d; font: 600 15px/1.4 ui-monospace, Consolas, monospace; opacity: 0; }
+.a-dip.on::after { opacity: 1; transition: opacity .3s ease .5s; }
 
 @media (max-width: 760px), (max-aspect-ratio: 6/5) {
   .g-card { left: 8px; right: 8px; width: auto; min-width: 0; bottom: 10px; max-height: 50vh; max-height: 50svh; padding: 14px 16px; max-width: 680px; margin-inline: auto; }

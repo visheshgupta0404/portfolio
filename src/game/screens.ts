@@ -1,5 +1,5 @@
 import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
-import { CPU } from './paint';
+import { CPU, paint, paintNow } from './paint';
 import { wrap } from './textures';
 import type { Act } from './acts';
 
@@ -18,8 +18,9 @@ export function createBlinkingScreen() {
   const pair = [createScreen(true), createScreen(true)];
   return {
     texture: pair[0].texture,
-    draw(a: Act, hp: number, blink: boolean, weeks: number[] | null) { const s = pair[blink ? 0 : 1]; s.draw(a, hp, blink, weeks); return (this.texture = s.texture); },
-    both(a: Act, hp: number) { pair.forEach((s, i) => s.draw(a, hp, i === 0, null)); return pair.map((s) => s.texture); },
+    draw(a: Act, hp: number, blink: boolean, weeks: number[] | null) { const s = pair[blink ? 0 : 1]; paintNow(s.texture); s.draw(a, hp, blink, weeks); return (this.texture = s.texture); },
+    /** What it shows first, painted when its room is prepared. Returns the second half of the blink. */
+    first(a: Act, hp: number) { pair.forEach((s, i) => paint(s.texture.image as HTMLCanvasElement, () => s.draw(a, hp, i === 0, null))); return pair[1].texture; },
   };
 }
 

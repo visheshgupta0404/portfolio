@@ -3,6 +3,8 @@ import {
   Points, RepeatWrapping, SRGBColorSpace, ShaderMaterial, type Material, type Texture,
 } from 'three';
 import { DOOR_H, WALL_H, WALL_T, type DoorDef, type RoomDef } from './layout';
+import { CPU, blank } from '../game/paint';
+import { tex as drawn } from '../game/textures';
 import { walnut } from '../workshop/textures';
 import { boxShape, planeShape } from './solids';
 
@@ -11,7 +13,7 @@ const std = (color: string, roughness = 0.6, metalness = 0, map: Texture | null 
 const put = (p: Object3D, geo: BufferGeometry, m: Material, x: number, y: number, z: number, shadow = false) => { const o = new Mesh(geo, m); o.position.set(x, y, z); o.castShadow = shadow; o.receiveShadow = true; p.add(o); return o; };
 const box = (p: Object3D, w: number, h: number, d: number, m: Material, x: number, y: number, z: number, shadow = false) => put(p, boxShape(w, h, d), m, x, y, z, shadow);
 const paint = (w: number, h: number, f: (q: CanvasRenderingContext2D) => void) => {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!);
+  const c = blank(); c.width = w; c.height = h; f(c.getContext('2d', CPU)!);
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 };
 
@@ -36,7 +38,7 @@ export function ceiling(p: Object3D, r: RoomDef): number {
   put(p, planeShape(iw, id), body, cx, WALL_H + up, cz).rotation.x = Math.PI / 2;
   falloff ??= paint(8, 128, (q) => { const g = q.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#fff'); g.addColorStop(0.25, '#777'); g.addColorStop(1, '#000'); q.fillStyle = g; q.fillRect(0, 0, 8, 128); });
   const glow = new MeshBasicMaterial({ color: new Color(r.light).multiplyScalar(1.25) });
-  const soft = new MeshBasicMaterial({ map: falloff, color: new Color(r.light).multiplyScalar(dark ? 0.32 : 0.4), blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide });
+  const soft = new MeshBasicMaterial({ map: falloff, color: new Color(r.light).multiplyScalar(dark ? 0.32 : 0.4), blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
   for (const [len, across, x, z, ry] of [[iw, id, cx, r.z0 + rim, 0], [iw, id, cx, r.z1 - rim, Math.PI], [id, iw, r.x0 + rim, cz, Math.PI / 2], [id, iw, r.x1 - rim, cz, -Math.PI / 2]] as const) {
     const g = new Group(); g.position.set(x, WALL_H, z); g.rotation.y = ry; p.add(g);
     put(g, planeShape(len, up), body, 0, up / 2, 0); box(g, len, 0.022, 0.012, glow, 0, 0.03, 0.01);
@@ -85,11 +87,13 @@ export interface City { facade: Texture; tick(t: number): void; set(top: Color, 
 export function city(p: Object3D): City {
   let s = 77; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const G = -34, PITCH = 13, u = { top: { value: new Color() }, bottom: { value: new Color() }, night: { value: 0.3 }, t: { value: 0 }, map: { value: null as Texture | null } };
-  const tex = u.map.value = paint(1024, 1024, (q) => {
+  const lit: [string, number][] = [];   // chosen now, painted later: the same dice go on to place the houses
+  for (let y = 0; y < 32; y++) { const floor = rnd() < 0.12; for (let x = 0; x < 32; x++) { const on = rnd() < (floor ? 0.85 : 0.34); lit.push([on ? ['#ffcf85', '#ffe2b0', '#ffb968', '#cfe3ff', '#fff3dc'][rnd() * 5 | 0] : '#12141c', on ? 0.45 + rnd() * 0.55 : 1]); } }
+  const tex = u.map.value = drawn(1024, 1024, (q) => {
     q.fillStyle = '#000'; q.fillRect(0, 0, 1024, 1024);
-    for (let y = 0; y < 32; y++) { const floor = rnd() < 0.12; for (let x = 0; x < 32; x++) { const on = rnd() < (floor ? 0.85 : 0.34); q.fillStyle = on ? ['#ffcf85', '#ffe2b0', '#ffb968', '#cfe3ff', '#fff3dc'][rnd() * 5 | 0] : '#12141c'; q.globalAlpha = on ? 0.45 + rnd() * 0.55 : 1; q.fillRect(x * 32 + 6, y * 32 + 7, 20, 17); q.globalAlpha = 1; } }
-  });
-  tex.wrapS = tex.wrapT = RepeatWrapping;
+    lit.forEach(([color, k], i) => { q.fillStyle = color; q.globalAlpha = k; q.fillRect((i % 32) * 32 + 6, (i / 32 | 0) * 32 + 7, 20, 17); q.globalAlpha = 1; });
+  }, 1, [1, 1]);
+  tex.anisotropy = 8; tex.name = 'gaming';   // seen through its window first
   const P: number[] = [], U: number[] = [], N: number[] = [], C: number[] = [], I: number[] = [], tops: number[] = [];
   const quad = (a: number[], b: number[], c: number[], d: number[], n: number, uv: number[], k: number) => { const i = P.length / 3; P.push(...a, ...b, ...c, ...d); U.push(uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]); for (let j = 0; j < 4; j++) { N.push(n); C.push(k); } I.push(i, i + 1, i + 2, i, i + 2, i + 3); };
   const block = (x: number, z: number, w: number, d: number, y0: number, y1: number, k: number) => {

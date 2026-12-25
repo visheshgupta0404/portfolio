@@ -1,55 +1,27 @@
 import {
-  type Bone, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
-  Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, Skeleton, SkinnedMesh, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, type Material, type Texture,
+  type Bone, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group,
+  Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, RepeatWrapping, Skeleton, SkinnedMesh, Sphere, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, type Material, type Texture,
 } from 'three';
 import type { Pose } from '../workshop/guide';
-import { buildBones, Motion, type Bones, type MoveInput, type RigBones } from './motion';
+import { buildBones, Motion, type Bones, type MoveInput } from './motion';
 import { CPU } from '../game/paint';
-import { MODEL, takeModel } from './model';
+import { takeModel } from './model';
+import type { Model } from './unpack';
 
 /**
  * The host: a character inspired by the owner's general look (hair, brows, beard, outfit). Sculpted in code by
- * scripts/avatar/ and packed into one small file (public/models/me.bin). No photo is used.
+ * scripts/avatar/ and packed into one small file (models/me.bin). No photo is used.
  */
-interface PartInfo { count: number; lo: number[]; k: number; p: number; n: number; tris: number; t: number; uv?: number; uvk?: number; c?: number; j?: number; w?: number; morphs?: Record<string, { k: number; o: number }> }
-interface Rig extends RigBones { eye: { at: [number, number, number]; r: number }; head: [number, number, number]; headScale: number }
-
 export class Parts {
-  private constructor(private buf: ArrayBuffer, private base: number, private info: Record<string, PartInfo>, readonly rig: Rig) {}
-  static async load(url: string): Promise<Parts> {
-    const res = await takeModel(url);
-    if (!res.ok) throw new Error(`avatar ${res.status}`);
-    let buf = await res.arrayBuffer();
-    const sig = new Uint8Array(buf, 0, 2);   // shipped squeezed to half its size; some servers unpack it on the way
-    if (sig[0] === 0x1f && sig[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    const len = new Uint32Array(buf, 0, 1)[0];
-    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as Rig & { parts: Record<string, PartInfo> };
-    return new Parts(buf, 4 + len, head.parts, head);
-  }
-  /** Undoes the squeezing: neighbours are stored as differences, low bytes first and then high bytes, one part after another. */
-  private wide(at: number, count: number, size: number): Uint16Array {
-    const b = new Uint8Array(this.buf, this.base + at, count * size * 2), out = new Uint16Array(count * size), half = count * size;
-    for (let c = 0; c < size; c++) for (let i = 0, v = 0, o = c * count; i < count; i++, o++) { v = (v + b[o] + b[half + o] * 256) & 65535; out[i * size + c] = v; }
-    return out;
-  }
-  private rows<A extends Uint8Array | Int8Array>(a: A, count: number): A { const out = a.slice() as A; for (let i = 0; i < count; i++) for (let c = 0; c < 3; c++) out[i * 3 + c] = a[c * count + i]; return out; }
+  constructor(private model: Model) {}
+  get rig() { return this.model.rig; }
   geometry(name: string): BufferGeometry {
-    const i = this.info[name], b = this.base, g = new BufferGeometry(), n = i.count * 3;
-    const q = this.wide(i.p, i.count, 3), pos = new Float32Array(n);
-    for (let k = 0; k < n; k++) pos[k] = q[k] * i.k + i.lo[k % 3];
-    g.setAttribute('position', new BufferAttribute(pos, 3));
-    g.setAttribute('normal', new Float32BufferAttribute(Float32Array.from(this.rows(new Int8Array(this.buf, b + i.n, n), i.count), (v) => v / 127), 3));
-    g.setIndex(new BufferAttribute(this.wide(i.t, i.tris / 3, 3), 1));
-    if (i.uv !== undefined) g.setAttribute('uv', new Float32BufferAttribute(Float32Array.from(new Int16Array(this.wide(i.uv, i.count, 2).buffer), (v) => v * i.uvk!), 2));
-    if (i.c !== undefined) g.setAttribute('color', new BufferAttribute(this.rows(new Uint8Array(this.buf, b + i.c, n), i.count), 3, true));
-    if (i.w !== undefined) {
-      g.setAttribute('skinIndex', new BufferAttribute(new Uint8Array(this.buf, b + i.j!, i.count * 4), 4));
-      g.setAttribute('skinWeight', new BufferAttribute(new Uint8Array(this.buf, b + i.w, i.count * 4), 4, true));
-    }
-    if (i.morphs) {
-      g.morphTargetsRelative = true;
-      g.morphAttributes.position = Object.entries(i.morphs).map(([key, m]) => { const a = new Float32BufferAttribute(Float32Array.from(new Int8Array(this.buf, b + m.o, n), (v) => v * m.k), 3); a.name = key; return a; });
-    }
+    const s = this.model.shapes[name], g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(s.position, 3)); g.setAttribute('normal', new BufferAttribute(s.normal, 3)); g.setIndex(new BufferAttribute(s.index, 1));
+    if (s.uv) g.setAttribute('uv', new BufferAttribute(s.uv, 2));
+    if (s.color) g.setAttribute('color', new BufferAttribute(s.color, 3, true));
+    if (s.skinIndex) { g.setAttribute('skinIndex', new BufferAttribute(s.skinIndex, 4)); g.setAttribute('skinWeight', new BufferAttribute(s.skinWeight!, 4, true)); }
+    if (s.morphs) { g.morphTargetsRelative = true; g.morphAttributes.position = Object.entries(s.morphs).map(([key, m]) => { const a = new BufferAttribute(m, 3); a.name = key; return a; }); }
     return g;
   }
 }
@@ -139,23 +111,28 @@ function buildHead(parts: Parts, dress: (g: BufferGeometry, m: Material) => Mesh
 /** Ribbed knit, one rib pair per tile, with tiny V stitches. */
 function knitTexture(bump: boolean): CanvasTexture {
   const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-  const g = c.getContext('2d', CPU)!;
+  const g = c.getContext('2d', CPU)!, px = g.createImageData(64, 64);
   for (let x = 0; x < 64; x++) {
     const u = x / 64, wide = Math.sin(Math.min(1, u / 0.64) * Math.PI), thin = u > 0.64 ? Math.sin((u - 0.64) / 0.36 * Math.PI) * 0.55 : 0, h = Math.max(wide, thin) ** 0.6;
     for (let y = 0; y < 64; y++) {
       const v = ((y / 64 * 4 + Math.abs(((u * 4) % 1) - 0.5) * 1.2) % 1), st = 0.86 + 0.14 * Math.sin(v * Math.PI), k = bump ? h * 210 * st + 20 : (0.915 + 0.085 * h) * (0.98 + 0.02 * st) * 255;
-      g.fillStyle = `rgb(${k | 0},${k | 0},${k | 0})`; g.fillRect(x, y, 1, 1);
+      px.data.set([k, k, k, 255], (y * 64 + x) * 4);
     }
   }
+  g.putImageData(px, 0, 0);
   const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 16; if (!bump) t.colorSpace = SRGBColorSpace; return t;
 }
 /** Washed denim: diagonal twill with worn threads. */
 function denimTexture(): CanvasTexture {
   const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d', CPU)!; let r = 5; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const k = 214 + (((x + y) % 4) < 2 ? 12 : -8) + rnd() * 14; g.fillStyle = `rgb(${k | 0},${k | 0},${k | 0})`; g.fillRect(x, y, 1, 1); }
+  const g = c.getContext('2d', CPU)!, px = g.createImageData(128, 128); let r = 5; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const k = 214 + (((x + y) % 4) < 2 ? 12 : -8) + rnd() * 14; px.data.set([k, k, k, 255], (y * 128 + x) * 4); }
+  g.putImageData(px, 0, 0);
   const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 16; return t;
 }
+
+/** Only for sorting. Left to three.js, every point would be moved along with its bones to find it. */
+const ROUGHLY = new Sphere(new Vector3(0, 0.95, 0), 1.2);
 
 /** The whole character on a skeleton. `root` stands on the floor facing +Z; `apply` takes the tour's poses. */
 export class Avatar {
@@ -165,13 +142,13 @@ export class Avatar {
   private motion: Motion;
   private nextBlink = 2; private blinkAt = -1; private gaze = { x: 0, y: 0 };
 
-  static async load(url = MODEL): Promise<Avatar> { return new Avatar(await Parts.load(url)); }
+  static async load(): Promise<Avatar> { return new Avatar(new Parts(await takeModel())); }
 
   private constructor(parts: Parts) {
     const { root, map, list, rest, spread } = buildBones(parts.rig); this.b = map; this.root.add(root); spread();
     this.root.updateMatrixWorld(true);
     const skeleton = new Skeleton(list); this.motion = new Motion(map, rest);
-    const dress = (geo: BufferGeometry, m: Material) => { const x = new SkinnedMesh(geo, m); x.castShadow = x.receiveShadow = true; x.frustumCulled = false; x.raycast = () => {}; this.root.add(x); x.bind(skeleton); return x; };
+    const dress = (geo: BufferGeometry, m: Material) => { const x = new SkinnedMesh(geo, m); x.castShadow = x.receiveShadow = true; x.frustumCulled = false; x.raycast = () => {}; this.root.add(x); x.bind(skeleton); x.boundingSphere = ROUGHLY; return x; };
 
     this.root.scale.setScalar(0.92);   // about 1.83 m to the top of the hair
     this.face = buildHead(parts, dress, this.b.head, rest.head);

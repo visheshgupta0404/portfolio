@@ -8,7 +8,7 @@ import { mixPose, talkPose, walkPose } from '../src/workshop/guide';
 
 const DT = 1 / 60;
 const go = (w: Walker, x: number, z: number, face: number, secs: number, each?: (t: number) => void) => { for (let t = 0; t < secs; t += DT) { w.step(x, z, face, DT); each?.(t); } };
-const rig = () => { const buf = gunzipSync(readFileSync('public/models/me.bin')), len = buf.readUInt32LE(0); return JSON.parse(buf.subarray(4, 4 + len).toString('utf8')) as RigBones; };
+const rig = () => { const buf = gunzipSync(readFileSync('src/apt/models/me.bin')), len = buf.readUInt32LE(0); return JSON.parse(buf.subarray(4, 4 + len).toString('utf8')) as RigBones; };
 
 describe('the host walks with weight', () => {
   it('sets off and stops softly, arrives exactly, never overshoots', () => {

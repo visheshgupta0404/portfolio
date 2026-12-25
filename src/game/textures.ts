@@ -1,20 +1,17 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
 import { mulberry32 } from '../particles/shapes/core';
-import { CPU, paint, sized } from './paint';
+import { blank, count, sketch } from './paint';
 
 /** Gaming-room textures drawn in code: neon sign, game covers, cartridges, skill tree, arcade art, trophies, photos. */
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number, r: () => number) => void;
 
 export function tex(w: number, h: number, draw: Draw, seed = 1, repeat?: [number, number]): CanvasTexture {
-  const c = document.createElement('canvas');
-  if (repeat) { c.width = w; c.height = h; }   // patterns: the size of their grain is part of the look
-  const g = repeat ? c.getContext('2d', CPU)! : sized(c, w, h);
-  paint(c, () => draw(g, w, h, mulberry32(seed)));
+  const c = blank(); sketch(c, w, h, !!repeat, (g) => draw(g, w, h, mulberry32(seed)));
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 16;
   if (repeat) { t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
-  return t;
+  return count(t);
 }
 
 const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
@@ -99,7 +96,7 @@ export const gameCover = (title: string, sub: string, color: string, tag: string
 }, seed);
 
 /** Cartridge front label. */
-export const cartLabel = (label: string, color: string): Texture => tex(256, 320, (g, w, h) => {
+const labelOn = (g: CanvasRenderingContext2D, w: number, h: number, label: string, color: string) => {
   g.fillStyle = '#1b1d24'; g.fillRect(0, 0, w, h);
   g.fillStyle = color; g.fillRect(18, 18, w - 36, h - 90);
   g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(18, h - 150, w - 36, 80);
@@ -107,7 +104,10 @@ export const cartLabel = (label: string, color: string): Texture => tex(256, 320
   wrap(g, label.toUpperCase(), w / 2, h - 118, w - 50, 30, 2);
   g.font = `900 56px ${FONT}`; g.fillText('▶', w / 2, 110);
   for (let i = 0; i < 6; i++) { g.fillStyle = '#3a3d48'; g.fillRect(30 + i * 34, h - 50, 20, 30); }
-});
+};
+export const cartLabel = (label: string, color: string): Texture => tex(256, 320, (g, w, h) => labelOn(g, w, h, label, color));
+/** All labels in one picture, four side by side. */
+export const cartLabels = (list: [string, string][]): Texture => tex(1024, 320 * Math.ceil(list.length / 4), (g) => list.forEach(([label, color], i) => { g.save(); g.translate((i % 4) * 256, Math.floor(i / 4) * 320); labelOn(g, 256, 320, label, color); g.restore(); }));
 
 /** Skill tree drawn on a pegboard; node positions are returned so 3D lights can sit on them. */
 export function skillBoard(skills: string[]): { tex: Texture; nodes: [number, number][] } {

@@ -129,7 +129,7 @@ const ROWS: [string, number][][] = [
 export interface DeskArt { main: Material; code: Material; status: Material }
 export interface Desk { main: Group; can: Object3D; pc: Group; fans: Object3D[]; blobs: Object3D[] }
 
-export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): Desk {
+export function* buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): Generator<void, Desk> {
   const { put, led, black, walnut, glass } = k, TOP = 0.79, plastic = std('#17181d', 0.55, 0.1), rubber = std('#0d0e11', 0.95), alu = std('#a4a9b4', 0.32, 0.8), Z0 = -6.725;
   // top: one walnut slab with a soft front edge, steel lifting legs, a cable tray
   put(rounded(2.74, 0.034, 0.85, 0.012, 3), walnut, DX, TOP - 0.017, Z0, parent);
@@ -141,15 +141,18 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
   put(rounded(2.1, 0.05, 0.07, 0.008), black, DX, 0.72, Z0 - 0.16, parent); put(rounded(1.5, 0.012, 0.16, 0.004), black, DX, 0.655, Z0 - 0.30, parent);
   put(boxShape(2.66, 0.010, 0.012), led, DX, TOP - 0.040, Z0 + 0.405, parent, false);   // light strip under the front edge
   contact(parent, DX, 0.007, Z0, 3.2, 1.35);
+  yield;
   // desk mat: contour lines, a sewn edge
   const mat = T.tex(1536, 640, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1b1430'); gr.addColorStop(0.55, '#15121f'); gr.addColorStop(1, '#221a3f'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     const f = (x: number, y: number) => Math.sin(x * 0.0042 + Math.sin(y * 0.006) * 1.3) + Math.cos(y * 0.0078 - x * 0.0021) + Math.sin((x + y) * 0.0031 + 1);
-    const S = 8; g.lineWidth = 1.7;
+    const S = 8, nx = Math.ceil(w / S) + 1, F = new Float64Array(nx * (Math.ceil(h / S) + 1)); for (let i = 0; i < F.length; i++) F[i] = f((i % nx) * S, Math.floor(i / nx) * S); g.lineWidth = 1.7;
     for (let L = -2.6; L < 2.8; L += 0.26) {
       g.strokeStyle = Math.abs(((L + 2.6) / 0.26) % 4) < 0.5 ? 'rgba(170,130,255,.75)' : 'rgba(120,90,200,.38)'; g.beginPath();
       for (let y = 0; y < h; y += S) for (let x = 0; x < w; x += S) {
-        const a = f(x, y) - L, b = f(x + S, y) - L, c = f(x + S, y + S) - L, d = f(x, y + S) - L, p: [number, number][] = [];
+        const at = (y / S) * nx + x / S, a = F[at] - L, b = F[at + 1] - L, c = F[at + nx + 1] - L, d = F[at + nx] - L;
+        if ((a > 0) === (b > 0) && (b > 0) === (c > 0) && (c > 0) === (d > 0)) continue;   // no line crosses this square
+        const p: [number, number][] = [];
         if (a * b < 0) p.push([x + (S * a) / (a - b), y]); if (b * c < 0) p.push([x + S, y + (S * b) / (b - c)]); if (d * c < 0) p.push([x + (S * d) / (d - c), y + S]); if (a * d < 0) p.push([x, y + (S * a) / (a - d)]);
         if (p.length > 1) { g.moveTo(...p[0]); g.lineTo(...p[1]); }
       }
@@ -159,6 +162,7 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
   });
   put(rounded(0.98, 0.004, 0.40, 0.002), rubber, DX + 0.12, TOP + 0.002, -6.515, parent, false);
   const matP = flat(parent, new MeshStandardMaterial({ map: mat, roughness: 0.95 }), DX + 0.12, TOP + 0.0046, -6.515, 0.972, 0.392); matP.receiveShadow = true; matP.renderOrder = 0;
+  yield;
   // keyboard: 75 %, aluminium case, real keys
   const U = 0.0205, W = 16.2 * U, D = 6.3 * U, keys: { x: number; z: number; w: number; d: number }[] = [], names: { t: string; x: number; z: number; w: number }[] = [];
   ROWS.forEach((row, j) => { let x = -8.05 * U; const z = (j - 2.5) * U * (j ? 1 : 1.03) - (j ? 0 : 0.003); row.forEach(([t, w]) => { if (w < 0) return; keys.push({ x: x + (w * U) / 2, z, w: w * U - 0.0019, d: U - 0.0019 }); names.push({ t, x: x + (w * U) / 2, z, w: w * U }); x += w * U; if ((j === 0 && ['Esc', 'F4', 'F8', 'F12'].includes(t))) x += U * 0.32; }); });
@@ -175,12 +179,14 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
   put(keycaps(keys, W, D), new MeshStandardMaterial({ map: caps, roughness: 0.62 }), 0, 0.0195, 0, kb, false);
   put(turned([[0, 0], [0.0085, 0], [0.0085, 0.012], [0.0072, 0.0135], [0, 0.0135]], 24), alu, 7.35 * U, 0.018, -2.6 * U, kb, false);
   put(cable([[0.03, 0.01, -D / 2], [0.05, 0.012, -0.13], [0.02, 0.006, -0.22], [0.08, 0.004, -0.38]], 0.0026, 20), rubber, 0, 0, 0, kb, false);
+  yield;
   // mouse: a palm-shaped shell, split buttons, wheel, light line
   const mouse = new Group(); mouse.position.set(DX + 0.37, TOP + 0.005, -6.450); mouse.rotation.y = -0.10; parent.add(mouse);
   put(cushion({ w: 0.066, d: 0.122, h: 0.026, p: 3, edge: 0.020, crown: 0.012, n: 36, warp: (v, up) => { const t = v.z / 0.122; v.x *= 1 - 0.14 * Math.exp(-(((t - 0.02) / 0.18) ** 2)); if (up) v.y += Math.max(0, v.y) * 0.5 * Math.exp(-(((t - 0.12) / 0.30) ** 2)); v.y = Math.max(v.y, -0.012); } }), std('#e9e7ee', 0.38), 0, 0.0135, 0, mouse);
   put(boxShape(0.0013, 0.004, 0.050), rubber, 0, 0.0308, -0.034, mouse, false).rotation.x = -0.20; put(placed(new CylinderGeometry(0.0085, 0.0085, 0.0065, 18), 0, 0, 0, 0, 0, Math.PI / 2), rubber, 0, 0.0285, -0.034, mouse, false);
   put(placed(new TorusGeometry(0.031, 0.0013, 6, 30, Math.PI), 0, 0, 0, Math.PI / 2), led, 0, 0.0105, 0.028, mouse, false);
 
+  yield;
   // ---------- monitors ----------
   const screen = (w: number, h: number, m: Material, x: number, y: number, z: number, ry: number) => {
     const g = new Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g);
@@ -204,6 +210,7 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
   // light from the screens and the bar on the desk
   const glow = pool('#7f86ff', 0.30); flat(parent, glow, DX, TOP + 0.0056, -6.66, 1.7, 0.75); flat(parent, pool('#ffe3bd', 0.20), DX, TOP + 0.0060, -6.52, 1.0, 0.55);
 
+  yield;
   // ---------- speakers ----------
   const cone = turned([[0.0, 0.004], [0.012, 0.007], [0.020, 0.002], [0.040, 0.012], [0.046, 0.015], [0.050, 0.012], [0.053, 0.012], [0.054, 0.0]], 28), dome = turned([[0, 0.007], [0.007, 0.005], [0.011, 0.001], [0.018, 0.004], [0.020, 0.0]], 20);
   for (const s of [-1, 1]) {
@@ -213,6 +220,7 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
     contact(parent, DX + s * 0.665, TOP + 0.0014, -6.89, 0.24, 0.26);
   }
 
+  yield;
   // ---------- headphones on their stand ----------
   const hp = new Group(); hp.position.set(DX - 0.98, TOP, -6.50); hp.rotation.y = 0.55; parent.add(hp);
   put(turned([[0, 0], [0.062, 0], [0.066, 0.004], [0.064, 0.012], [0.016, 0.016], [0, 0.016]], 30), walnut, 0, 0, 0, hp); put(new CylinderGeometry(0.0075, 0.0085, 0.25, 16), alu, 0, 0.138, 0, hp); put(cushion({ w: 0.085, d: 0.042, h: 0.020, p: 3, edge: 0.010, n: 24 }), walnut, 0, 0.268, 0, hp);
@@ -228,6 +236,7 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
   }
   contact(parent, DX - 0.98, TOP + 0.0014, -6.50, 0.24, 0.24);
 
+  yield;
   // ---------- can, mug, notebook, small plant ----------
   const canTex = T.tex(512, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0f2a18'); gr.addColorStop(1, '#12a150'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#d9ffe6'; g.textAlign = 'center'; for (const x of [w * 0.25, w * 0.75]) { g.font = `900 120px ${FONT}`; g.fillText('3AM', x, 260); g.font = `700 40px ${FONT}`; g.fillText('FUEL', x, 320); } });
   const can = new Group(); can.position.set(DX + 0.76, TOP, -6.52); can.rotation.y = -1.25; parent.add(can);
@@ -237,6 +246,7 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
   put(turned([[0, 0], [0.046, 0], [0.048, 0.003], [0, 0.004]], 26), std('#7a5233', 0.8), DX - 0.50, TOP, -6.56, parent, false); contact(parent, DX - 0.50, TOP + 0.0014, -6.56, 0.15, 0.15);
   put(rounded(0.15, 0.014, 0.21, 0.003), std('#1d2b4a', 0.75), DX + 1.0, TOP + 0.007, -6.50, parent).rotation.y = 0.28; put(rounded(0.145, 0.010, 0.204, 0.002), std('#f1ecdf', 0.9), DX + 1.0015, TOP + 0.0072, -6.4985, parent, false).rotation.y = 0.28; put(placed(new CylinderGeometry(0.0038, 0.0038, 0.135, 10), 0, 0, 0, Math.PI / 2, 0.75), alu, DX + 1.0, TOP + 0.018, -6.49, parent, false);
   plant(put, parent, DX + 1.27, TOP, -6.58, 0.20, 'blade', '#e6e0d5', 5).scale.set(1.35, 1.1, 1.35);
+  yield;
   // lava lamp: glass, warm wax
   const lava = new Group(); lava.position.set(DX - 1.26, TOP, -6.60); parent.add(lava);
   put(turned([[0, 0], [0.052, 0], [0.054, 0.006], [0.036, 0.085], [0, 0.085]], 26), alu, 0, 0, 0, lava); put(turned([[0.026, 0.275], [0.017, 0.33], [0, 0.332]], 26), alu, 0, 0, 0, lava);
@@ -244,6 +254,7 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
   const wax = new MeshBasicMaterial({ color: new Color('#ff6fae').multiplyScalar(1.5) }), blobs = [[0.024, 0.115], [0.015, 0.165], [0.011, 0.215], [0.017, 0.245]].map(([r, y], i) => { const b = put(new SphereGeometry(r, 16, 12), wax, (i % 2 ? 1 : -1) * 0.006, y, 0, lava, false); b.userData = { y, r, i }; return b; });
   flat(parent, pool('#ff4f9a', 0.30), DX - 1.26, TOP + 0.0052, -6.60, 0.5, 0.5);
 
+  yield;
   // ---------- the computer: glass case on a low stand ----------
   const pc = new Group(); pc.position.set(DX - 1.80, 0, -6.72); pc.rotation.y = -0.50; parent.add(pc);
   for (const y of [0.02, 0.30]) put(rounded(0.36, 0.022, 0.50, 0.006), walnut, 0, y, 0, pc);
@@ -262,6 +273,7 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
     g.fillStyle = '#aab6d8'; g.font = `800 34px ${FONT}`; g.fillText('VG · Z99', 455, 606);
   });
   const boardP = put(planeShape(0.29, 0.31), new MeshStandardMaterial({ map: board, roughness: 0.5, metalness: 0.3, emissive: '#ffffff', emissiveMap: board, emissiveIntensity: 0.40 }), -0.108, 0.285, -0.062, box, false); boardP.rotation.y = Math.PI / 2;
+  yield;
   // memory, graphics card, cooler with its little display
   for (let i = 0; i < 4; i++) { put(boxShape(0.034, 0.105, 0.005), inner, -0.088, 0.335, 0.012 + i * 0.012, box, false); put(boxShape(0.007, 0.105, 0.0055), led, -0.069, 0.335, 0.012 + i * 0.012, box, false); }
   put(rounded(0.125, 0.042, 0.275, 0.008, 3), std('#d8dae2', 0.32, 0.5), -0.035, 0.193, -0.062, box); put(rounded(0.118, 0.006, 0.262, 0.002), plastic, -0.035, 0.2165, -0.062, box, false); put(boxShape(0.002, 0.006, 0.235), led, 0.0285, 0.196, -0.062, box, false);
@@ -270,6 +282,7 @@ export function buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): D
   for (const s of [0, 1]) put(cable([[-0.070, 0.352, -0.098 - s * 0.006], [-0.030 + s * 0.012, 0.375, -0.125 - s * 0.012], [-0.025 + s * 0.012, 0.415, -0.110 - s * 0.012], [-0.050, 0.448, -0.080 - s * 0.012]], 0.0062, 14), rubber, 0, 0, 0, box, false);
   put(rounded(0.13, 0.026, 0.30, 0.004), inner, -0.045, 0.448, -0.02, box);
   for (let i = 0; i < 5; i++) put(cable([[-0.10, 0.205, 0.060 + i * 0.006], [-0.030, 0.190, 0.085 + i * 0.006], [0.0, 0.140, 0.080 + i * 0.006], [-0.01, 0.095, 0.070 + i * 0.006]], 0.0024, 10), i % 2 ? pinkCable : whiteCable, 0, 0, 0, box, false);
+  yield;
   // three fans, glowing rings, turning blades
   const vane = loft([0, 0.5, 1].map((u) => outline(8, 0.024 + 0.012 * u, 0.0014, 2).map((v) => { const a = 0.62 - 0.12 * u; return new Vector3(v.x * Math.cos(a) + u * 0.012, 0.016 + u * 0.034, v.x * Math.sin(a) + v.z); }))), blades = joined([...Array.from({ length: 7 }, (_, i) => placed(vane, 0, 0, 0, 0, 0, (i / 7) * Math.PI * 2)), placed(turned([[0, 0.007], [0.015, 0.007], [0.018, 0.002], [0.018, -0.007], [0, -0.007]], 20), 0, 0, 0, Math.PI / 2)]);
   const fanM = std('#b9bdd0', 0.5), ringG = new TorusGeometry(0.0545, 0.0030, 8, 40), fans: Object3D[] = [];
@@ -307,7 +320,7 @@ function books(put: Put, parent: Object3D, x: number, y: number, z: number, list
   return at - x;
 }
 
-export function buildShelf(k: Kit, parent: Object3D): { slot: Vector3 } {
+export function* buildShelf(k: Kit, parent: Object3D): Generator<void, { slot: Vector3 }> {
   const { put, led, black, walnut } = k, S = SHELF, g = new Group(); g.position.set(S.x, 0, S.z); parent.add(g);
   const alu = std('#b9bdc8', 0.3, 0.85), brass = std('#c79a45', 0.28, 0.95), matte = std('#17181d', 0.5, 0.1), top = S.boards[5], W = S.w, D = S.d;
   // frame, back panel with the light of the strips already in it
@@ -320,10 +333,12 @@ export function buildShelf(k: Kit, parent: Object3D): { slot: Vector3 } {
   const inM = new MeshStandardMaterial({ map: inside, roughness: 0.75, emissive: '#ffffff', emissiveMap: inside, emissiveIntensity: 0.42 });
   put(planeShape(W - 0.05, top), inM, 0, top / 2, -D / 2 + 0.008, g, false);
   const strip = new MeshBasicMaterial({ color: new Color('#ffcf8f').multiplyScalar(1.5) }); for (let i = 1; i < 6; i++) put(boxShape(W - 0.09, 0.006, 0.010), strip, 0, S.boards[i] - 0.028, -D / 2 + 0.030, g, false);
+  yield;
   // cabinet: two doors with a gap, brass pulls, plinth
   for (const s of [-1, 1]) { put(rounded(W / 2 - 0.036, 0.455, 0.020, 0.005), walnut, s * (W / 4 - 0.006), 0.315, D / 2 - 0.004, g); put(placed(new CylinderGeometry(0.0055, 0.0055, 0.15, 12), 0, 0, 0), brass, s * 0.045, 0.40, D / 2 + 0.022, g); for (const y of [0.34, 0.46]) put(placed(new CylinderGeometry(0.004, 0.004, 0.022, 8), 0, 0, 0, Math.PI / 2), brass, s * 0.045, y, D / 2 + 0.012, g, false); }
   put(rounded(W - 0.08, 0.07, D - 0.05, 0.004), black, 0, 0.035, 0, g); contact(parent, S.x, 0.008, S.z + 0.05, W * 1.35, 0.95);
 
+  yield;
   // row 0: a small console (cartridges plug in here), a controller, vinyl-size box
   const con = new Group(); con.position.set(-0.05, S.boards[0], 0.0); g.add(con);
   put(rounded(0.36, 0.050, 0.22, 0.014, 4), std('#e8e5ee', 0.38), 0, 0.031, 0, con); put(rounded(0.362, 0.010, 0.222, 0.004), matte, 0, 0.031, 0, con); put(rounded(0.20, 0.010, 0.052, 0.004), matte, 0, 0.057, -0.03, con); put(boxShape(0.11, 0.0035, 0.002), led, -0.08, 0.042, 0.1105, con, false);
@@ -333,6 +348,7 @@ export function buildShelf(k: Kit, parent: Object3D): { slot: Vector3 } {
   for (const [x, z] of [[-0.040, -0.012], [0.022, 0.012]] as const) { put(turned([[0.004, 0], [0.004, 0.007], [0.0095, 0.009], [0.0095, 0.011], [0.0070, 0.0105], [0, 0.010]], 18), matte, x, 0.018, z, pad, false); } for (const [x, z, c] of [[0.045, -0.022, '#facc15'], [0.056, -0.011, '#ef4444'], [0.034, -0.011, '#38bdf8'], [0.045, 0.0, '#22c55e']] as const) put(new SphereGeometry(0.0046, 12, 8), std(c, 0.3), x, 0.0185, z, pad, false);
   contact(g, 0.34, S.boards[0] + 0.002, 0.045, 0.24, 0.18);
   plant(put, g, -0.53, S.boards[0], 0.0, 0.24, 'blade', '#d8b48a', 9).scale.set(1.2, 1.05, 1.2);
+  yield;
   // row 1: books, a cube puzzle, a lens
   const y1 = S.boards[1]; books(put, g, -0.665, y1, -0.03, [{ t: 'CLEAN CODE', c: '#1f4e79', h: 0.235, w: 0.036 }, { t: 'ALGORITHMS', c: '#8c2f39', h: 0.25, w: 0.050 }, { t: 'SYSTEM DESIGN', c: '#1d6b57', h: 0.225, w: 0.034 }, { t: 'PYTHON', c: '#c98a1b', h: 0.24, w: 0.040 }, { t: 'JAVA', c: '#6b3fa0', h: 0.215, w: 0.038 }, { t: 'DATABASES', c: '#27303f', h: 0.245, w: 0.044 }, { t: 'NETWORKS', c: '#a4472c', h: 0.23, w: 0.034 }], true);
   const cube: BufferGeometry[][] = [[], [], []], cols = ['#e2483d', '#2f7de1', '#f3c22b']; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const u = (a - 1) * 0.0205, v = (b - 1) * 0.0205; cube[(a + b) % 3].push(placed(rounded(0.0175, 0.0175, 0.002, 0.003), u, v, 0.0310)); cube[(a * 2 + b) % 3].push(placed(rounded(0.002, 0.0175, 0.0175, 0.0009), 0.0310, u, v)); cube[(a + b * 2 + 1) % 3].push(placed(rounded(0.0175, 0.002, 0.0175, 0.0009), u, 0.0310, v)); }
@@ -340,6 +356,7 @@ export function buildShelf(k: Kit, parent: Object3D): { slot: Vector3 } {
   const cam = new Group(); cam.position.set(0.25, y1, 0.02); cam.rotation.y = -0.28; g.add(cam); put(rounded(0.128, 0.078, 0.052, 0.010, 3), matte, 0, 0.041, 0, cam); put(rounded(0.128, 0.018, 0.050, 0.005), alu, 0, 0.083, 0, cam); put(rounded(0.042, 0.020, 0.036, 0.004), alu, -0.004, 0.100, 0, cam);
   put(placed(turned([[0.0, 0], [0.033, 0], [0.033, 0.024], [0.0355, 0.026], [0.0355, 0.040], [0.031, 0.042], [0.027, 0.034], [0, 0.030]], 30), 0, 0, 0, Math.PI / 2), matte, 0.006, 0.041, 0.024, cam); put(placed(new SphereGeometry(0.028, 20, 8, 0, Math.PI * 2, 0, 0.85), 0, 0, 0, Math.PI / 2, 0, 0, 1), std('#20305e', 0.05, 0.4), 0.006, 0.041, 0.034, cam, false); put(turned([[0, 0], [0.009, 0], [0.009, 0.008], [0, 0.008]], 18), alu, 0.045, 0.092, 0, cam, false); contact(g, 0.25, y1 + 0.002, 0.03, 0.22, 0.17);
   books(put, g, 0.42, y1, -0.02, [{ t: 'SQL', c: '#35506b', h: 0.21, w: 0.034 }, { t: 'REACT', c: '#1a7f8e', h: 0.225, w: 0.036 }, { t: 'LINUX', c: '#3b3b3b', h: 0.20, w: 0.032 }, { t: 'AI', c: '#7a2a68', h: 0.23, w: 0.044 }]);
+  yield;
   // right of the cartridges: a globe lamp, more books, a plant that hangs over the edge
   const y2 = S.boards[2]; put(turned([[0, 0], [0.036, 0], [0.038, 0.006], [0.012, 0.014], [0.010, 0.050], [0, 0.050]], 24), brass, 0.52, y2, 0.02, g); put(new SphereGeometry(0.058, 28, 20), new MeshBasicMaterial({ color: new Color('#ffdca6').multiplyScalar(1.12) }), 0.52, y2 + 0.105, 0.02, g, false); contact(g, 0.52, y2 + 0.002, 0.02, 0.15, 0.15);
   books(put, g, 0.40, S.boards[3], -0.02, [{ t: 'DESIGN', c: '#c9574b', h: 0.24, w: 0.038 }, { t: 'STARTUPS', c: '#e0b04a', h: 0.225, w: 0.034 }, { t: 'FOCUS', c: '#335c81', h: 0.21, w: 0.030 }, { t: 'CLOUD', c: '#4b7f52', h: 0.235, w: 0.042 }], true);

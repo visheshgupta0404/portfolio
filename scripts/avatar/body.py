@@ -199,9 +199,9 @@ def shade_legs(p, n):
     y, z = p[:, 1], p[:, 2]; fade = np.exp(-((y - .62) / .20) ** 2) * step(-.03, .09, z); return np.clip(np.array([.56, .58, .62]) * ((.86 + .20 * fade) * seams(p) * ao(jeans, p, n))[:, None], 0, 1)
 
 PARTS = {
-    'top': lambda: pack_part(mesh(top, (-.56, .87, -.17), (.56, 1.53, .18), .0032, 44000), 'top', top_uv, shade_top),
+    'top': lambda: pack_part(mesh(top, (-.56, .87, -.17), (.56, 1.53, .18), .0032, 30000), 'top', top_uv, shade_top),
     'collar': lambda: pack_part(mesh(collar, (-.13, 1.39, -.13), (.13, 1.535, .16), .0016, 9000), 'top', top_uv, lambda p, n: np.repeat(ao(lambda q: np.minimum(top(q), collar(q)), p, n)[:, None], 3, 1)),
-    'jeans': lambda: pack_part(mesh(jeans, (-.22, .01, -.16), (.22, 1.0, .16), .0032, 30000), 'legs', leg_uv, shade_legs),
+    'jeans': lambda: pack_part(mesh(jeans, (-.22, .01, -.16), (.22, 1.0, .16), .0032, 20000), 'legs', leg_uv, shade_legs),
     'shoes': lambda: pack_part(mesh(shoes, (-.20, -.005, -.14), (.20, .12, .20), .0022, 9000), 'foot', c=shade_shoes),
     'laces': lambda: pack_part(mesh(laces, (-.20, .03, -.02), (.20, .11, .16), .0014, 4000), 'foot'),
     'soles': lambda: pack_part(mesh(soles, (-.20, -.006, -.14), (.20, .05, .21), .0026, 3000), 'foot'),
