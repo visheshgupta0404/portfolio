@@ -39,7 +39,7 @@ export function createBreaker(o: { F: Furniture; card: HTMLElement; sound: Outag
   const clock = h('span', 'o-t'), head = h('h2', 'c-title'), steps = STEPS.map((s) => h('li', '', h('i', ''), h('span', '', s))), say = h('p', 'o-say'), box = h('div', 'o-box');
   const yes = button('c-btn primary', '', () => act(yes)), no = button('c-btn', '', () => act(no)), out = button('c-btn o-out', '', () => stop());
   const panel = h('section', 'g-card a-out', h('div', 'o-top', h('p', 'o-chip', 'Simulation'), clock), head, h('ol', 'o-steps', ...steps), say, box, h('div', 'c-links o-foot', yes, no, out));
-  panel.tabIndex = -1; panel.inert = true; panel.setAttribute('aria-label', 'Simulated outage'); say.setAttribute('role', 'status'); clock.setAttribute('aria-hidden', 'true'); card.after(panel);
+  panel.tabIndex = -1; panel.inert = panel.hidden = true; panel.setAttribute('aria-label', 'Simulated outage'); say.setAttribute('role', 'status'); clock.setAttribute('aria-hidden', 'true'); card.after(panel);
   /** A button that can do nothing right now keeps its place and the keyboard's focus. */
   const able = (b: HTMLButtonElement, on: boolean) => b.setAttribute('aria-disabled', String(!on));
   const label = (b: HTMLButtonElement, text: string) => { b.hidden = !text; if (b.textContent !== text) b.textContent = text; };
@@ -81,7 +81,7 @@ export function createBreaker(o: { F: Furniture; card: HTMLElement; sound: Outag
   const start = () => {
     const mine = panel.contains(document.activeElement) || card.contains(document.activeElement) || document.activeElement === document.body;
     run = new Outage(book.now); shown = 0.3; past = [0.3, 0.3, 0.3, 0.3]; drawn = -1; second = -1; warnAt = 0; pushed = performance.now();
-    cover(); paint(); panel.inert = false; panel.classList.add('on'); document.body.classList.add('outage'); o.sound.outage('down');
+    cover(); paint(); panel.inert = false; if (panel.hidden) { panel.hidden = false; void panel.offsetWidth; } panel.classList.add('on'); document.body.classList.add('outage'); o.sound.outage('down');
     if (mine) panel.focus({ preventScroll: true });
   };
   /** Over: by the visitor's wish, because they walked away, or at the end. Everything is as before. */
