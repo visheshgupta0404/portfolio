@@ -1,4 +1,5 @@
 import type { Rail } from './rail';
+import type { Way } from './scroll';
 import { UNIT_S } from './rail';
 
 /**
@@ -23,21 +24,23 @@ export interface PlayerHooks {
   ready(i: number): boolean;
   reduced: boolean;
 }
-export function createPlayer(rail: Rail, hooks: PlayerHooks) {
+export function createPlayer(rail: Rail, way: Way, hooks: PlayerHooks) {
   let x = 0, v = 0, target = 0, gliding = false, playing = false, rate = 1, wait = 0, idle = 0, dir = 1, touching = false, resting = false, held = false;
+  let slip = 0;   // the page has scrolled this far ahead of the picture
+  let bar = false;   // the scroll bar is being dragged
   const max = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
-  const fromScroll = () => Math.min(1, scrollY / max()) * rail.units;
-  const toScroll = () => scrollTo({ top: (x / rail.units) * max(), behavior: 'instant' });
+  const fromScroll = () => way.from(Math.min(1, scrollY / max()) * way.length - slip);
+  const toScroll = () => { slip = 0; scrollTo({ top: (way.to(x) / way.length) * max(), behavior: 'instant' }); };
   const cur = () => rail.at(x);
 
   const pause = () => { if (playing) { playing = false; hooks.onPlay(false); } };
   /** The visitor scrolled: hand over at once, from exactly where the picture is. */
-  const manual = () => { pause(); if (gliding) { gliding = false; target = x; } idle = 0; resting = false; };
+  const manual = () => { pause(); if (gliding) { gliding = false; target = x; } idle = 0; resting = false; bar = false; };
   addEventListener('wheel', manual, { passive: true });
   addEventListener('touchstart', () => { touching = true; }, { passive: true });
   addEventListener('touchmove', manual, { passive: true });
   addEventListener('touchend', () => { touching = false; idle = 0; }, { passive: true });
-  addEventListener('pointerdown', (e) => { if (e.clientX >= document.documentElement.clientWidth) manual(); });
+  addEventListener('pointerdown', (e) => { if (e.clientX >= document.documentElement.clientWidth) { manual(); bar = true; } });
   addEventListener('keydown', (e) => { if (['PageDown', 'PageUp', 'ArrowUp', 'ArrowDown'].includes(e.key) && !(e.target instanceof HTMLInputElement)) manual(); });
   addEventListener('scroll', () => { idle = 0; }, { passive: true });
 
@@ -84,14 +87,18 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
 
   /** `lo`, `hi`: as far as the rooms are ready. */
   const tick = (dt: number, lo = 0, hi = Infinity) => {
-    if (!gliding && !playing && !resting) {
+    const before = cur(), byHand = !gliding && !playing && !resting;
+    if (byHand) {
+      if (slip && idle > 0.2 && !touching) toScroll();
       const t = fromScroll();
       if (Math.abs(t - target) > 1e-4) { dir = t > target ? 1 : -1; target = t; }
       idle = touching ? 0 : idle + dt;
       // Never leave anyone stranded in a corridor: walk on to a stop.
       const p = cur();
       if (idle > 0.35 && !hooks.reduced) {
-        if (p.kind === 'walk') { if (dir > 0 || p.act === 0) glide(dir > 0 ? rail.stepX(p.act, 0) : 0); else glide(rail.stepX(p.act - 1, 99)); }
+        const q = rail.at(target), to = q.kind === 'door' ? -1 : q.act;
+        if (bar && Math.abs(to - (p.kind === 'door' ? -1 : p.act)) > 1) { bar = false; if (to < 0) hooks.cut(() => jump(0)); else go(to, q.kind === 'hold' ? rail.stepAt(target) : 0); }   // dropped somewhere else in the tour: straight there
+        else if (p.kind === 'walk') { if (dir > 0 || p.act === 0) glide(dir > 0 ? rail.stepX(p.act, 0) : 0); else glide(rail.stepX(p.act - 1, 99)); }
         else if (p.kind === 'door' && p.k > 0.25 && dir > 0) glide(rail.stepX(0, 0));
       }
     }
@@ -107,6 +114,14 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
         v += a * h; v = Math.max(-lim, Math.min(lim, v)); x += v * h;
       }
       x = Math.min(rail.units, Math.max(0, x));
+    }
+    // You scrolled faster than anyone walks: start with the first thing to read in this room, not somewhere in the middle.
+    if (byHand && !gliding && before.kind === 'walk') {
+      const p = cur(), q = rail.at(target);
+      if (p.kind === 'hold' && q.kind === 'hold' && q.act === p.act) {
+        const first = rail.stepX(p.act, dir > 0 ? 0 : 99);
+        if ((target - first) * dir > 0.3) { slip += way.to(target) - way.to(first); target = first; }
+      }
     }
     held = (x > hi && target > hi) || (x < lo && target < lo);   // the walk goes on by itself as soon as the way is free
     if (held) { x = x > hi ? hi : lo; v = 0; if (playing) wait = Math.max(wait, 0.1); }

@@ -33,6 +33,7 @@ import { fetchLight, lightFrom, takeLight } from './light';
 import { buildOrder, nameAndLine } from './rooms-order';
 import { DOORS, ROOMS, WINDOWS, doorPoints, roomAt, room as roomDef, type RoomId } from './layout';
 import { buildRail, roomName, type Sample, type TourPart } from './rail';
+import { scrollWay } from './scroll';
 import { createPlayer } from './player';
 import { createCard, openCaseStudy } from './card';
 import { createSharp, openPicture } from './sharp';
@@ -161,7 +162,8 @@ async function boot() {
   const picture = new Picture(renderer, scene, camera), pace = new Pace(phone);
 
   // ---------- the tour timeline ----------
-  document.getElementById('g-scroll')!.style.height = `calc(${rail.units.toFixed(2)} * max(60vh, 420px) + 100vh)`;
+  const way = scrollWay(rail);
+  document.getElementById('g-scroll')!.style.height = `calc(${way.length.toFixed(2)} * max(60vh, 420px) + 100vh)`;
   history.scrollRestoration = 'manual'; scrollTo(0, 0);
   // A thin line of light on the floor runs ahead of you to the next stop.
   const lineMat = new MeshBasicMaterial({ color: new Color('#8b5cf6'), transparent: true, opacity: 0.9 });
@@ -203,7 +205,7 @@ async function boot() {
   let pauseLabel = '', toured = false;   // has the tour played by itself yet?
   // Any tap or click is a visitor taking over: stop, so nothing moves under their finger. Play/pause and sound are not.
   addEventListener('click', (e) => { if (player.playing && !(e.target as Element).closest('#a-pause,#a-start,#g-sound')) player.pause(); }, true);
-  const player = createPlayer(rail, {
+  const player = createPlayer(rail, way, {
     dwell, reduced,
     onPlay: (on) => { document.body.classList.toggle('playing', on); if (on) toured = true; },
     sameRoom: (i, j) => acts[i].room === acts[j].room,
