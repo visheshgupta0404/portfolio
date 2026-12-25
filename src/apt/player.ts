@@ -17,12 +17,14 @@ export interface PlayerHooks {
   direct(x: number): void;
   /** Are these two stops in the same room? */
   sameRoom(i: number, j: number): boolean;
-  /** Dip to black, run the callback while black, come back. */
-  cut(run: () => void): void;
+  /** Dip to black, run the callback while black (once the room of stop i is ready), come back. */
+  cut(run: () => void, i?: number): void;
+  /** Is the room of this stop ready to be seen? */
+  ready(i: number): boolean;
   reduced: boolean;
 }
 export function createPlayer(rail: Rail, hooks: PlayerHooks) {
-  let x = 0, v = 0, target = 0, gliding = false, playing = false, rate = 1, wait = 0, idle = 0, dir = 1, touching = false, resting = false;
+  let x = 0, v = 0, target = 0, gliding = false, playing = false, rate = 1, wait = 0, idle = 0, dir = 1, touching = false, resting = false, held = false;
   const max = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
   const fromScroll = () => Math.min(1, scrollY / max()) * rail.units;
   const toScroll = () => scrollTo({ top: (x / rail.units) * max(), behavior: 'instant' });
@@ -51,12 +53,12 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
   const go = (i: number, s = 0, stroll = false) => {
     const to = rail.stepX(i, s), p = cur(), here = p.kind === 'door' ? -1 : p.act, last = here >= 0 ? rail.segs[here].steps - 1 : 0;
     wait = 0;
-    if (hooks.reduced) return jump(to);
+    if (hooks.reduced) return hooks.ready(i) ? jump(to) : hooks.cut(() => jump(to), i);
     if (stroll && i - here <= 1 && i >= here) return glide(to);
     if (here >= 0 && hooks.sameRoom(here, i) && (p.kind === 'hold' || rail.segs[here].sameRoom)) return direct(to);
     if (i === here || (i === here + 1 && (here < 0 || (p.kind === 'hold' && rail.stepAt(x) === last)))) return glide(to);
     if (i === here + 1 && p.kind === 'hold') { direct(rail.segs[i].start); return glide(to); }   // skip the steps not asked for
-    gliding = false; wait = 99; hooks.cut(() => jump(to));
+    gliding = false; wait = 99; hooks.cut(() => jump(to), i);
   };
   /** Next step, or on to the next stop. */
   const next = (stroll = false) => {
@@ -80,7 +82,8 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
   };
   const begin = () => { playing = true; wait = 0; hooks.onPlay(true); if (cur().kind !== 'hold') next(true); else wait = 0.8; };
 
-  const tick = (dt: number) => {
+  /** `lo`, `hi`: as far as the rooms are ready. */
+  const tick = (dt: number, lo = 0, hi = Infinity) => {
     if (!gliding && !playing && !resting) {
       const t = fromScroll();
       if (Math.abs(t - target) > 1e-4) { dir = t > target ? 1 : -1; target = t; }
@@ -105,6 +108,8 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
       }
       x = Math.min(rail.units, Math.max(0, x));
     }
+    held = (x > hi && target > hi) || (x < lo && target < lo);   // the walk goes on by itself as soon as the way is free
+    if (held) { x = x > hi ? hi : lo; v = 0; if (playing) wait = Math.max(wait, 0.1); }
     const there = Math.abs(target - x) < 0.012 && Math.abs(v) < 0.02;
     if (gliding || playing) { if (!there) toScroll(); }
     // The self-playing tour starts counting reading time while the picture is still settling: the text is up already.
@@ -123,7 +128,7 @@ export function createPlayer(rail: Rail, hooks: PlayerHooks) {
     tick, go, next, prev, play, pause, jump,
     toggle: () => (playing ? pause() : play(rate)),
     top: () => hooks.cut(() => jump(0)),
-    get playing() { return playing; }, get x() { return x; }, get rate() { return rate; }, get moving() { return Math.abs(v) > 0.02; },
+    get playing() { return playing; }, get x() { return x; }, get rate() { return rate; }, get moving() { return Math.abs(v) > 0.02; }, get held() { return held; },
     /** Speed control for "fast tour". */
     fast: () => play(2),
   };

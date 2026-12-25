@@ -1,16 +1,13 @@
 import {
   AdditiveBlending, BackSide, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  Object3D, RepeatWrapping, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3, type Texture,
+  Object3D, RepeatWrapping, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, type Texture,
 } from 'three';
 import { DOORS, DOOR_H, ROOMS, WALL_H, WALL_T, WINDOWS, roomAt, type DoorDef, type RoomId } from './layout';
 import * as T from '../game/textures';
 import { woodFloor } from '../workshop/textures';
 import { doorPlate, floorTex, namePlate } from './textures';
 import * as Arch from './arch';
-import { boxShape, planeShape } from './solids';
-
-/** One fadeable wall panel: both painted faces share the fade. `axis`/`at`/`from`/`to` describe it in plan view. */
-interface Panel { mats: MeshStandardMaterial[]; axis: 'x' | 'z'; at: number; from: number; to: number; fade: number }
+import { boxShape, fuse, planeShape, type Piece } from './solids';
 
 export interface Shell {
   solids: Mesh[];
@@ -19,8 +16,6 @@ export interface Shell {
   porch: Group;
   rooms: Record<RoomId, Group>;
   doors: { def: DoorDef; leaf: Object3D; open: number; want: number; /** +1 or -1: every door opens away from you, into the room you are walking into. */ swing: number }[];
-  /** Fade walls between the camera and what it's looking at (plan-view test). */
-  fadeWalls(cam: Vector3, focus: Vector3): void;
   sky: { top: Color; bottom: Color; sun: Sprite; moon: Sprite; windows: MeshBasicMaterial; skyline: MeshBasicMaterial; dome: ShaderMaterial };
   ceilings: Mesh[];
   city: Arch.City;
@@ -31,7 +26,8 @@ export interface Shell {
 export function buildShell(scene: Object3D, who: { name: string; line: string }): Shell {
   const group = new Group(); scene.add(group);
   const rooms = Object.fromEntries(ROOMS.map((r) => { const g = new Group(); g.name = r.id; group.add(g); return [r.id, g]; })) as Record<RoomId, Group>;
-  const panels: Panel[] = [];
+  // A room nobody can see is not brought up to date in every frame.
+  for (const g of Object.values(rooms)) { const update = g.updateMatrixWorld; g.updateMatrixWorld = (force) => { if (g.visible || force) update.call(g, force); }; }
   const paint = new Map<string, MeshStandardMaterial>();
   const paintFor = (id: RoomId | 'outside') => {
     const key = id;
@@ -53,13 +49,14 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
     { axis: 'z', at: -3.5, from: 1.25, to: 7.25 }, { axis: 'z', at: 3.5, from: 1.25, to: 7.25 },
   ];
   const solids: Mesh[] = [];   // walls and doors: you cannot click through these
+  const walls = new Map<RoomId | 'outside', Piece[]>();
   const splits = (axis: 'x' | 'z') => (axis === 'x' ? [-3.5, 3.5] : [-1.25, 1.25]);
   for (const L of lines) {
     const ops: Opening[] = [
       ...DOORS.filter((d) => d.axis === L.axis && Math.abs(d.at - L.at) < 0.01 && d.c > L.from && d.c < L.to).map((d) => ({ from: d.c - d.w / 2, to: d.c + d.w / 2, y0: 0, y1: DOOR_H })),
       ...WINDOWS.filter((w) => w.axis === L.axis && Math.abs(w.at - L.at) < 0.01 && w.from >= L.from && w.to <= L.to).map((w) => ({ from: w.from, to: w.to, y0: w.y0, y1: w.y1 })),
     ].sort((a, b) => a.from - b.from);
-    // break the line into spans at room boundaries so each span fades on its own
+    // break the line into spans at room boundaries: each side has the colour of its room
     const cuts = [L.from, ...splits(L.axis).filter((s) => s > L.from && s < L.to), L.to];
     for (let s = 0; s < cuts.length - 1; s++) {
       const a = cuts[s], b = cuts[s + 1];
@@ -67,21 +64,18 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
       // which room is on each side of this span
       const probe = (off: number): RoomId | 'outside' => (L.axis === 'x' ? roomAt(mid, L.at + off) : roomAt(L.at + off, mid)) ?? 'outside';
       const sideNeg = probe(-0.3), sidePos = probe(0.3);
-      const mNeg = paintFor(sideNeg).clone(), mPos = paintFor(sidePos).clone();
-      const panel: Panel = { mats: [mNeg, mPos], axis: L.axis, at: L.at, from: a, to: b, fade: 1 };
-      panels.push(panel);
+      paintFor(sideNeg); paintFor(sidePos);
       // pieces: full-height between openings, plus below/above each opening
       let cur = a;
       const piece = (p0: number, p1: number, y0: number, y1: number) => {
         if (p1 - p0 < 0.01 || y1 - y0 < 0.01) return;
-        for (const [off, m] of [[-WALL_T / 4, mNeg], [WALL_T / 4, mPos]] as const) {
+        for (const [off, id] of [[-WALL_T / 4, sideNeg], [WALL_T / 4, sidePos]] as const) {
           const len = p1 - p0, h = y1 - y0;
           const geo = L.axis === 'x' ? boxShape(len, h, WALL_T / 2) : boxShape(WALL_T / 2, h, len);
-          const mesh = new Mesh(geo, m);
+          const mesh = new Mesh(geo, paintFor(id));   // only to stop clicks; what you see is one shape per room
           const c = (p0 + p1) / 2;
           if (L.axis === 'x') mesh.position.set(c, (y0 + y1) / 2, L.at + off); else mesh.position.set(L.at + off, (y0 + y1) / 2, c);
-          mesh.castShadow = true; mesh.receiveShadow = true;
-          group.add(mesh); solids.push(mesh);
+          mesh.updateMatrixWorld(); solids.push(mesh); (walls.get(id) ?? walls.set(id, []).get(id)!).push({ g: geo, m: mesh.matrixWorld });
         }
       };
       for (const o of ops.filter((o) => o.to > a && o.from < b)) {
@@ -93,6 +87,9 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
       piece(cur, b, 0, WALL_H);
     }
   }
+
+  // A room's walls come and go with it. Each room is closed on all sides by its own, so the sun finds the same way in.
+  for (const [id, list] of walls) { const m = new Mesh(fuse(list), paintFor(id)); m.name = 'walls'; m.castShadow = m.receiveShadow = true; (id === 'outside' ? group : rooms[id]).add(m); }
 
   const plates = new Map<RoomId, Texture>();   // one sign per room, shared by all its doors
   const named = (id: RoomId) => {
@@ -220,25 +217,5 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
   // each side glows with the light of the room behind it
   Arch.glassWall(rooms.gaming, -3.5, -5.05, -3.05, -1, '#ffb765'); Arch.glassWall(rooms.study, -3.5, -5.05, -3.05, 1, '#8b5cf6');
 
-  const fadeWalls = (cam: Vector3, focus: Vector3) => {
-    for (const p of panels) {
-      let hit = false;
-      if (p.axis === 'x') {
-        const a = cam.z - p.at, b = focus.z - p.at;
-        if (a * b < 0) { const t = a / (a - b); const x = cam.x + (focus.x - cam.x) * t; hit = x > p.from - 0.3 && x < p.to + 0.3; }
-      } else {
-        const a = cam.x - p.at, b = focus.x - p.at;
-        if (a * b < 0) { const t = a / (a - b); const z = cam.z + (focus.z - cam.z) * t; hit = z > p.from - 0.3 && z < p.to + 0.3; }
-      }
-      const want = hit ? 0.12 : 1;
-      p.fade += (want - p.fade) * 0.15;
-      for (const m of p.mats) {
-        const faded = p.fade < 0.99;
-        if (m.transparent !== faded) { m.transparent = faded; m.depthWrite = !faded; m.needsUpdate = true; }
-        m.opacity = p.fade;
-      }
-    }
-  };
-
-  return { group, porch, rooms, doors, fadeWalls, solids, sky: { top, bottom, sun, moon, windows, skyline, dome }, ceilings, city, view };
+  return { group, porch, rooms, doors, solids, sky: { top, bottom, sun, moon, windows, skyline, dome }, ceilings, city, view };
 }

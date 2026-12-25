@@ -69,8 +69,8 @@ export function createTourSound() {
     return p;
   };
 
-  const build = () => {
-    const c = new AudioContext(); ctx = c;
+  const build = (given?: AudioContext) => {
+    const c = given ?? new AudioContext(); ctx = c;
     master = c.createGain(); master.gain.value = 0; master.connect(c.destination);
     stage = c.createGain(); stage.gain.value = LEVEL; wall = c.createBiquadFilter(); wall.type = 'lowpass'; wall.Q.value = 0.1; wall.frequency.value = CLEAR;
     wall.connect(stage).connect(master);
@@ -118,8 +118,9 @@ export function createTourSound() {
     get on() { return on; },
     /** What is playing now (for tests). */
     get now() { return { rings, bell: bell?.state ?? null, room: decks[front]?.room ?? null, playing: decks.filter((d) => d.room && !d.el.paused).map((d) => d.room), at: +(decks[front]?.el.currentTime ?? 0).toFixed(1), gains: decks.map((d) => +d.gain.gain.value.toFixed(3)), volume: +(master?.gain.value ?? 0).toFixed(3), cut: Math.round(wall?.frequency.value ?? 0), stage: +(stage?.gain.value ?? 0).toFixed(3) }; },
-    toggle() {
-      if (!ctx) build();
+    /** `given`: a player that is running already. Starting one takes a third of a second, so it is not done twice. */
+    toggle(given?: AudioContext) {
+      if (!ctx) build(given);
       on = !on; fade(master, on ? VOLUME : 0, on ? 0.5 : 0.12);
       if (on) { wake(); if (want) void start(want); } else setTimeout(() => { if (!on) rest(); }, 700);
       return on;

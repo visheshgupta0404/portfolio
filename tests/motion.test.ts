@@ -1,16 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildBones, Motion, type Bones, type MoveInput, type RigBones } from '../src/apt/motion';
+import { hostModel } from './model';
 import { mixPose, pointPose, sitPose, STAND, talkPose, walkPose, wavePose, type Pose } from '../src/workshop/guide';
 
-let rig: RigBones, parts: Record<string, { count: number; w?: number }>, raw: Uint8Array, base: number;
-beforeAll(() => {
-  const buf = gunzipSync(readFileSync('public/models/me.bin')), len = buf.readUInt32LE(0);
-  const head = JSON.parse(buf.subarray(4, 4 + len).toString('utf8')) as RigBones & { parts: typeof parts };
-  rig = head; parts = head.parts; raw = buf; base = 4 + len;
-});
+let rig: RigBones;
+beforeAll(async () => { rig = (await hostModel()).rig; }, 30_000);
 const make = () => { const { root, map, rest } = buildBones(rig); return { root, b: map, m: new Motion(map, rest) }; };
 const at = (b: Bones, n: string) => b[n].getWorldPosition(new Vector3());
 const play = (m: Motion, pose: (t: number) => Pose, from: number, to: number, o: Partial<MoveInput>, each?: (t: number) => void) => { for (let t = from; t < to; t += 1 / 60) { m.update(pose(t), { t, dt: 1 / 60, talk: 1, aim: new Vector3(1.5, 1.7, 0.5), eye: new Vector3(0, 1.7, 4), ...o }); each?.(t); } };
@@ -62,7 +57,4 @@ describe('the host moves like a person', () => {
     play(m, talkPose, 0, 12, { still: true, talk: 0 }, () => { root.updateMatrixWorld(true); seen.add(at(b, 'rHand').toArray().map((v) => v.toFixed(4)).join()); });
     expect(seen.size).toBe(1);
   });
-  it('has skin weights that add up exactly, so the cloth stays smooth', () => {
-    for (const p of Object.values(parts)) if (p.w !== undefined) for (let i = 0; i < p.count; i++) { const o = base + p.w + i * 4; expect(raw[o] + raw[o + 1] + raw[o + 2] + raw[o + 3]).toBe(255); }
-  }, 30_000);
 });

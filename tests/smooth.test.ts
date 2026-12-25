@@ -7,7 +7,7 @@ import { Walker } from '../src/apt/walker';
 import { mixPose, pointPose, STAND, talkPose, walkPose, wavePose, type Pose } from '../src/workshop/guide';
 
 const DT = 1 / 60;
-const rig = (() => { const buf = gunzipSync(readFileSync('public/models/me.bin')); return JSON.parse(buf.subarray(4, 4 + buf.readUInt32LE(0)).toString('utf8')) as RigBones; })();
+const rig = (() => { const buf = gunzipSync(readFileSync('src/apt/models/me.bin')); return JSON.parse(buf.subarray(4, 4 + buf.readUInt32LE(0)).toString('utf8')) as RigBones; })();
 /** Plays a scene and gives, for each named bone, its place in the room in every frame. */
 function film(scenes: [number, (t: number) => Pose, [number, number, number]][], names: string[], each?: (feet: { x: number }[], w: Walker) => void) {
   const { root, map: b, rest } = buildBones(rig), m = new Motion(b, rest), w = new Walker(), body = new Group(), out: Record<string, Vector3[]> = Object.fromEntries(names.map((n) => [n, []])); let t = 0;

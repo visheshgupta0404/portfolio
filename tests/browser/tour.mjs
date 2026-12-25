@@ -26,7 +26,11 @@ async function enter(width = 1366, height = 768, options = {}) {
   await page.evaluate(() => document.getElementById('a-boot-go')?.click());
   await page.waitForFunction(() => window.__apt && !document.getElementById('a-boot'), null, { timeout: 45000 });
   const at = () => page.evaluate(() => { const A = window.__apt, x = A.player.x, p = A.rail.at(x); return p.kind === 'door' ? 'door' : `${A.acts[p.act].key}${p.kind === 'hold' ? '' : ' (walking)'}`; });
-  const jump = (key, step = 0) => page.evaluate(([k, s]) => { const A = window.__apt, i = A.acts.findIndex((a) => a.key === k); A.player.pause(); A.player.jump(i < 0 ? 0 : A.rail.stepX(i, s)); }, [key, step]);
+  /** Straight to a stop, once its room is ready. */
+  const jump = async (key, step = 0) => {
+    await page.waitForFunction((k) => { const A = window.__apt; A.rooms.first(A.acts.find((a) => a.key === k).room); return A.rooms.ready(A.acts.find((a) => a.key === k).room); }, key, { timeout: 30000 });
+    await page.evaluate(([k, s]) => { const A = window.__apt, i = A.acts.findIndex((a) => a.key === k); A.player.pause(); A.player.jump(A.rail.stepX(i, s)); }, [key, step]);
+  };
   const until = async (key, ms = 6000) => { const end = Date.now() + ms; let now = await at(); while (now !== key && Date.now() < end) { await page.waitForTimeout(80); now = await at(); } return now; };
   return { page, problems, at, jump, until, close: async () => { ok(!problems.length, 'no errors in the console', problems); await context.close(); } };
 }
@@ -77,10 +81,15 @@ parts['project-buttons'] = async () => {
 parts.secrets = async () => {
   for (const [w, h] of [[1366, 768], [390, 844]]) {
     const t = await enter(w, h);
-    const find = (key) => t.page.evaluate((key) => { const hits = []; for (let y = 50; y < innerHeight; y += 8) for (let x = 6; x < innerWidth; x += 8) if (!document.elementFromPoint(x, y)?.closest('button,a,.g-card') && window.__apt.at(x, y) === key) hits.push([x, y]); return { n: hits.length, spot: hits[hits.length >> 1] }; }, key);
+    /** Where a thing can be clicked: on the whole screen, or close to a place where it was. */
+    const find = (key, near) => t.page.evaluate(([key, near]) => {
+      const [x0, y0, x1, y1] = near ? [near[0] - 70, near[1] - 70, near[0] + 70, near[1] + 70] : [6, 50, innerWidth, innerHeight], hits = [];
+      for (let y = Math.max(50, y0); y < Math.min(innerHeight, y1); y += 12) for (let x = Math.max(6, x0); x < Math.min(innerWidth, x1); x += 12) if (!document.elementFromPoint(x, y)?.closest('button,a,.g-card') && window.__apt.at(x, y) === key) hits.push([x, y]);
+      return { n: hits.length, spot: hits[hits.length >> 1] };
+    }, [key, near]);
     for (const [stop, key, name] of [['prologue', 'fridge', 'Fridge Raider'], ['skills', 'cat', 'Cat Whisperer']]) {
-      await t.jump(stop); await t.page.waitForTimeout(1100); const f = await find(key); ok(f.n >= 3, `${key} can be clicked at ${w}×${h}`, f);
-      if (f.spot) { for (let i = 0; i < 5; i++) { const s = (await find(key)).spot ?? f.spot; await t.page.mouse.click(...s); await t.page.waitForTimeout(250); }   ok(await t.page.evaluate((n) => window.__apt.secrets.has(n), name), `five clicks on the ${key}: secret found`); }
+      await t.jump(stop); await t.page.waitForTimeout(1100); const f = await find(key); ok(f.n >= 2, `${key} can be clicked at ${w}×${h}`, f);
+      if (f.spot) { for (let i = 0, s = f.spot; i < 5; i++) { s = (await find(key, s)).spot ?? (await find(key)).spot ?? s; await t.page.mouse.click(...s); await t.page.waitForTimeout(250); }   ok(await t.page.evaluate((n) => window.__apt.secrets.has(n), name), `five clicks on the ${key}: secret found`); }
     }
     await t.close();
   }

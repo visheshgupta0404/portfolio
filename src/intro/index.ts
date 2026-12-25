@@ -1,9 +1,17 @@
 import { audio, listen, startSound, whenHeard, wish } from '../apt/hear';
 import type { FromFilm, Layout, ToFilm, Word } from './types';
 
-/** The page's side of the opening: shows the film, the loading line and the way out, and lifts the curtain when both the film and the rooms are ready. */
+/**
+ * The page's side of the opening: shows the film, the loading line and the way out, and lifts the curtain when both the film and
+ * the rooms are ready. As soon as the rooms are, you can come in: the button, a scroll or an arrow key opens the door at once.
+ * Whoever has seen the film before does not get it again (Menu, "Opening film", shows it once more).
+ */
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const LONGEST = 20000;   // ms: after this the door opens, whatever is still loading
+const SEEN = 'film-seen', AGAIN = 'film-again';
+const recall = (kind: 'localStorage' | 'sessionStorage', key: string) => { try { return window[kind].getItem(key); } catch { return null; } };
+/** Plays the film again, from the start. */
+export function replayFilm() { try { sessionStorage.setItem(AGAIN, '1'); } catch { /* storage is blocked: the film plays every time anyway */ } location.reload(); }
 
 class Intro {
   /** The film still hides the page. */
@@ -21,7 +29,8 @@ class Intro {
   /** Loads the film's code and picture, before the text for it is known. */
   warm() {
     const less = matchMedia('(prefers-reduced-motion: reduce)').matches, nav = navigator as { deviceMemory?: number; connection?: { saveData?: boolean } };
-    if (less || !('transferControlToOffscreen' in HTMLCanvasElement.prototype) || typeof OffscreenCanvas === 'undefined' || (nav.deviceMemory ?? 8) < 3 || nav.connection?.saveData) return this.simple();
+    const again = recall('sessionStorage', AGAIN); if (again) sessionStorage.removeItem(AGAIN);
+    if (less || (recall('localStorage', SEEN) && !again) || !('transferControlToOffscreen' in HTMLCanvasElement.prototype) || typeof OffscreenCanvas === 'undefined' || (nav.deviceMemory ?? 8) < 3 || nav.connection?.saveData) return this.simple();
     try { this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }); this.worker.onerror = () => this.simple(); } catch { this.simple(); }
   }
   /** `name`, `role`, `titles`: what the laptop types. */
@@ -58,6 +67,7 @@ class Intro {
   private simple() {
     if (this.plain || !this.covers) return;
     this.plain = true; this.go(); this.stop(); $('a-boot')?.classList.remove('playing'); document.body.classList.add('plain');
+    const go = $('a-boot-go'); if (go) go.hidden = true;   // nothing to skip
     const me = new Image(); me.src = '/intro-me.webp'; me.alt = ''; me.className = 'a-boot-me'; $('a-boot')?.prepend(me);
     this.still = true; this.check();
   }
@@ -69,16 +79,26 @@ class Intro {
     if (n && n.textContent !== text) { n.textContent = text; bar!.style.transform = `scaleX(${k.toFixed(3)})`; }
   }
   doorReady() { this.door = true; this.check(); }
-  ready() { if (!this.all) { this.all = true; this.progress(1); } this.check(); }
-  skip() { this.hurry = true; this.hushKeys(); this.go(); if (!this.still) this.worker?.postMessage({ do: 'skip' } satisfies ToFilm); this.check(); }
+  ready() {
+    if (!this.all) {
+      this.all = true; this.progress(1); const go = $('a-boot-go'); if (go && !this.hurry) { go.textContent = 'Come in →'; go.classList.add('come'); }
+      if (!this.still) this.worker?.postMessage({ do: 'faster' } satisfies ToFilm);   // nothing left to wait for but the film
+    }
+    this.check();
+  }
+  skip() {
+    this.hurry = true; this.hushKeys(); this.go(); this.check(); if (!this.covers) return;
+    const go = $('a-boot-go'); if (go) { go.textContent = 'Opening the door…'; go.setAttribute('aria-disabled', 'true'); }
+    if (!this.still) this.worker?.postMessage({ do: 'skip' } satisfies ToFilm);
+  }
   onLeave(run: () => void) { this.leaving.push(run); }
 
   private check() {
     if (this.all) $('a-boot')?.classList.toggle('still', this.still && !this.plain);
-    if (this.covers && this.still && this.door && this.all) this.leave();
+    if (this.covers && (this.still || this.hurry) && this.door && this.all) this.leave();
   }
   private leave() {
-    this.covers = false; this.hushKeys(); this.leaving.forEach((f) => f());
+    this.covers = false; this.hushKeys(); this.leaving.forEach((f) => f()); try { localStorage.setItem(SEEN, '1'); } catch { /* the film plays again next time */ }
     const boot = $('a-boot'), body = document.body; scrollTo(0, 0);
     boot?.classList.add('gone'); body.classList.remove('opening'); open(true); this.release();
     setTimeout(() => { boot?.remove(); body.classList.remove('plain'); this.stop(); }, 950);
@@ -89,14 +109,14 @@ class Intro {
   private stop() { clearTimeout(this.timer); removeEventListener('resize', this.resize); this.worker?.postMessage({ do: 'end' } satisfies ToFilm); this.worker?.terminate(); this.worker = null; }
 
   // ---------- nothing behind the curtain reacts ----------
-  private hold = (e: Event) => { if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation(); };
+  private hold = (e: Event) => { if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation(); if (this.all) this.skip(); };
   private keys = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') { e.preventDefault(); this.skip(); }
+    if (e.key === 'Escape' || (this.all && ['ArrowDown', 'ArrowRight', 'PageDown'].includes(e.key))) { e.preventDefault(); this.skip(); }
     if (!['Tab', 'Enter', ' '].includes(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) e.stopImmediatePropagation();
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key) || (e.key === ' ' && !(e.target as Element).closest?.('a,button'))) { e.preventDefault(); e.stopImmediatePropagation(); }
   };
   guard() {
-    const ask = $('a-boot-sound'); if (ask) { ask.hidden = !wish.on; ask.addEventListener('click', startSound); }
+    const ask = $('a-boot-sound'); if (ask) { ask.hidden = !wish.on; ask.addEventListener('click', () => startSound()); }
     listen(); whenHeard(() => { ask?.classList.add('done');   /* keeps its place: the rest of this tap must not land on a neighbour */ this.typeAlong(); });
     window.setTimeout(() => { if (this.covers) this.skip(); }, LONGEST);
     open(false); addEventListener('wheel', this.hold, { capture: true, passive: false }); addEventListener('touchmove', this.hold, { capture: true, passive: false }); addEventListener('keydown', this.keys, true);

@@ -2,11 +2,13 @@ import '../apt/apt.css';
 import { contentOnce } from '../data/source';
 import { fontReady } from '../data/font';
 import { audio } from '../apt/hear';
+import { pictures } from '../apt/pictures';
 import { intro } from './index';
 
 // The first thing that runs: the film starts while the apartment (a much bigger file) is still on its way.
 document.body.classList.add('opening');
 intro.guard(); intro.warm();
+contentOnce().then((c) => pictures.start(c)).catch(() => {});   // before the apartment's code is even here
 const apartment = import('../apt/main');
 // The first room's song plays over the film, once the code (which matters more) has arrived.
 apartment.then(() => { if (intro.covers) audio.place('gaming', 1); }).catch(() => {});
