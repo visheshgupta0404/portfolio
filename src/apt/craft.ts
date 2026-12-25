@@ -1,20 +1,19 @@
-import { BufferGeometry, CatmullRomCurve3, Float32BufferAttribute, LatheGeometry, Matrix4, Quaternion, TubeGeometry, Vector2, Vector3 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Float32BufferAttribute, LatheGeometry, Matrix4, Quaternion, TubeGeometry, Vector2, Vector3 } from 'three';
+import { fuse } from './solids';
 
 /** Shapes a box or a ball cannot make: cushions, turned parts, cables, leaves. All of them are calculated here, nothing is downloaded. */
 
 /** Same place, same shading: joins the light across the seams of a surface (parts that meet at a sharp angle stay sharp). */
 export function smooth(g: BufferGeometry, sharp = 0.35): BufferGeometry {
   g.computeVertexNormals();
-  const p = g.attributes.position, n = g.attributes.normal, at = new Map<string, number[]>();
-  for (let i = 0; i < p.count; i++) { const k = `${Math.round(p.getX(i) * 2e4)},${Math.round(p.getY(i) * 2e4)},${Math.round(p.getZ(i) * 2e4)}`; const l = at.get(k); if (l) l.push(i); else at.set(k, [i]); }
-  const out = new Float32Array(p.count * 3), a = new Vector3(), b = new Vector3(), s = new Vector3();
+  const P = g.attributes.position.array, N = g.attributes.normal.array, at = new Map<number, number[]>(), out = new Float32Array(P.length), step = (v: number) => Math.round(v * 2e4) + 65536;   // one number for a place, 0.05 mm fine
+  for (let i = 0; i < P.length; i += 3) { const k = (step(P[i]) * 131072 + step(P[i + 1])) * 131072 + step(P[i + 2]), l = at.get(k); if (l) l.push(i); else at.set(k, [i]); }
   for (const l of at.values()) for (const i of l) {
-    a.fromBufferAttribute(n, i); s.set(0, 0, 0);
-    for (const j of l) { b.fromBufferAttribute(n, j); if (a.dot(b) > sharp) s.add(b); }
-    if (s.lengthSq() < 1e-8) s.copy(a); s.normalize(); out.set([s.x, s.y, s.z], i * 3);
+    const a = N[i], b = N[i + 1], c = N[i + 2]; let x = 0, y = 0, z = 0;
+    for (const j of l) if (a * N[j] + b * N[j + 1] + c * N[j + 2] > sharp) { x += N[j]; y += N[j + 1]; z += N[j + 2]; }
+    if (x * x + y * y + z * z < 1e-8) { x = a; y = b; z = c; } const s = 1 / (Math.hypot(x, y, z) || 1); out[i] = x * s; out[i + 1] = y * s; out[i + 2] = z * s;
   }
-  g.setAttribute('normal', new Float32BufferAttribute(out, 3)); return g;
+  g.setAttribute('normal', new BufferAttribute(out, 3)); return g;
 }
 
 /** A skin over a stack of closed outlines, from the first to the last (outlines run from +x towards +z). `caps` closes both ends. */
@@ -75,12 +74,10 @@ export const cable = (points: [number, number, number][], r = 0.004, seg = 28) =
 /** Moves, turns and joins pieces that share one material. */
 export const placed = (g: BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => {
   const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), ry).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), rx)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), rz));
-  return g.clone().applyMatrix4(new Matrix4().compose(new Vector3(x, y, z), q, new Vector3(s, s, s)));
+  return fuse([{ g, m: new Matrix4().compose(new Vector3(x, y, z), q, new Vector3(s, s, s)) }]);
 };
-export const joined = (list: BufferGeometry[]): BufferGeometry => {
-  const flat = list.map((g) => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') q.deleteAttribute(k); return q; });
-  return mergeGeometries(flat, false)!;
-};
+const HERE = new Matrix4();
+export const joined = (list: BufferGeometry[]): BufferGeometry => fuse(list.map((g) => ({ g, m: HERE })));
 
 /** One keycap: narrower at the top, dished, with its picture taken from its place on the whole keyboard. */
 export function keycaps(keys: { x: number; z: number; w: number; d: number; lift?: number }[], W: number, D: number, h = 0.0085): BufferGeometry {

@@ -1,5 +1,5 @@
 import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
-import { CPU } from './paint';
+import { CPU, paint, paintNow } from './paint';
 import { wrap } from './textures';
 import type { Act } from './acts';
 
@@ -12,14 +12,19 @@ export type ScreenStyle = 'menu' | 'pixel' | 'rpg' | 'boss' | 'glitch' | 'lobby'
 const W = 1024, H = 576;
 const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
 const MONO = 'ui-monospace, "Cascadia Code", Consolas, monospace';
+/** The choices on the start screen, and where they stand on it. */
+const MENU = ['STORY MODE', 'SPEEDRUN', 'RECRUITER MODE'], MENU_Y = 395, MENU_STEP = 58;
+/** The choice at this place of the picture (0 to 1 from the left and from the bottom); -1: none. */
+export const menuRow = (u: number, v: number) => { const i = Math.floor(((1 - v) * H - (MENU_Y - 44)) / MENU_STEP); return i >= 0 && i < MENU.length && Math.abs(u - 0.5) < 0.27 ? i : -1; };
 
 /** Both halves of the blink are painted once and then only swapped, so blinking costs nothing. `texture` is the one to show after `draw`. */
 export function createBlinkingScreen() {
   const pair = [createScreen(true), createScreen(true)];
   return {
     texture: pair[0].texture,
-    draw(a: Act, hp: number, blink: boolean, weeks: number[] | null) { const s = pair[blink ? 0 : 1]; s.draw(a, hp, blink, weeks); return (this.texture = s.texture); },
-    both(a: Act, hp: number) { pair.forEach((s, i) => s.draw(a, hp, i === 0, null)); return pair.map((s) => s.texture); },
+    draw(a: Act, hp: number, blink: boolean, weeks: number[] | null, row = -1) { const s = pair[blink ? 0 : 1]; paintNow(s.texture); s.draw(a, hp, blink, weeks, row); return (this.texture = s.texture); },
+    /** What it shows first, painted when its room is prepared. Returns the second half of the blink. */
+    first(a: Act, hp: number) { pair.forEach((s, i) => paint(s.texture.image as HTMLCanvasElement, () => s.draw(a, hp, i === 0, null))); return pair[1].texture; },
   };
 }
 
@@ -35,8 +40,8 @@ export function createScreen(steady = false) {
   const scan = () => { if (steady) return; for (let y = 0; y < H; y += 4) { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, y, W, 2); } };
 
   /** Draw act `a` (hp = boss health 0..1, blink toggles every half second). Only redraws when something changed. */
-  function draw(a: Act, hp: number, blink: boolean, weeks: number[] | null) {
-    const k = `${a.key}|${Math.round(hp * 20)}|${blink}|${weeks ? 1 : 0}`;
+  function draw(a: Act, hp: number, blink: boolean, weeks: number[] | null, row = -1) {
+    const k = `${a.key}|${Math.round(hp * 20)}|${blink}|${weeks ? 1 : 0}|${row}`;
     if (k === key) return;
     key = k;
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
@@ -47,7 +52,7 @@ export function createScreen(steady = false) {
         g.fillStyle = '#fff'; g.font = `italic 900 112px ${FONT}`; g.textAlign = 'center'; g.fillText('VISHESH GUPTA', W / 2, 190, W - 80);
         g.font = `800 56px ${MONO}`; g.fillStyle = blink ? '#ffd34d' : 'rgba(255,211,77,.25)'; g.fillText('PRESS START', W / 2, 305);
         g.font = `700 44px ${MONO}`; g.fillStyle = '#c9bbff';
-        ['▶ STORY MODE', 'SPEEDRUN', 'RECRUITER MODE'].forEach((t, i) => g.fillText(t, W / 2, 395 + i * 58));
+        MENU.forEach((t, i) => { g.fillStyle = i === row ? '#ffffff' : '#c9bbff'; g.fillText(i === Math.max(0, row) ? `▶ ${t}` : t, W / 2, MENU_Y + i * MENU_STEP); });
         break;
       }
       case 'pixel': {

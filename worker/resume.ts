@@ -1,8 +1,10 @@
 import { iconOf } from '../src/data/icons';
 import type { Env } from './env';
 import type { Content, Project } from '../src/data/types';
+import { rolesOf } from '../src/data/roles';
 import { readContent } from './content';
 import { SECURITY_HEADERS } from './http';
+import { shareTags } from './seo';
 
 /** Escapes text for HTML (body and attributes). Every database value goes through this. */
 export const esc = (s: unknown): string => String(s ?? '')
@@ -15,14 +17,18 @@ export const href = (u: string): string | null => {
 };
 const a = (u: string, text: string, cls = '') => { const h = href(u); return h ? `<a${cls ? ` class="${cls}"` : ''} href="${esc(h)}"${h.startsWith('/') || h.startsWith('mailto:') ? '' : ' rel="noopener noreferrer" target="_blank"'}>${esc(text)}</a>` : ''; };
 
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+/** Our own pictures have a small copy (public/projects/small); an uploaded one is used as it is. */
+export const smallShot = (src: string) => src.replace(/^\/projects\/([a-z0-9-]+\.webp)$/, '/projects/small/$1');
+const shot = (x: Project) => { const h = x.image?.startsWith('/') ? href(x.image) : null; return h ? `<img class="shot" src="${esc(smallShot(h))}" alt="${esc(x.title)} screenshot" width="240" height="150" loading="lazy" decoding="async">` : ''; };
+
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 /** The Essentials page (recruiter fast lane): one fast, printable page with no 3D, built from the same content as the tour. */
 export function renderResume(c: Content, origin: string): string {
   const p = c.profile;
   const shown = c.projects.filter((x) => x.visible !== false), projects = shown.filter((x) => !x.experience), work = shown.filter((x) => x.experience);
   const card = (x: Project, first: string, second: string) => `<article class="project" data-tech="${esc(x.tech.map((t) => t.toLowerCase()).join('|'))}">
-  <h3>${esc(x.title)} <span class="sub">${esc(x.subtitle)}</span></h3>
+  ${shot(x)}<h3>${esc(x.title)} <span class="sub">${esc(x.subtitle)}</span></h3>
   ${x.hook ? `<p><strong>${first}</strong> ${esc(x.hook)}</p>` : ''}
   ${x.body ? `<p><strong>${second}</strong> ${esc(x.body)}</p>` : ''}
   <p class="stack">${x.tech.map((t) => `<span>${esc(t)}</span>`).join('')}</p>
@@ -41,7 +47,10 @@ export function renderResume(c: Content, origin: string): string {
 <title>${esc(p.name)} · ${esc(p.headline)} · Essentials</title>
 <meta name="description" content="${esc(`${p.name}: ${p.headline}. ${p.openTo}`.slice(0, 160))}">
 <link rel="canonical" href="${esc(origin)}/resume">
-<link rel="icon" href="/favicon.svg">
+${shareTags(origin, { name: p.name, title: `${p.name} · ${p.headline}`, desc: p.openTo, path: '/resume' })}
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/inter-5.3.2.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/resume.css">
 <script src="/resume.js" defer></script>
 </head>
@@ -61,7 +70,7 @@ ${section('summary', 'Summary', summary)}
 ${section('skills', 'Skills', `<div class="chips" id="skill-filter">${c.skills.map((s) => `<button type="button" class="chip" data-skill="${esc(s.toLowerCase())}" aria-pressed="false">${iconOf(s) ? `<img src="${iconOf(s)}" alt="" width="18" height="18">` : ''}${esc(s)}</button>`).join('')}</div>${tech.length ? `<p class="muted small">Click a skill to filter projects.</p>` : ''}`)}
 ${section('experience', 'Experience', work.map((x) => card(x, 'Problem.', 'What I did.')).join(''))}
 ${section('projects', 'Projects', projects.map((x) => card(x, 'Problem.', 'What I built.')).join(''))}
-${section('leadership', work.length ? 'Leadership' : 'Leadership and experience', c.beyond.items.length ? `<ul>${c.beyond.items.map((i) => `<li><strong>${esc(i.role)}</strong>, ${esc(i.org)}</li>`).join('')}</ul>` : '')}
+${section('leadership', work.length ? 'Leadership' : 'Leadership and experience', c.beyond.items.length ? `<ul>${rolesOf(c.beyond.items).map((i) => `<li><strong>${esc(i.role)}</strong>, ${esc(i.org)}${i.dates ? ` <span class="muted">${esc(i.dates)}${i.past ? ' (past)' : ''}</span>` : ''}</li>`).join('')}</ul>` : '')}
 ${section('education', 'Education', c.education ? `<p>${esc(c.education)}</p>` : '')}
 ${section('certificates', 'Certificates', c.certificates?.length ? `<ul>${c.certificates.map((x) => `<li>${href(x.url) ? a(x.url, x.title) : esc(x.title)}${x.issuer ? `, ${esc(x.issuer)}` : ''}</li>`).join('')}</ul>` : '')}
 ${section('timeline', 'Timeline', c.timeline?.length ? `<ul class="tl">${c.timeline.map((x) => `<li><b>${esc(x.year)}</b> ${esc(x.title)}</li>`).join('')}</ul>` : '')}

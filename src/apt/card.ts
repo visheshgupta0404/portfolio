@@ -5,6 +5,7 @@ import { iconOf, iconOfUrl } from '../data/icons';
 import { techOf } from './stack';
 import { openPicture } from './sharp';
 import { dayOf, monthLabels } from '../data/calendar';
+import { longDate } from '../data/words';
 
 type Kid = Node | string | null | false;
 export function h(tag: string, cls: string, ...kids: Kid[]): HTMLElement {
@@ -36,14 +37,15 @@ function heat(c: Calendar): HTMLElement {
   for (const m of monthLabels(c)) { const t = el('text', { x: m.week * P, y: 8 }); t.textContent = m.name; svg.append(t); }
   c.counts.forEach((n, i) => {
     const r = el('rect', { x: Math.floor(i / 7) * P, y: 12 + (i % 7) * P, width: P - 1.4, height: P - 1.4, rx: 1.2, class: `h${c.levels[i]}` }), t = el('title', {});
-    t.textContent = `${n || 'No'} contribution${n === 1 ? '' : 's'} on ${dayOf(c, i).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`;
+    t.textContent = `${n || 'No'} contribution${n === 1 ? '' : 's'} on ${longDate(dayOf(c, i))}`;
     r.append(t); svg.append(r);
   });
   const d = h('div', 'c-heat'); d.append(svg); return d;
 }
 
-/** Turns explanation blocks into elements. Text only, never HTML. */
-export function renderBlocks(blocks: StepBlock[]): HTMLElement[] {
+/** Turns explanation blocks into elements. Text only, never HTML. `go`: leads to another stop. */
+export function renderBlocks(blocks: StepBlock[], go?: (key: string) => void): HTMLElement[] {
+  const way = (x: { name: string; to?: string }) => { if (!x.to || !go) return null; const b = h('button', 'c-a c-to', x.name) as HTMLButtonElement; b.type = 'button'; b.addEventListener('click', () => go(x.to!)); return b; };
   return blocks.flatMap((b): HTMLElement[] => {
     switch (b.t) {
       case 'p': return [h('p', 'c-p', b.text)];
@@ -51,7 +53,7 @@ export function renderBlocks(blocks: StepBlock[]): HTMLElement[] {
       case 'flow': return [h('ol', 'c-flow', ...b.items.map((x) => h('li', '', h('strong', '', x.name), h('span', '', x.text))))];
       case 'stats': return [h('dl', 'c-stats', ...b.items.map((x) => h('div', '', h('dt', '', x.value), h('dd', '', x.label))))];
       case 'groups': return [h('div', 'c-groups', ...b.items.map((g) => h('div', '', h('strong', '', g.name), h('div', 'c-chips', ...g.tags.map(chip)))))];
-      case 'pairs': return [h('ul', `c-pairs${b.items.some((x) => x.url) ? ' tall' : ''}`, ...b.items.map((x) => h('li', '', (x.url && link(x.name, x.url, 'c-a')) || h('strong', '', x.name), h('span', '', x.text))))];
+      case 'pairs': return [h('ul', `c-pairs${b.items.some((x) => x.url) ? ' tall' : ''}`, ...b.items.map((x) => h('li', '', (x.url && link(x.name, x.url, 'c-a')) || way(x) || h('strong', '', x.name), h('span', '', x.text))))];
       case 'heat': return [heat(b.cal)];
       case 'links': return [h('div', 'c-links', ...b.items.flatMap((x) => {
         const file = link(x.view ? 'PDF' : x.label, x.url, `c-btn${x.primary && !x.view ? ' primary' : ''}`);
@@ -71,9 +73,11 @@ export function renderBlocks(blocks: StepBlock[]): HTMLElement[] {
 }
 
 /** The explanation panel at a stop. All steps share one box, so its size never jumps between them. */
-export function createCard(host: HTMLElement, onStep: (s: number) => void, onFull: (a: AptAct) => void, onNext: () => void, projects: { list: { i: number; key: string; title: string; n: number }[]; go: (i: number) => void }) {
+export function createCard(host: HTMLElement, onStep: (s: number) => void, onFull: (a: AptAct) => void, onNext: () => void, projects: { list: { i: number; key: string; title: string; n: number }[]; go: (i: number) => void; to: (key: string) => void; extra?: (a: AptAct) => HTMLElement | null }) {
   let act: AptAct | null = null, tabs: HTMLButtonElement[] = [], panes: HTMLElement[] = [], step = -1;
   const nextBtn = h('button', 'c-next') as HTMLButtonElement; nextBtn.type = 'button'; nextBtn.addEventListener('click', onNext);
+  /** A text that goes on below the edge fades out there, so you can see that there is more. The browser reports it; asking would cost a layout. */
+  const more = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((list) => { for (const e of list) e.target.parentElement?.classList.toggle('more', !e.isIntersecting); }, { root: host, rootMargin: '0px 0px 4px' });
   const setStep = (s: number) => {
     if (s === step) return;
     const fresh = step < 0;
@@ -88,10 +92,11 @@ export function createCard(host: HTMLElement, onStep: (s: number) => void, onFul
       const b = document.createElement('button'); b.type = 'button'; b.className = 'c-tab';
       b.append(h('span', 'c-n', String(i + 1)), h('span', 'c-l', s.label)); b.addEventListener('click', () => onStep(i)); return b;
     }) : [];
-    panes = a.steps.map((s) => h('section', 'c-pane', ...renderBlocks(s.blocks)));
+    more?.disconnect();
+    panes = a.steps.map((s) => { const end = h('i', 'c-end'); end.setAttribute('aria-hidden', 'true'); more?.observe(end); return h('section', 'c-pane', ...renderBlocks(s.blocks, projects.to), end); });
     const full = a.project?.sections.length ? h('button', 'c-btn', 'Full case study') as HTMLButtonElement : null;
     if (full) { full.type = 'button'; full.addEventListener('click', () => onFull(a)); }
-    const foot = [full, ...a.links.map((l) => link(l.label, l.url, `c-btn${l.primary ? ' primary' : ''}`))].filter(Boolean) as HTMLElement[];
+    const foot = [projects.extra?.(a) ?? null, full, ...a.links.map((l) => link(l.label, l.url, `c-btn${l.primary ? ' primary' : ''}`))].filter(Boolean) as HTMLElement[];
     // one tap to any other project, without passing the ones in between
     const others = a.project && projects.list.length > 1 ? h('nav', 'c-switch', ...projects.list.map((q) => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = q.n ? String(q.n) : 'Work'; b.title = q.title; b.setAttribute('aria-label', q.n ? `Project ${q.n}: ${q.title}` : `Experience: ${q.title}`);
@@ -102,8 +107,8 @@ export function createCard(host: HTMLElement, onStep: (s: number) => void, onFul
     const tech = a.project ? h('div', 'c-tech', ...techOf({ tech: a.project.tech }).flatMap((t) => { const s = iconOf(t); if (!s) return []; const l = logo(s); l.title = t; return [l]; })) : null;
     tech?.setAttribute('aria-hidden', 'true');   // the names are in the full case study
     host.replaceChildren(
-      h('div', 'c-top', h('p', 'c-eyebrow', a.eyebrow), others), h('h2', 'c-title', a.title), ...(a.project ? [h('div', 'c-subrow', h('p', 'c-sub', a.project.subtitle), tech)] : []),
-      ...(tabs.length ? [h('nav', 'c-tabs', ...tabs)] : []), h('div', 'c-panes', ...panes), ...(foot.length ? [h('div', 'c-links c-foot', ...foot)] : []), nextBtn,
+      h('p', 'c-eyebrow', a.eyebrow), h('h2', 'c-title', a.title), ...(a.project ? [h('div', 'c-subrow', h('p', 'c-sub', a.project.subtitle), tech)] : []),
+      ...(tabs.length ? [h('nav', 'c-tabs', ...tabs)] : []), h('div', 'c-panes', ...panes), ...(foot.length ? [h('div', 'c-links c-foot', ...foot)] : []), h('div', 'c-bar', others, nextBtn),
     );
     host.querySelector('.c-tabs')?.setAttribute('aria-label', 'Steps');
   };
@@ -113,7 +118,7 @@ export function createCard(host: HTMLElement, onStep: (s: number) => void, onFul
       if (!a) { host.classList.remove('on'); host.inert = true; return; }
       if (a !== act) fill(a);
       setStep(s);
-      if (nextBtn.textContent !== next) { nextBtn.textContent = next; nextBtn.hidden = !next; nextBtn.classList.toggle('home', home); }
+      if (nextBtn.textContent !== next) { nextBtn.textContent = nextBtn.title = next; nextBtn.hidden = !next; nextBtn.classList.toggle('home', home); }
       host.classList.add('on'); host.inert = false;
     },
     refresh() { const a = act, s = step; if (a) { fill(a); setStep(Math.max(0, s)); } },

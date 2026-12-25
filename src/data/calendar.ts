@@ -1,4 +1,5 @@
 import type { Calendar } from './types';
+import { MONTHS } from './words';
 
 const DAY = 864e5;
 /** Date (UTC) of day i in the calendar. */
@@ -24,7 +25,7 @@ export function monthLabels(c: Calendar): { week: number; name: string }[] {
     if (m === last) continue;
     last = m;
     if (out.length && w - out[out.length - 1].week < 3) out.pop();
-    out.push({ week: w, name: d.toLocaleString('en', { month: 'short', timeZone: 'UTC' }) });
+    out.push({ week: w, name: MONTHS[m].slice(0, 3) });
   }
   return out;
 }

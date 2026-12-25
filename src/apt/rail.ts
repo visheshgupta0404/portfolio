@@ -9,7 +9,7 @@ import { DOORS, ROOMS, roomAt, route } from './layout';
  * x is the tour position in "units". One unit is about 1.6 s of walking or one step at a stop.
  */
 export type V3 = [number, number, number];
-export interface Stop { cam: V3; look: V3; at: [number, number]; steps: number; push?: number; /** Something worth a look on the way in (x, z). */ glance?: [number, number] }
+export interface Stop { cam: V3; look: V3; at: [number, number]; steps: number; push?: number; /** Something worth a look on the way in (x, z). */ glance?: [number, number]; /** From this step on it looks at something else in the room. */ turn?: { step: number; look: V3 } }
 export type TourPart = { kind: 'door'; k: number } | { kind: 'walk' | 'hold'; act: number; k: number };
 export interface Seg { start: number; walk: number; hold: number; end: number; steps: number; sameRoom: boolean; swap: number; path: Vector3[]; meters: number }
 
@@ -67,7 +67,8 @@ function blur(a: Float64Array<ArrayBuffer>, sigma: number): Float64Array<ArrayBu
   return out;
 }
 
-export function buildRail(stops: Stop[]): Rail {
+/** `side`: how far to the left and right the window can see, in radians. */
+export function buildRail(stops: Stop[], side = 1): Rail {
   const pushed = (s: Stop): [number, number] => { const d = Math.hypot(s.look[0] - s.cam[0], s.look[2] - s.cam[2]) || 1, m = (s.push ?? PUSH) / d; return [s.cam[0] + (s.look[0] - s.cam[0]) * m, s.cam[2] + (s.look[2] - s.cam[2]) * m]; };
   const OUT0 = -13.85, OUT1 = -12.65, IN = Math.PI / 2;   // outside the front door, looking down the hallway
 
@@ -169,7 +170,8 @@ export function buildRail(stops: Stop[]): Rail {
       } else {
         const [ex, ez] = pushed(s), k = smooth(part.k);
         px = s.cam[0] + (ex - s.cam[0]) * k; pz = s.cam[2] + (ez - s.cam[2]) * k; py = s.cam[1];
-        yaw = yawTo(px, pz, s.look[0], s.look[2]); pitch = pitchTo(px, py, pz, s.look); stage = 1;
+        const look = s.turn && Math.floor((n * DX - segs[part.act].start - segs[part.act].walk) / STEP) >= s.turn.step ? s.turn.look : s.look;   // the blur below makes one smooth turn of it
+        yaw = yawTo(px, pz, look[0], look[2]); pitch = pitchTo(px, py, pz, look); stage = 1;
       }
     }
     yaw = last + wrap(yaw - last); last = yaw;
@@ -196,7 +198,7 @@ export function buildRail(stops: Stop[]): Rail {
     let best = -1, run = 0, end = 0;
     for (let j = 5; j <= 95; j++) {
       sample(seg.start + (seg.walk * j) / 100, o);
-      if (!canSee(o, stops[i - 1].at) && !canSee(o, stops[i].at)) { run++; if (run > best) { best = run; end = j; } } else run = 0;
+      if (!canSee(o, stops[i - 1].at, side) && !canSee(o, stops[i].at, side)) { run++; if (run > best) { best = run; end = j; } } else run = 0;
     }
     seg.swap = best > 0 ? (end - best / 2) / 100 : -1;
   });

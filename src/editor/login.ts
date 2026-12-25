@@ -25,7 +25,12 @@ function box(title: string, sub: string, ...content: HTMLElement[]): () => void 
   const done = () => { backdrop.remove(); prevFocus?.focus?.(); };
   close.addEventListener('click', done);
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) done(); });
-  dialog.addEventListener('keydown', (e) => { if (e.key === 'Escape') done(); });
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') return done();
+    if (e.key !== 'Tab') return;   // the focus stays in the box
+    const all = [...dialog.querySelectorAll<HTMLElement>('button, input, a[href]')].filter((x) => !x.matches(':disabled') && x.getClientRects().length), to = e.shiftKey ? all[0] : all[all.length - 1];
+    if (document.activeElement === to || document.activeElement === dialog) { e.preventDefault(); (e.shiftKey ? all[all.length - 1] : all[0])?.focus(); }
+  });
   return done;
 }
 
