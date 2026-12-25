@@ -165,6 +165,17 @@ export function createTourSound() {
       s.buffer = clip; s.connect(level).connect(look).connect(master); s.onended = stop; fade(back, 0.3, 0.25); s.start(t0);
       return { get at() { return c.currentTime - t0; }, width: c.sampleRate / look.fftSize, hear() { look.getByteFrequencyData(bands); return bands; }, stop };
     },
+    /** The simulated outage: the power going down or coming back, and a slow, soft warning in between. The music steps back until it is over. */
+    outage(kind: 'down' | 'warn' | 'up') {
+      if (!on || !ctx) return;
+      const c = ctx, t = c.currentTime + 0.01, note = (type: OscillatorType, from: number, to: number, late: number, long: number, loud: number) => {
+        const o = c.createOscillator(), g = c.createGain(), s = t + late; o.type = type; o.frequency.setValueAtTime(from, s); o.frequency.exponentialRampToValueAtTime(to, s + long * 0.8);
+        g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(loud, s + 0.05); g.gain.setTargetAtTime(0, s + long * 0.45, long / 5); o.connect(g).connect(master); o.start(s); o.stop(s + long + 0.3); o.onended = () => g.disconnect();
+      };
+      if (kind === 'down') { fade(back, 0.22, 0.25); note('triangle', 210, 42, 0, 1.3, 0.26); tap(0); }
+      else if (kind === 'warn') { note('sine', 330, 328, 0, 0.7, 0.05); note('sine', 277, 275, 0.45, 0.9, 0.05); }
+      else { fade(back, 1, 0.8); note('triangle', 62, 190, 0, 0.9, 0.2); [392, 523.25, 659.26].forEach((f, i) => note('sine', f, f, 0.35 + i * 0.13, 0.9, 0.055)); }
+    },
     /** A light switch tips over. */
     flick() { if (!on || !ctx) return; const g = ctx.createGain(); g.gain.value = 2.2; g.connect(master); tap(0, g); tap(0.045, g); setTimeout(() => g.disconnect(), 400); },
     setTyping(v: boolean) { typing = v; },

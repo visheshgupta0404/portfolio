@@ -43,7 +43,7 @@ export function createRooms(shell: Shell, F: Furniture, scene: Scene, camera: Pe
     const g = shell.rooms[id], first = id === 'hall', root = first ? shell.group : g;
     const all = new Set<Object3D>([
       ...shell.doors.map((d) => d.leaf), ...F.clickables.map((c) => c.obj), ...shell.ceilings,
-      ...F.trophies.map((t) => t.mesh), ...F.stack.keys.map((q) => q.mesh), ...F.carts.map((c) => c.mesh), F.chair.top, F.chair.base, ...F.fans, ...F.blobs, ...F.switches.map((s) => s.rocker),
+      ...F.trophies.map((t) => t.mesh), ...F.stack.keys.map((q) => q.mesh), ...F.carts.map((c) => c.mesh), F.chair.top, F.chair.base, ...F.fans, ...F.blobs, ...F.switches.map((s) => s.rocker), ...(F.breaker ? [F.breaker.cap] : []),
     ]), mine = [...all].filter((o) => { const r = roomOf(o); return r === id || (first && !r); });   // the doors and the porch come with the hallway
     // Small things only receive shadows: that keeps drawing the shadows cheap.
     root.updateMatrixWorld(true);

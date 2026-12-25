@@ -157,6 +157,44 @@ parts.voice = async () => {
   }
 };
 
+/** The red button beside FixOnce: a simulated outage, by mouse, by keyboard, by finger, calm, skipped and walked away from. */
+parts.outage = async () => {
+  const story = (page) => page.evaluate(() => { const B = window.__apt.breaker, s = B.story; return s && { phase: s.phase, t: s.t, tried: s.tried.length, senior: s.senior }; });
+  const phase = (page, p) => page.waitForFunction((p) => window.__apt.breaker.story?.phase === p, p, { timeout: 15000, polling: 50 });
+  const light = (page) => page.waitForFunction(() => window.__apt.breaker.power === 1 && window.__apt.breaker.glow === 0, null, { timeout: 6000 }).then(() => true, () => false);
+  const real = (page) => page.evaluate(() => { let n = 0; window.__apt.scene.traverse((o) => { if (o.material?.map?.image?.width === 1024 && o.material.map.image.height === 640) n++; }); return n === 0; });
+  const yes = '.o-foot .primary';
+  {
+    const t = await enter(), { page } = t; await t.jump('project:0'); await page.waitForTimeout(1500); ok(await story(page) === null, 'the outage never starts by itself');
+    const spot = await find(page, 'breaker'); ok(!!spot, 'the red button on the wall can be clicked'); await page.mouse.click(...spot); await page.waitForTimeout(200); ok((await story(page))?.phase === 'triage', 'and breaks the server');
+    await page.evaluate(() => { const A = window.__apt, log = window.__log = []; const f = () => { log.push([performance.now(), A.breaker.power, A.lights.hemi.intensity, A.breaker.glow]); requestAnimationFrame(f); }; f(); });
+    const t0 = Date.now(), steps = [];
+    for (let i = 0; i < 4; i++) { await phase(page, 'approve'); steps.push(await page.locator('.o-fix strong').textContent()); if (!i) ok(/simulation/i.test(await page.locator('.a-out').textContent()), 'it says that it is a simulation'); await page.waitForTimeout(400); await page.locator(yes).click(); }
+    await phase(page, 'done'); const first = (Date.now() - t0) / 1000; ok(first < 40, `the first time takes ${first.toFixed(0)} s, less than 40`); ok(steps.length === 4 && new Set(steps).size === 4 && /export job/.test(steps[3]), 'three wrong fixes, then the senior’s', steps); ok(await light(page), 'the light comes back');
+    const log = await page.evaluate(() => window.__log), turns = (k, least) => { let n = 0, dir = 0, from = log[0][k]; for (const q of log) { const d = q[k] - from; if (Math.abs(d) < least) continue; if (Math.sign(d) !== dir) { dir = Math.sign(d); n++; } from = q[k]; } return n; };
+    ok(turns(1, 0.02) <= 2 && turns(2, 0.06) <= 2, 'the light goes down once and up once, no flicker', [turns(1, 0.02), turns(2, 0.06)]);
+    const fast = log.reduce((m, q) => { const p = log.find((r) => r[0] >= q[0] - 200); return Math.max(m, Math.abs(q[1] - p[1])); }, 0); ok(fast < 0.55, 'and never in a jump: at most half of it within a fifth of a second', fast);
+    await page.locator(yes).click(); const t1 = Date.now(); await phase(page, 'approve'); ok(/memory/i.test(await page.locator('.o-say').textContent()) && /export job/.test(await page.locator('.o-fix strong').textContent()), 'the second time memory knows the fix'); await page.waitForTimeout(400); await page.locator(yes).click(); await phase(page, 'done');
+    const second = (Date.now() - t1) / 1000; ok(second < first * 0.7, `and it is faster: ${second.toFixed(0)} s`); ok((await page.locator('.o-vs div').count()) === 2, 'both times stand side by side');
+    await page.locator('.o-out').click(); ok(await light(page) && await real(page) && await page.locator('#g-card.on').count() === 1, 'afterwards everything is as before');
+    await page.locator('.c-break').click(); await page.waitForTimeout(900); await page.mouse.move(900, 400); for (let i = 0; i < 14; i++) { await page.mouse.wheel(0, 700); await page.waitForTimeout(60); } await page.waitForTimeout(500);
+    ok(await story(page) === null && await light(page) && await real(page), 'walking away ends it and brings the light back'); await t.close();
+  }
+  for (const options of [{}, { reducedMotion: 'reduce' }]) {   // with the keyboard only
+    const t = await enter(1366, 768, options), { page } = t, how = options.reducedMotion ? 'calm, keyboard' : 'keyboard'; await t.jump('project:0'); await page.waitForTimeout(1000);
+    const on = () => page.evaluate(() => { const a = document.activeElement; return a.className + ' ' + a.textContent.slice(0, 30); });
+    await page.locator('.c-break').focus(); await page.keyboard.press('Enter'); await phase(page, 'approve'); await page.waitForTimeout(150); ok(/Apply fix/.test(await on()), `the question gets the focus (${how})`, await on());
+    ok(await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; }), `and you can see where it is (${how})`);
+    await page.keyboard.press('Enter'); ok((await story(page))?.phase === 'apply', `Enter says yes (${how})`); await page.keyboard.press('Enter'); await phase(page, 'approve'); ok((await story(page)).tried === 1, `a second press does nothing by accident (${how})`);
+    await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); ok((await story(page))?.phase === 'senior', `Tab and Enter hand it to a senior (${how})`);
+    if (options.reducedMotion) { await page.waitForTimeout(1200); const c = await page.evaluate(async () => { const s = new Set(); for (let i = 0; i < 20; i++) { s.add(`${window.__apt.breaker.glow.toFixed(3)} ${window.__apt.breaker.power.toFixed(2)}`); await new Promise((r) => setTimeout(r, 60)); } return s.size; }); ok(c <= 2, 'the calm version glows without pulsing', c); }
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300); ok(await story(page) === null && /Break the server/.test(await on()), `Escape skips it, and the focus is back on the button (${how})`, await on()); ok(await light(page) && await real(page), `the light is back (${how})`); await t.close();
+  }
+  {
+    const t = await enter(390, 844), { page } = t; await t.jump('project:0'); await page.waitForTimeout(1500); const spot = await find(page, 'breaker'); ok(!!spot, 'on a phone the red button is in sight');
+    await page.touchscreen.tap(...spot); await phase(page, 'approve'); const box = await page.locator(yes).boundingBox(); ok(box.height >= 40 && box.y + box.height < 844, 'and the answer is in reach of a thumb', box); await page.locator(yes).tap(); await phase(page, 'apply'); await page.locator('.o-out').tap(); ok(await story(page) === null && await light(page), 'a tap on Skip ends it'); await t.close();
+  }
+};
 parts.terminal = async () => {
   const t = await enter(), { page } = t, open = async () => { await page.evaluate(() => window.__apt.terminal()); await page.locator('#term-in').waitFor(); };
   const type = async (line) => { await page.locator('#term-in').fill(line); await page.keyboard.press('Enter'); };

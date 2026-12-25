@@ -73,7 +73,7 @@ export function renderBlocks(blocks: StepBlock[], go?: (key: string) => void): H
 }
 
 /** The explanation panel at a stop. All steps share one box, so its size never jumps between them. */
-export function createCard(host: HTMLElement, onStep: (s: number) => void, onFull: (a: AptAct) => void, onNext: () => void, projects: { list: { i: number; key: string; title: string; n: number }[]; go: (i: number) => void; to: (key: string) => void }) {
+export function createCard(host: HTMLElement, onStep: (s: number) => void, onFull: (a: AptAct) => void, onNext: () => void, projects: { list: { i: number; key: string; title: string; n: number }[]; go: (i: number) => void; to: (key: string) => void; extra?: (a: AptAct) => HTMLElement | null }) {
   let act: AptAct | null = null, tabs: HTMLButtonElement[] = [], panes: HTMLElement[] = [], step = -1;
   const nextBtn = h('button', 'c-next') as HTMLButtonElement; nextBtn.type = 'button'; nextBtn.addEventListener('click', onNext);
   /** A text that goes on below the edge fades out there, so you can see that there is more. The browser reports it; asking would cost a layout. */
@@ -96,7 +96,7 @@ export function createCard(host: HTMLElement, onStep: (s: number) => void, onFul
     panes = a.steps.map((s) => { const end = h('i', 'c-end'); end.setAttribute('aria-hidden', 'true'); more?.observe(end); return h('section', 'c-pane', ...renderBlocks(s.blocks, projects.to), end); });
     const full = a.project?.sections.length ? h('button', 'c-btn', 'Full case study') as HTMLButtonElement : null;
     if (full) { full.type = 'button'; full.addEventListener('click', () => onFull(a)); }
-    const foot = [full, ...a.links.map((l) => link(l.label, l.url, `c-btn${l.primary ? ' primary' : ''}`))].filter(Boolean) as HTMLElement[];
+    const foot = [projects.extra?.(a) ?? null, full, ...a.links.map((l) => link(l.label, l.url, `c-btn${l.primary ? ' primary' : ''}`))].filter(Boolean) as HTMLElement[];
     // one tap to any other project, without passing the ones in between
     const others = a.project && projects.list.length > 1 ? h('nav', 'c-switch', ...projects.list.map((q) => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = q.n ? String(q.n) : 'Work'; b.title = q.title; b.setAttribute('aria-label', q.n ? `Project ${q.n}: ${q.title}` : `Experience: ${q.title}`);
