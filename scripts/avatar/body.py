@@ -1,13 +1,13 @@
-"""Body and outfit, in world metres, standing with the arms 35 degrees out: light grey ribbed half-zip with a collar,
+"""Body and outfit, in world metres, standing with the arms 25 degrees out: light grey ribbed half-zip with a collar,
 dark straight jeans, watch on the right wrist, steel kada on the left."""
 from scipy.interpolate import PchipInterpolator
 from scipy.sparse import coo_matrix
 from sdf import *
 from toon import lin
 
-A0 = np.radians(35); SH = v(.183, 1.415, -.012); UP, FO = .285, .255
+A0 = np.radians(25); SH = v(.200, 1.418, -.012); UP, FO = .285, .255
 AX = v(np.sin(A0), -np.cos(A0), 0); EL = SH + AX * UP; WR = EL + AX * FO; NO = v(-np.cos(A0), -np.sin(A0), 0)   # NO: towards the palm
-HS, HEAD = 1.43, v(0, 1.722, .002)                             # slightly larger than life
+HS, HEAD = 1.29, v(0, 1.708, .004)                             # close to a grown man's proportions, a touch larger
 HK = 1.06                                                      # and slightly large hands, so gestures read well
 # Fingers: name, knuckle (along the hand, across it), how far it fans out, the three bone lengths, thickness.
 FING = [('Idx', .0920, .0285, .07, (.042, .025, .019), .0084), ('Mid', .0960, .0095, .01, (.046, .029, .020), .0087), ('Rng', .0920, -.0095, -.05, (.042, .027, .020), .0083), ('Pky', .0830, -.0275, -.13, (.033, .020, .017), .0072)]
@@ -44,24 +44,28 @@ def neck_ring(p):
     """Angle and distance round the neck, which leans slightly forward."""
     z = p[..., 2] + .012 - (p[..., 1] - 1.48) * .25; x = p[..., 0]; return np.arctan2(np.abs(x), z), np.sqrt((x / .97) ** 2 + z * z)
 def torso(p):
-    x, y, z = p[..., 0], p[..., 1], p[..., 2]; Y = [.86, .885, .915, .96, 1.05, 1.15, 1.25, 1.34, 1.41, 1.46, 1.50]
-    a = curve(y, Y, [.163, .165, .171, .174, .167, .163, .171, .180, .172, .142, .112]); b = curve(y, Y, [.112, .114, .119, .121, .114, .111, .118, .123, .114, .098, .084])
-    d = oval(x, z + .004, a, b, 2.25); d = smax(d, np.maximum(.885 - y, y - 1.49), .008)
-    q = fold(p); d = smin(d, cap(q, (.044, 1.470, -.018), (.166, 1.409, -.014), .050, .052), .060)      # shoulders slope down from the neck
-    return smin(d, ell(q, (.078, 1.318, .064), (.088, .066, .050)), .065)                                 # chest
+    """A man's build under a loose knit: widest at the chest and the back muscles, a flat front that falls straight to the hem, narrow hips."""
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]; Y = [.86, .885, .915, .96, 1.05, 1.15, 1.25, 1.33, 1.40, 1.46, 1.50]
+    a = curve(y, Y, [.150, .153, .162, .166, .165, .172, .187, .199, .194, .150, .112])
+    front = curve(y, Y, [.104, .107, .116, .121, .120, .121, .127, .131, .120, .094, .082]); back = curve(y, Y, [.106, .110, .116, .114, .105, .110, .126, .132, .121, .100, .086])
+    d = oval(x, z - (front - back) / 2, a, (front + back) / 2, curve(y, [.95, 1.30, 1.45], [2.3, 2.65, 2.3])); d = smax(d, np.maximum(.885 - y, y - 1.49), .008)
+    return smin(d, cap(fold(p), (.046, 1.476, -.020), (.182, 1.415, -.014), .047, .052), .050)            # strong, nearly level shoulders
 def creases(p):
     """Where knitwear really folds: above the hem, under the arms, round the elbows and above the cuffs."""
     q = fold(p); L, N, Z = arm(q); x, y, z = p[..., 0], p[..., 1], p[..., 2]; w = noise(p, 7); body = step(.03, -.04, L)
     waist = np.sin(y * 105 + 3.2 * w + np.abs(x) * 14) * step(1.13, 1.00, y) * step(.925, .955, y) * .0021 * body * (.55 + .45 * noise(p, 11))
-    pit = ridge(fold_noise(np.stack([x * .8 + y * .5, y - np.abs(x) * .9, z], -1), 9, 26, 9)) * np.exp(-(((q[..., 0] - .150) / .055) ** 2 + ((y - 1.27) / .085) ** 2)) * .0040
+    pit = ridge(fold_noise(np.stack([x * .8 + y * .5, y - np.abs(x) * .9, z], -1), 9, 26, 9)) * np.exp(-(((q[..., 0] - .172) / .050) ** 2 + ((y - 1.27) / .085) ** 2)) * .0024
     elbow = np.sin(L * 128 + 2.6 * w + Z * 26) * np.exp(-((L - UP) / .062) ** 2) * (.0026 + .0018 * step(-.02, .03, N))
     cuff = np.sin(L * 165 + 3.0 * w) * np.exp(-((L - .435) / .036) ** 2) * .0020; upper = ridge(fold_noise(np.stack([L, N, Z], -1), 13, 22, 22)) * np.exp(-((L - .12) / .09) ** 2) * .0016
-    return waist + pit + (elbow + cuff + upper) * (L > 0) * step(.14, .09, N)
+    return waist + pit + (elbow + cuff + upper) * (L > 0) * on_arm(p, .010)
+def sleeve(p):
+    L, N, Z = arm(fold(p)); r = curve(L, [-.05, .02, .09, .18, .285, .35, .43, .478, .500, .520], [.034, .0530, .0580, .0540, .0465, .0470, .0410, .0360, .0350, .0345])
+    return smax(np.sqrt(N * N + (Z * 1.02) ** 2) - r, np.maximum(-.05 - L, L - .516), .005)
+def on_arm(p, k):
+    """0 on the body, 1 on the sleeve, changing over `k` metres round the armhole."""
+    return step(-k, k, chunks(torso, p) - chunks(sleeve, p))
 def top(p, open_=True):
-    q = fold(p); L, N, Z = arm(q); d = torso(p)
-    r = curve(L, [-.05, .02, .09, .18, .285, .35, .43, .478, .500, .520], [.046, .0555, .0545, .0490, .0440, .0455, .0400, .0355, .0350, .0345])
-    s = smax(np.sqrt(N * N + (Z * 1.02) ** 2) - r, np.maximum(-.05 - L, L - .516), .005)
-    d = smin(d, s, .052) - creases(p)
+    d = smin(torso(p), sleeve(p), .046) - creases(p)
     if open_:
         x, y, z = p[..., 0], p[..., 1], p[..., 2]; th, rho = neck_ring(p)
         d = smax(d, -np.maximum(rho - .0700, 1.38 - y), .006)                                  # neck hole
@@ -71,9 +75,9 @@ def collar(p):
     """A folded collar that rests on the sweater: a stand round the neck, and a flap that falls to points in front."""
     x, y, z = p[..., 0], p[..., 1], p[..., 2]; th, rho = neck_ring(p); fr = step(1.15, .35, th); T = torso(p)
     w = .036 + .024 * fr; h = .0045 + .0260 * step(.070 + w * .8, .070, rho)
-    flap = np.maximum(np.abs(T - h) - .0030, np.maximum(.068 - rho, rho - .070 - w)) * .85
+    flap = np.maximum(np.abs(T - h) - .0030, np.maximum(.068 - rho, smax(rho - .070 - w, 1.474 - .134 * step(.15, .60, fr) - y, .022))) * .85
     stand = np.maximum(np.abs(rho - .0705) - .0030, np.maximum(T - h, 1.40 - y)) * .85
-    d = np.maximum(smin(flap, stand, .006), 1.34 - y)
+    d = np.maximum(smin(flap, stand, .006), 1.34 - y)       # at the back only the fold itself, never a flap down the spine
     gap = np.clip((y - 1.352) * .36, .004, .1) + .003
     return smax(d, -np.maximum(np.abs(x) - gap, -z), .003)
 
@@ -81,15 +85,15 @@ def collar(p):
 def jeans(p):
     """Straight, clean trousers that follow the leg: fuller thigh, narrower knee, slight calf."""
     q = fold(p); x, y, z = q[..., 0], q[..., 1], q[..., 2]
-    hip = np.maximum(ell(p, (0, .905, -.004), (.160, .150, .110)), y - .985)
-    cx = curve(y, [.03, .25, .47, .70, .90], [.103, .102, .099, .094, .088]); cz = curve(y, [.03, .12, .32, .47, .70, .90], [-.006, -.010, -.012, .000, .004, -.002])
-    r = curve(y, [.02, .10, .22, .34, .47, .60, .76, .90], [.0690, .0680, .0700, .0730, .0725, .0800, .0900, .0920])
+    hip = np.maximum(ell(p, (0, .905, -.004), (.152, .150, .108)), y - .985)
+    cx = curve(y, [.03, .25, .47, .70, .90], [.103, .102, .098, .090, .080]); cz = curve(y, [.03, .12, .32, .47, .70, .90], [-.013, -.014, -.012, .000, .004, -.002])
+    r = curve(y, [.02, .10, .22, .34, .47, .60, .76, .90], [.0665, .0655, .0670, .0705, .0715, .0790, .0880, .0860])
     leg = smax(oval(x - cx, z - cz, r * .92, r * 1.06, 2.1), np.maximum(.026 - y, y - .92), .006)
     w = noise(p, 6); out = step(.02, .10, x)
-    knee = np.sin(y * 92 + 2.8 * w + x * 20) * np.exp(-((y - .475) / .070) ** 2) * (.0022 + .0022 * step(.02, -.05, z)); hem = np.sin(y * 118 + 3.4 * w + z * 12) * step(.200, .090, y) * step(.024, .040, y) * .0034
+    knee = np.sin(y * 92 + 2.8 * w + x * 20) * np.exp(-((y - .475) / .070) ** 2) * (.0011 + .0016 * step(.02, -.05, z)); hem = np.sin(y * 118 + 3.4 * w + z * 12) * step(.200, .090, y) * step(.024, .040, y) * .0024
     lap = ridge(noise(np.stack([y * 26 - x * 30, x * 7, z * 9], -1), 1)) * np.exp(-(((y - .835) / .055) ** 2 + ((x - .075) / .070) ** 2)) * .0042; thigh = ridge(noise(np.stack([x * 13 + y * 6, y * 5 - x * 7, z * 11], -1), 1)) * step(.42, .56, y) * step(.86, .72, y) * .0020
     d = smin(hip, leg, .055) - knee - hem - lap - thigh; d = smax(d, -(cap(p, (0, .30, 0), (0, .765, 0), .004, .002)), .012)
-    inner = oval(p[..., 0], z + .004, np.float32(.158), np.float32(.106)); return np.where(y > .87, smax(d, inner + step(.90, .87, y) * .03 * -1, .004), d)   # the waistband stays inside the sweater
+    inner = oval(p[..., 0], z + .004, np.float32(.149), np.float32(.102)); return np.where(y > .87, smax(d, inner + step(.90, .87, y) * .03 * -1, .004), d)   # the waistband stays inside the sweater
 def shoes(p):
     q = fold(p); q = roty(q, -.10, (.104, 0, -.01)); x, y, z = q[..., 0] - .104, q[..., 1], q[..., 2]
     w = np.interp(z, [-.10, -.04, .03, .10, .16], [.034, .037, .041, .047, .040]).astype(F); h = np.interp(z, [-.09, -.02, .05, .10, .16], [.105, .100, .078, .058, .042]).astype(F)
@@ -143,9 +147,9 @@ def weights(p, kind, t):
         side = p[:, 0] * k > 0; g = lambda n: ID[s + n]
         def put(n, w): W[side, g(n)] = np.broadcast_to(w, (len(p),))[side]
         if kind == 'top':
-            a = step(-.075, .105, L + np.minimum(N, 0) * .75) * step(.135, .070, N) * step(.085, .150, q[:, 0]); e = step(UP - .050, UP + .050, L); u = step(.02, .25, L); f = step(UP + .04, UP + .23, L)
+            a = step(-.075, .105, L + np.minimum(N, 0) * .75) * on_arm(p, .034) * step(.100, .167, q[:, 0]); e = step(UP - .050, UP + .050, L); u = step(.02, .25, L); f = step(UP + .04, UP + .23, L)
             put('Sh', a * (1 - e) * (1 - u)); put('Sh2', a * (1 - e) * u); put('El', a * e * (1 - f)); put('El2', a * e * f)
-            put('Clav', (1 - a) * step(.050, .150, q[:, 0]) * step(1.27, 1.40, y))
+            put('Clav', (1 - a) * step(.055, .165, q[:, 0]) * step(1.27, 1.40, y))
         if kind == 'hand':
             P = hand_space(q); D = np.stack(hand_parts(P), -1); near = D[:, 1:].argmin(-1); hd = step(-.030, .010, P[:, 0]); fin = np.zeros(len(p))
             for i, (n, J) in enumerate(CH.items()):
@@ -177,7 +181,7 @@ def pack_part(m, kind, uv=None, c=None):
     if c: o['c'] = c(p, n)
     return o
 def top_uv(p, n, t):
-    q = fold(p); L, N, Z = arm(q); R = ((L > .02) & (N < .085) & (q[:, 0] > .150)).astype(int); T = .0110
+    q = fold(p); L, N, Z = arm(q); R = ((L > .02) & (on_arm(p, .001) > .5)).astype(int); T = .0110
     a = np.arctan2(p[:, 0], p[:, 2] + .004); b = np.arctan2(Z, N); n1, n2 = 108, 32;
     return R, [np.stack([a / (2 * np.pi) * n1, p[:, 1] / T], -1), np.stack([b / (2 * np.pi) * n2, L / T], -1)], [n1, n2]
 def even(p, k, size, u, per, want, w, pin):
@@ -194,7 +198,7 @@ def rib_uv(p, n, t):
     """The sweater's ribs, the same distance apart everywhere, so they neither stretch nor bunch up at the chest and the armholes.
     Like a real one it has a seam on top of the shoulders and one round each armhole."""
     _, (body, sleeve), (n1, n2) = top_uv(p, n, t); T, RIDGE = .0110, -.012; unit = lambda a: a / (np.linalg.norm(a, axis=1)[:, None] + 1e-9)
-    m = p[t].mean(1); L, N, _ = arm(fold(m)); arms = (L > .02) & (N < .085) & (np.abs(m[:, 0]) > .150); back = ~arms & (m[:, 2] < RIDGE) & (m[:, 1] > 1.37)
+    m = p[t].mean(1); L, N, _ = arm(fold(m)); arms = (L > .02) & (on_arm(m.astype(F), .001) > .5); back = ~arms & (m[:, 2] < RIDGE) & (m[:, 1] > 1.37)
     s, c = unit(n[t].astype(np.float64).mean(1)), m.astype(np.float64)
     on = ~arms; k = t[on] + np.where(back[on][:, None] & (p[t[on], 1] > 1.375), len(p), 0); ids, k = np.unique(k, return_inverse=True); k = k.reshape(-1, 3)   # the seam cuts the surface: two unknowns per point there
     S, C = s[on], c[on]; side = unit(C * v(1, 0, 1) + v(0, 0, .004)); out = S * v(1, 0, 1) + .5 * np.abs(S[:, 1:2]) * np.where(S[:, 1:2] > 0, np.sign(C[:, 2:3] - RIDGE) * v(0, 0, 1), side)
@@ -212,7 +216,7 @@ def shade_top(p, n):
     y = p[:, 1]; L = arm(fold(p))[0]; k = 1 - .10 * step(.934, .926, y) * (L < .1) - .10 * step(.476, .484, L); return np.repeat((np.clip(k, 0, 1) * ao(lambda q: np.minimum(top(q), collar(q)), p, n))[:, None], 3, 1)       # ribbed hem and cuffs, a touch darker
 def seams(p):
     """Stitched lines down the sides, round the hems, the fly and the pockets."""
-    q = fold(p); x, y, z = q[:, 0], q[:, 1], q[:, 2]; line = lambda a, w: np.exp(-(a / w) ** 2); cx = curve(y, [.03, .25, .47, .70, .90], [.103, .102, .099, .094, .088])
+    q = fold(p); x, y, z = q[:, 0], q[:, 1], q[:, 2]; line = lambda a, w: np.exp(-(a / w) ** 2); cx = curve(y, [.03, .25, .47, .70, .90], [.103, .102, .098, .090, .080])
     side = line(z + .004, .0022) * (x > cx) * (y < .86); hem = line(y - .052, .0018) * (y < .1); fly = line(x - .014, .0016) * (z > 0) * step(.80, .82, y); pocket = line(np.hypot(x - .150, y - .905) - .075, .0018) * (z > .01) * (y < .90); return 1 - .30 * np.clip(side + hem + fly * .7 + pocket, 0, 1)
 def shade_shoes(p, n):
     q = roty(fold(p), -.10, (.104, 0, -.01)); x, y, z = q[:, 0] - .104, q[:, 1], q[:, 2]; line = lambda a, w: np.exp(-(a / w) ** 2)
@@ -225,7 +229,7 @@ def shade_legs(p, n):
     y, z = p[:, 1], p[:, 2]; fade = np.exp(-((y - .62) / .20) ** 2) * step(-.03, .09, z); return np.clip(np.array([.56, .58, .62]) * ((.86 + .20 * fade) * seams(p) * ao(jeans, p, n))[:, None], 0, 1)
 
 PARTS = {
-    'top': lambda: pack_part(mesh(top, (-.56, .87, -.17), (.56, 1.53, .18), .0032, 30000), 'top', rib_uv, shade_top),
+    'top': lambda: pack_part(mesh(top, (-.50, .87, -.18), (.50, 1.55, .18), .0032, 30000), 'top', rib_uv, shade_top),
     'collar': lambda: pack_part(mesh(collar, (-.13, 1.39, -.13), (.13, 1.535, .16), .0016, 9000), 'top', top_uv, lambda p, n: np.repeat(ao(lambda q: np.minimum(top(q), collar(q)), p, n)[:, None], 3, 1)),
     'jeans': lambda: pack_part(mesh(jeans, (-.22, .01, -.16), (.22, 1.0, .16), .0032, 20000), 'legs', leg_uv, shade_legs),
     'shoes': lambda: pack_part(mesh(shoes, (-.20, -.005, -.14), (.20, .12, .20), .0022, 9000), 'foot', c=shade_shoes),
@@ -233,7 +237,8 @@ PARTS = {
     'soles': lambda: pack_part(mesh(soles, (-.20, -.006, -.14), (.20, .05, .21), .0026, 3000), 'foot'),
 }
 
+HAND_BOX = [f(np.stack([hand_at(q) for q in [(-.066, 0, 0), *(j for c in CH.values() for j in c)]]), axis=0) + d for f, d in ((np.min, -.036), (np.max, .036))]
 def _hands():
-    p, n, t = mesh(hands, (.42, .72, -.065), (.70, 1.05, .095), .0012, 14000); f = np.array([-1, 1, 1], F)
+    p, n, t = mesh(hands, *HAND_BOX, .0012, 14000); f = np.array([-1, 1, 1], F)
     return pack_part((np.concatenate([p, p * f]), np.concatenate([n, n * f]), np.concatenate([t, t[:, ::-1] + len(p)])), 'hand', c=paint_hands)
 PARTS['hands'] = _hands
