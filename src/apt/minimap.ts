@@ -12,6 +12,7 @@ export function createMinimap(host: HTMLElement, go: (r: RoomId) => void) {
   svg.setAttribute('viewBox', `-4 -4 ${21 * S + 8} ${14.5 * S + 8}`);
   svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Apartment map');
   const cells = new Map<RoomId, SVGGElement>();
+  const SHORT: Record<RoomId, string> = { gaming: 'About me', study: 'Study', lab: 'Projects', hall: 'Hallway', living: 'Contact', server: 'GitHub', trophy: 'Leadership' };
   for (const r of ROOMS) {
     const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'a-room'); g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button');
     g.setAttribute('aria-label', `Go to ${r.name.toLowerCase()}`);
@@ -19,8 +20,8 @@ export function createMinimap(host: HTMLElement, go: (r: RoomId) => void) {
     rect.setAttribute('x', String(px(r.x0))); rect.setAttribute('y', String(pz(r.z0)));
     rect.setAttribute('width', String((r.x1 - r.x0) * S)); rect.setAttribute('height', String((r.z1 - r.z0) * S)); rect.setAttribute('rx', '3');
     const label = document.createElementNS(NS, 'text');
-    label.setAttribute('x', String(px((r.x0 + r.x1) / 2))); label.setAttribute('y', String(pz((r.z0 + r.z1) / 2) + 3));
-    label.setAttribute('text-anchor', 'middle'); label.textContent = r.id === 'hall' ? 'HALL' : r.name.split(' ')[0];
+    label.setAttribute('x', String(px((r.x0 + r.x1) / 2))); label.setAttribute('y', String(pz((r.z0 + r.z1) / 2) + 4));
+    label.setAttribute('text-anchor', 'middle'); label.textContent = SHORT[r.id];
     const tick = document.createElementNS(NS, 'text');
     tick.setAttribute('x', String(px(r.x1) - 7)); tick.setAttribute('y', String(pz(r.z0) + 11)); tick.setAttribute('class', 'a-tick'); tick.textContent = '✓';
     g.append(rect, label, tick);

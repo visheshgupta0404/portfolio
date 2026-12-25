@@ -33,6 +33,10 @@ export interface AptAct extends Act {
   lookPhone?: V3;
   /** Standing further back on tall phone screens, so wide walls still fit. */
   camPhone?: V3;
+  /** Further back when little room is left beside the panel (a phone held sideways). */
+  camTight?: V3;
+  /** Metres across that have to fit beside the panel: in a narrow window the camera steps back until they do. */
+  wide?: number;
   /** A wall picture to show as large as the window allows: its size and centre, and which way it faces. Overrides cam and lookAt. */
   frame?: { w: number; h: number; at: V3; faces: 's' | 'w'; keep?: number };
   /** Something to look at on the way in (x, z): the big window. */
@@ -86,7 +90,7 @@ export function buildAptActs(c: Content): AptAct[] {
     key: 'prologue', room: 'gaming', screenId: 'gaming', act: 'START', cart: 'About me', heading: 'About me room', sub: 'Meet your host', roomLine: 'Come in and say hi',
     color: '#8b5cf6', sky: 'sunset', spot: 'desk', screen: 'menu', level: 1, achievement: 'Press Start', stop: 'About me',
     at: [-5.75, -5.25], look: 'camera', pose: 'wave', bubble: `Hey, I'm ${name}. Come on in, I'll show you around.`,
-    cam: [-6.35, 1.62, -1.95], lookAt: [-6.7, 1.3, -5.6], lookPhone: [-6.0, 1.25, -5.4], glance: [-10.5, -5.1], glancePhone: [-10.5, -3.3],
+    cam: [-6.35, 1.62, -1.95], lookAt: [-6.7, 1.3, -5.6], camPhone: [-4.6, 1.62, -1.8], lookPhone: [-6.8, 1.35, -6.2], glance: [-10.5, -5.1], glancePhone: [-10.5, -3.3],
     eyebrow: c.profile.headline, title: `Hi, I'm ${c.profile.name}`, body: c.profile.tagline, links: [],
     steps: [
       { label: 'About me', blocks: [p(c.profile.tagline), p(c.profile.openTo)] },
@@ -105,7 +109,7 @@ export function buildAptActs(c: Content): AptAct[] {
     key: 'skills', room: 'study', act: 'STUDY ROOM', cart: 'Tech stack', heading: 'Study room', sub: 'My tech stack', roomLine: 'My tech stack, and where I used it',
     color: '#22d3ee', sky: 'dusk', spot: 'skills', screen: 'rpg', level: 3, achievement: 'Skill Tree Unlocked', stop: 'Tech stack',
     at: [2.4, -6.35], look: 'camera', bubbleLeft: true, pose: 'point', bubble: 'Every key here is something I build with.',
-    cam: [-0.45, 1.62, -4.65], lookAt: [3.4, 1.6, -4.95], lookPhone: [3.4, 1.6, -4.72], camPhone: [-2.4, 1.62, -4.4],
+    cam: [-0.45, 1.62, -4.65], lookAt: [3.4, 1.6, -4.95], lookPhone: [3.4, 1.6, -4.72], camPhone: [-2.4, 1.62, -4.4], camTight: [-1.2, 1.62, -4.6], wide: 4.1,
     eyebrow: 'My tech stack', title: 'What I build with', body: (fun?.body ?? []).slice(0, 2).join(' '), tags: c.skills.slice(0, 10), links: [],
     steps: [
       { label: 'Tech stack', blocks: [{ t: 'groups', items: groupSkills(c.skills) }] },
@@ -155,7 +159,7 @@ export function buildAptActs(c: Content): AptAct[] {
     key: 'coop', room: 'trophy', screenId: 'trophy', act: 'LEADERSHIP ROOM', cart: 'Leadership', heading: 'Leadership room', sub: 'Leading teams', roomLine: 'Teams and events I help run',
     color: '#facc15', sky: 'midnight', spot: 'trophies', screen: 'lobby', level: 8, achievement: 'Team Player', stop: 'Leadership',
     at: [6.08, 5.85], look: 'camera', pose: 'talk', bubble: 'Building alone is fun. Teams ship bigger things.',
-    cam: [7.25, 1.62, 3.3], lookAt: [7.1, 1.5, 6.95], camPhone: [7.1, 1.62, 2.75], lookPhone: [7, 1.5, 6.95],
+    cam: [7.25, 1.62, 3.3], lookAt: [7.1, 1.5, 6.95], camPhone: [7.1, 1.62, 2.5], lookPhone: [7.03, 1.5, 6.95], wide: 3.3,
     eyebrow: 'Leading teams', title: c.beyond.title, body: c.beyond.body, tags: rolesOf(c.beyond.items).slice(0, 5).map((x) => x.org), links: [],
     steps: [{ label: 'Why', blocks: [p(c.beyond.body)] }, ...(c.beyond.items.length ? [{ label: 'What I run', blocks: [{ t: 'pairs' as const, items: rolesOf(c.beyond.items.slice(0, 6)).map((x) => ({ name: x.role, text: [x.org, x.dates && `${x.dates}${x.past ? ' (past)' : ''}`].filter(Boolean).join(' · ') })) }] }] : [])],
   });
@@ -163,7 +167,7 @@ export function buildAptActs(c: Content): AptAct[] {
     key: 'live', room: 'server', act: 'GITHUB ROOM', cart: 'GitHub', heading: 'GitHub room', sub: 'Live from GitHub', roomLine: 'My contribution graph, live from GitHub',
     color: '#22c55e', sky: 'deep', spot: 'monitorwall', screen: 'dashboard', level: 9, achievement: 'Live Server', stop: 'GitHub',
     at: [-1.4, 6.3], look: 'camera', pose: 'talk', bubble: 'This is my real GitHub graph. It updates itself.',
-    cam: [0.1, 1.64, 3.0], lookAt: [0, 1.66, 7.1], camPhone: [0, 1.64, 1.85],
+    cam: [0.1, 1.64, 3.0], lookAt: [0, 1.66, 7.1], camPhone: [0.05, 1.64, 1.5], lookPhone: [0.05, 1.68, 7.1], wide: 3.6,
     eyebrow: 'Live from GitHub', title: c.github.title, body: c.github.body, links: c.profile.github ? [{ label: 'My GitHub', url: c.profile.github }] : [],
     steps: [{ label: 'Contributions', blocks: [p('Loading the live graph…')] }, { label: 'Latest work', blocks: [p(c.github.body)] }],
   });

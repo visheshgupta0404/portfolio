@@ -75,6 +75,8 @@ export function renderBlocks(blocks: StepBlock[]): HTMLElement[] {
 export function createCard(host: HTMLElement, onStep: (s: number) => void, onFull: (a: AptAct) => void, onNext: () => void, projects: { list: { i: number; key: string; title: string; n: number }[]; go: (i: number) => void }) {
   let act: AptAct | null = null, tabs: HTMLButtonElement[] = [], panes: HTMLElement[] = [], step = -1;
   const nextBtn = h('button', 'c-next') as HTMLButtonElement; nextBtn.type = 'button'; nextBtn.addEventListener('click', onNext);
+  /** A text that goes on below the edge fades out there, so you can see that there is more. The browser reports it; asking would cost a layout. */
+  const more = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((list) => { for (const e of list) e.target.parentElement?.classList.toggle('more', !e.isIntersecting); }, { root: host, rootMargin: '0px 0px 4px' });
   const setStep = (s: number) => {
     if (s === step) return;
     const fresh = step < 0;
@@ -89,7 +91,8 @@ export function createCard(host: HTMLElement, onStep: (s: number) => void, onFul
       const b = document.createElement('button'); b.type = 'button'; b.className = 'c-tab';
       b.append(h('span', 'c-n', String(i + 1)), h('span', 'c-l', s.label)); b.addEventListener('click', () => onStep(i)); return b;
     }) : [];
-    panes = a.steps.map((s) => h('section', 'c-pane', ...renderBlocks(s.blocks)));
+    more?.disconnect();
+    panes = a.steps.map((s) => { const end = h('i', 'c-end'); end.setAttribute('aria-hidden', 'true'); more?.observe(end); return h('section', 'c-pane', ...renderBlocks(s.blocks), end); });
     const full = a.project?.sections.length ? h('button', 'c-btn', 'Full case study') as HTMLButtonElement : null;
     if (full) { full.type = 'button'; full.addEventListener('click', () => onFull(a)); }
     const foot = [full, ...a.links.map((l) => link(l.label, l.url, `c-btn${l.primary ? ' primary' : ''}`))].filter(Boolean) as HTMLElement[];
@@ -114,7 +117,7 @@ export function createCard(host: HTMLElement, onStep: (s: number) => void, onFul
       if (!a) { host.classList.remove('on'); host.inert = true; return; }
       if (a !== act) fill(a);
       setStep(s);
-      if (nextBtn.textContent !== next) { nextBtn.textContent = next; nextBtn.hidden = !next; nextBtn.classList.toggle('home', home); }
+      if (nextBtn.textContent !== next) { nextBtn.textContent = nextBtn.title = next; nextBtn.hidden = !next; nextBtn.classList.toggle('home', home); }
       host.classList.add('on'); host.inert = false;
     },
     refresh() { const a = act, s = step; if (a) { fill(a); setStep(Math.max(0, s)); } },
