@@ -118,13 +118,13 @@ def hands(p):
 def paint_hands(p, n):
     """Skin with warmer knuckles, a paler palm and nails."""
     q = fold(p); P = hand_space(q); D = np.stack(hand_parts(P)[1:], -1); near = D.argmin(-1); m = n @ np.stack([AX, NO, v(0, 0, 1)], 1) * v(1, 1, 1); m = np.where(p[:, :1] < 0, (n * v(-1, 1, 1)) @ np.stack([AX, NO, v(0, 0, 1)], 1), m)
-    c = np.repeat(lin(181, 125, 93)[None], len(p), 0).astype(F); mix = lambda c, k, t: c + (t - c) * k[:, None]
-    c = mix(c, step(.35, .9, m[:, 1]) * .45, lin(206, 152, 122))
+    c = np.repeat(lin(166, 113, 83)[None], len(p), 0).astype(F); mix = lambda c, k, t: c + (t - c) * k[:, None]
+    c = mix(c, step(.35, .9, m[:, 1]) * .45, lin(188, 135, 107))
     for i, (name, J) in enumerate(CH.items()):
         w = near == i
-        for j in (1, 2): c = mix(c, np.exp(-(length(P - J[j].astype(F)) / .0085) ** 2) * w * .35, lin(160, 94, 74))
+        for j in (1, 2): c = mix(c, np.exp(-(length(P - J[j].astype(F)) / .0085) ** 2) * w * .35, lin(140, 83, 64))
         a, b = J[2].astype(F), J[3].astype(F); ax = (b - a) / length(b - a); s = (P - a) @ ax / length(b - a); back = -v(0, 1, 0) if name != 'Thumb' else v(.1, -.80, .45); side = np.abs((P - a) @ np.cross(ax, back))
-        c = mix(c, w * step(.42, .56, s) * step(.55, .80, m @ (back / length(back))) * step(RAD[name] * .80, RAD[name] * .58, side) * .75, lin(226, 178, 160))
+        c = mix(c, w * step(.42, .56, s) * step(.55, .80, m @ (back / length(back))) * step(RAD[name] * .80, RAD[name] * .58, side) * .75, lin(206, 156, 137))
     return c
 
 # ---- which bone moves which point ----
@@ -163,7 +163,7 @@ def weights(p, kind, t):
 
 def unwrap(p, n, t, region, uvs, periods):
     """Texture coordinates per region, splitting points where a pattern wraps or two regions meet."""
-    r = region[t].sum(1) * 2 // 3; r = np.where(region[t].sum(1) >= 2, 1, 0) if region.max() < 2 else region[t].max(1)
+    r = region if len(region) == len(t) else np.where(region[t].sum(1) >= 2, 1, 0)                 # given per triangle or per point
     U = np.stack([uvs[k][t] for k in range(len(uvs))])[r, np.arange(len(t))]                       # (tris, 3, 2)
     per = np.array(periods)[r][:, None]; U[..., 0] -= np.round((U[..., 0] - U[:, :1, 0]) / per) * per
     key = np.concatenate([t.reshape(-1, 1), np.round(U.reshape(-1, 2) * 4096)], 1); _, i, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
@@ -171,16 +171,42 @@ def unwrap(p, n, t, region, uvs, periods):
 
 def pack_part(m, kind, uv=None, c=None):
     p, n, t = m; j, w = weights(p, kind, t)
-    if uv: src, t, U = unwrap(p, n, t, *uv(p)); p, n, j, w = p[src], n[src], j[src], w[src]
+    if uv: src, t, U = unwrap(p, n, t, *uv(p, n, t)); p, n, j, w = p[src], n[src], j[src], w[src]
     o = dict(p=p, n=n, t=t, j=j, w=w)
     if uv: o['uv'] = U
     if c: o['c'] = c(p, n)
     return o
-def top_uv(p):
+def top_uv(p, n, t):
     q = fold(p); L, N, Z = arm(q); R = ((L > .02) & (N < .085) & (q[:, 0] > .150)).astype(int); T = .0110
-    a = np.arctan2(p[:, 0], p[:, 2] + .004); b = np.arctan2(Z, N); n1, n2 = 108, 32
+    a = np.arctan2(p[:, 0], p[:, 2] + .004); b = np.arctan2(Z, N); n1, n2 = 108, 32;
     return R, [np.stack([a / (2 * np.pi) * n1, p[:, 1] / T], -1), np.stack([b / (2 * np.pi) * n2, L / T], -1)], [n1, n2]
-def leg_uv(p):
+def even(p, k, size, u, per, want, w, pin):
+    """Evens out a coordinate that runs round a body: the smallest change (least squares) after which it grows by `want` everywhere on the surface.
+    `p`, `u`: per corner of each triangle; `k`: which unknown each corner is; `per`: where it starts again."""
+    from scipy.sparse import csr_matrix; from scipy.sparse.linalg import spsolve
+    P = p.astype(np.float64); e = np.stack([P[:, 2] - P[:, 1], P[:, 0] - P[:, 2], P[:, 1] - P[:, 0]], 1); nn = np.cross(e[:, 2], -e[:, 1]); area = np.linalg.norm(nn, axis=1); nn /= area[:, None] + 1e-12
+    G = np.cross(nn[:, None], e) / (area[:, None, None] + 1e-12); w = area * w                     # G: slope of the surface function that is 1 in one corner
+    long_ = np.linalg.norm(want, axis=1)[:, None]; want = want - nn * (want * nn).sum(1)[:, None]; want *= long_ / (np.linalg.norm(want, axis=1)[:, None] + 1e-9)
+    u = u.astype(np.float64); u = u - np.round((u - u[:, :1]) / per) * per; miss = want - (G * u[..., None]).sum(1)
+    A = csr_matrix((((G @ G.transpose(0, 2, 1)) * w[:, None, None]).ravel(), (np.repeat(k, 3, 1).ravel(), np.tile(k, (1, 3)).ravel())), shape=(size, size)) + csr_matrix((np.ones(len(pin)), (pin, pin)), shape=(size, size))
+    return spsolve(A.tocsc(), np.bincount(k.ravel(), ((G * miss[:, None]).sum(-1) * w[:, None]).ravel(), size))
+def rib_uv(p, n, t):
+    """The sweater's ribs, the same distance apart everywhere, so they neither stretch nor bunch up at the chest and the armholes.
+    Like a real one it has a seam on top of the shoulders and one round each armhole."""
+    _, (body, sleeve), (n1, n2) = top_uv(p, n, t); T, RIDGE = .0110, -.012; unit = lambda a: a / (np.linalg.norm(a, axis=1)[:, None] + 1e-9)
+    m = p[t].mean(1); L, N, _ = arm(fold(m)); arms = (L > .02) & (N < .085) & (np.abs(m[:, 0]) > .150); back = ~arms & (m[:, 2] < RIDGE) & (m[:, 1] > 1.37)
+    s, c = unit(n[t].astype(np.float64).mean(1)), m.astype(np.float64)
+    on = ~arms; k = t[on] + np.where(back[on][:, None] & (p[t[on], 1] > 1.375), len(p), 0); ids, k = np.unique(k, return_inverse=True); k = k.reshape(-1, 3)   # the seam cuts the surface: two unknowns per point there
+    S, C = s[on], c[on]; side = unit(C * v(1, 0, 1) + v(0, 0, .004)); out = S * v(1, 0, 1) + .5 * np.abs(S[:, 1:2]) * np.where(S[:, 1:2] > 0, np.sign(C[:, 2:3] - RIDGE) * v(0, 0, 1), side)
+    seen = (np.hypot(C[:, 0], C[:, 2] + .012) > .075) & ~((C[:, 1] < .90) & (S[:, 1] < -.6))
+    fix = even(p[t[on]], k, len(ids), body[t[on], 0], n1, unit(np.cross(v(0, 1, 0), out)) * 118, np.where(seen, 1, 1e-3), [int(np.argmin(np.linalg.norm(p[ids % len(p)] - v(0, 1.0, .12), axis=1)))])
+    near, far = np.zeros(len(p)), np.zeros(len(p)); low = ids < len(p); near[ids[low]] = far[ids[low]] = fix[low]; far[ids[~low] - len(p)] = fix[~low]
+    ids, k = np.unique(t[arms], return_inverse=True); k = k.reshape(-1, 3); f = np.sign(c[arms][:, :1]) * v(1, 0, 0) + v(0, 1, 1); S, C = s[arms] * f, c[arms] * f; l, a, z = arm(C)
+    out = S - (S @ AX)[:, None] * AX + .5 * np.abs(S @ AX)[:, None] * unit(a[:, None] * NO + z[:, None] * v(0, 0, 1)); q = fold(p[ids]); ends = [int(np.argmin(np.linalg.norm(p[ids] * v(g, 1, 1) - EL - v(0, 0, .044), axis=1))) for g in (1, -1)]
+    roll = np.zeros(len(p)); roll[ids] = even(fold(p[t[arms]]), k, len(ids), sleeve[t[arms], 0], n2, unit(np.cross(-AX, out)) * 113, np.where((l > .497) & (np.hypot(a, z) < .031), 1e-3, 1), ends)
+    y, z = p[:, 1], p[:, 2]; top_ = step(1.36, 1.42, y); over = [np.stack([body[:, 0] + near, (y - top_ * z) / T], -1), np.stack([sleeve[:, 0] + roll, sleeve[:, 1]], -1), np.stack([body[:, 0] + far, (y + top_ * z) / T], -1)]
+    return np.where(arms, 1, np.where(back, 2, 0)), over, [n1, n2, n1]
+def leg_uv(p, n, t):
     s = np.sign(p[:, 0]); a = np.arctan2(p[:, 0] - s * .098, p[:, 2]); return np.zeros(len(p), int), [np.stack([a / (2 * np.pi) * 8, p[:, 1] * 14], -1)], [8]
 def shade_top(p, n):
     y = p[:, 1]; L = arm(fold(p))[0]; k = 1 - .10 * step(.934, .926, y) * (L < .1) - .10 * step(.476, .484, L); return np.repeat((np.clip(k, 0, 1) * ao(lambda q: np.minimum(top(q), collar(q)), p, n))[:, None], 3, 1)       # ribbed hem and cuffs, a touch darker
@@ -199,7 +225,7 @@ def shade_legs(p, n):
     y, z = p[:, 1], p[:, 2]; fade = np.exp(-((y - .62) / .20) ** 2) * step(-.03, .09, z); return np.clip(np.array([.56, .58, .62]) * ((.86 + .20 * fade) * seams(p) * ao(jeans, p, n))[:, None], 0, 1)
 
 PARTS = {
-    'top': lambda: pack_part(mesh(top, (-.56, .87, -.17), (.56, 1.53, .18), .0032, 30000), 'top', top_uv, shade_top),
+    'top': lambda: pack_part(mesh(top, (-.56, .87, -.17), (.56, 1.53, .18), .0032, 30000), 'top', rib_uv, shade_top),
     'collar': lambda: pack_part(mesh(collar, (-.13, 1.39, -.13), (.13, 1.535, .16), .0016, 9000), 'top', top_uv, lambda p, n: np.repeat(ao(lambda q: np.minimum(top(q), collar(q)), p, n)[:, None], 3, 1)),
     'jeans': lambda: pack_part(mesh(jeans, (-.22, .01, -.16), (.22, 1.0, .16), .0032, 20000), 'legs', leg_uv, shade_legs),
     'shoes': lambda: pack_part(mesh(shoes, (-.20, -.005, -.14), (.20, .12, .20), .0022, 9000), 'foot', c=shade_shoes),

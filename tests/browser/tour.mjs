@@ -112,6 +112,51 @@ parts.hints = async () => {
   }
 };
 
+/** He points at the very thing he talks about, and does something when you click him. */
+parts.avatar = async () => {
+  /** What he shows now, and how far (in metres) the line of his finger misses the middle of it. */
+  const aim = (page) => page.evaluate(() => {
+    const A = window.__apt, q = A.pointsAt; if (!q) return null; const b = {}; A.guide.root.traverse((o) => { if (o.isBone) b[o.name] = o; }); const V = q.at.constructor, at = (n) => b[n].getWorldPosition(new V());
+    return { key: q.key, miss: Math.min(...['l', 'r'].map((k) => { const a = at(`${k}Idx`), d = at(`${k}Idx3`).sub(a).normalize(), way = q.at.clone().sub(a), along = way.dot(d); return along < 0 ? 9 : way.addScaledVector(d, -along).length(); })) };
+  });
+  const hands = (page) => page.evaluate(() => { const A = window.__apt, out = []; A.guide.root.traverse((o) => { if (o.isBone && /^[lr]Hand$/.test(o.name)) out.push(o.getWorldPosition(new A.camera.position.constructor()).toArray()); }); return out; });
+  for (const [w, h] of [[1366, 768], [390, 844]]) {
+    const t = await enter(w, h), { page } = t, how = `${w}×${h}`;
+    await t.jump('coop', 1); const shown = [], end = Date.now() + 16000;
+    while (Date.now() < end && shown.length < 5) { const now = await aim(page); if (now && now.key.startsWith('row:')) { if (shown.at(-1)?.key !== now.key) shown.push(now); else if (now.miss < shown.at(-1).miss) shown[shown.length - 1] = now; } await page.waitForTimeout(90); }
+    ok(shown.map((s) => s.key).join() === 'row:0,row:1,row:2,row:3,row:4', `he goes through the teams one by one (${how})`, shown.map((s) => s.key)); if (w > 700) ok(shown.every((s) => s.miss < 0.12), 'and his finger points at each of them', shown);
+    await t.jump('prologue'); await page.waitForTimeout(6500); const said = [];
+    for (let i = 0; i < 3; i++) {
+      const spot = await find(page, 'guide'); if (!spot) { ok(false, `he can be clicked (${how})`); break; } const before = await hands(page); await (w < 700 ? page.touchscreen.tap(...spot) : page.mouse.click(...spot)); await page.waitForTimeout(1000);
+      const after = await hands(page), far = Math.max(...before.map((p, k) => Math.hypot(...p.map((v, j) => v - after[k][j])))); said.push(await page.evaluate(() => document.getElementById('g-bubble').textContent)); ok(far > 0.12, `a click makes him do something: “${said.at(-1)}” (${how})`, far); await page.waitForTimeout(2300);
+    }
+    ok(new Set(said).size === said.length, 'and something else each time', said);
+    if (w > 700) { await t.jump('project:0'); await page.waitForTimeout(2500); ok((await hands(page)).every((p) => p[1] < 1.3), 'outside the picture he keeps his arms down', await hands(page)); }
+    await t.close();
+  }
+};
+
+/** His voice is off until there are recordings. Tested with a humming tone, not with a voice. */
+parts.voice = async () => {
+  const RATE = 16000, n = RATE * 4, wav = Buffer.alloc(44 + n * 2); wav.write('RIFF', 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(RATE, 24); wav.writeUInt32LE(RATE * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) { let v = 0; for (let k = 1; k < 9; k++) v += Math.sin(2 * Math.PI * 130 * k * i / RATE) / (1 + Math.abs(k - 6)); wav.writeInt16LE(Math.round(v * 5200 * Math.max(0, Math.sin(2 * Math.PI * 2.5 * i / RATE))), 44 + i * 2); }
+  for (const [w, h] of [[1366, 768], [390, 844]]) {
+    const t = await enter(w, h), { page } = t, asked = [], how = `${w}×${h}`; page.on('request', (r) => { if (r.url().includes('/voice/')) asked.push(r.url()); });
+    await page.route('**/voice/test.wav', (r) => r.fulfill({ status: 200, contentType: 'audio/wav', body: wav }));
+    await t.jump('prologue'); await page.waitForTimeout(600); await page.locator('.g-card .c-title, .g-card h2').first().click({ force: true }).catch(() => page.mouse.click(w / 2, 90)); await page.waitForTimeout(1200);
+    ok(!asked.length && await page.evaluate(() => Object.keys(window.__apt.voice.clips).length === 0), `without recordings nothing is loaded (${how})`, asked); ok(await page.evaluate(() => window.__apt.audio.on), 'the sound is on');
+    await page.evaluate(() => { window.__apt.voice.clips.study = { file: 'test.wav', lines: [[0, 'The first words of a test.'], [1.5, 'And a few more, so the line is as long as a real one can get.']] }; });
+    await t.jump('skills'); await page.waitForFunction(() => window.__apt.voice.speaking, null, { timeout: 8000 }); const seen = []; let jaw = 0, free = true;
+    while (await page.evaluate(() => window.__apt.voice.speaking)) {
+      const now = await page.evaluate(() => { const e = document.querySelector('.a-cap'), r = e?.getBoundingClientRect(), c = document.getElementById('g-card').getBoundingClientRect(); let jaw = 0; window.__apt.guide.root.traverse((o) => { if (o.morphTargetDictionary?.jaw !== undefined) jaw = Math.max(jaw, o.morphTargetInfluences[o.morphTargetDictionary.jaw]); }); return { text: e && !e.hidden ? e.textContent : '', jaw, free: !r || (r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && (r.left >= c.right || r.bottom <= c.top)) }; });
+      if (now.text && seen.at(-1) !== now.text) seen.push(now.text); jaw = Math.max(jaw, now.jaw); if (now.text) free &&= now.free; await page.waitForTimeout(60);
+    }
+    ok(seen.length === 2 && seen[0].startsWith('The first') && seen[1].startsWith('And a few'), `the captions follow the recording (${how})`, seen); ok(free, 'and stand beside the panel, inside the window'); ok(jaw > 0.2, 'his mouth moves with the sound', jaw); ok(asked.length === 1, 'the file is loaded once', asked);
+    await page.evaluate(() => { window.__apt.voice.clips.trophy = { file: 'test.wav', lines: [[0, 'Another room.']] }; }); await t.jump('coop'); await page.waitForFunction(() => window.__apt.voice.speaking, null, { timeout: 8000 }); await page.waitForTimeout(500);
+    await page.locator('#g-sound').click(); await page.waitForTimeout(200); ok(await page.evaluate(() => !window.__apt.voice.speaking && document.querySelector('.a-cap').hidden), 'the sound button silences him, and the captions go'); await t.close();
+  }
+};
+
 parts.terminal = async () => {
   const t = await enter(), { page } = t, open = async () => { await page.evaluate(() => window.__apt.terminal()); await page.locator('#term-in').waitFor(); };
   const type = async (line) => { await page.locator('#term-in').fill(line); await page.keyboard.press('Enter'); };

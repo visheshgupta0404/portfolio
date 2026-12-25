@@ -263,6 +263,8 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
 .c-img { margin: 0; }
 .c-img img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); }
 .c-img figcaption { margin-top: 6px; font-size: 13px; color: #a6afc0; }
+/* What he says in a recording */
+.a-cap { position: fixed; z-index: 5; bottom: 20px; left: 50%; translate: -50% 0; width: max-content; max-width: min(600px, 100vw - 24px); margin: 0; padding: 8px 14px; border-radius: 10px; background: rgba(8,9,16,.92); color: #fff; font: 600 16px/1.4 Inter, "Segoe UI", sans-serif; text-align: center; text-wrap: balance; pointer-events: none; } .a-cap[hidden] { display: none; }
 .g-bubble { max-width: 240px; z-index: 4; } .g-bubble.left { border-radius: 14px 14px 4px 14px; transform-origin: 100% 100%; }
 
 /* full case study */

@@ -52,7 +52,7 @@ export function soundWish(store: Pick<Storage, 'getItem' | 'setItem'> | null, sa
 }
 
 export function createTourSound() {
-  let ctx: AudioContext | null = null, master: GainNode, wall: BiquadFilterNode, stage: GainNode;
+  let ctx: AudioContext | null = null, master: GainNode, wall: BiquadFilterNode, stage: GainNode, back: GainNode;
   let decks: Deck[] = [], front = 0;
   let on = false, typing = false, nextKey = 0, lastDoor = -1e9, doorHit: Promise<AudioBuffer | null> | null = null;
   let want: RoomId | null = null, inside = 1, failedAt = -1e9;
@@ -73,7 +73,7 @@ export function createTourSound() {
     const c = given ?? new AudioContext(); ctx = c;
     master = c.createGain(); master.gain.value = 0; master.connect(c.destination);
     stage = c.createGain(); stage.gain.value = LEVEL; wall = c.createBiquadFilter(); wall.type = 'lowpass'; wall.Q.value = 0.1; wall.frequency.value = CLEAR;
-    wall.connect(stage).connect(master);
+    back = c.createGain(); wall.connect(stage).connect(back).connect(master);   // `back`: the music steps back while he talks
     // Two players take turns, both started by the visitor's own click, so a phone lets them play later too.
     const wav = new DataView(new ArrayBuffer(844)); [0x52494646, 0x57415645, 0x666d7420, 0x64617461].forEach((v, i) => wav.setUint32([0, 8, 12, 36][i], v));
     wav.setUint32(4, 836, true); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true); wav.setUint32(24, 8000, true); wav.setUint32(28, 16000, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); wav.setUint32(40, 800, true);
@@ -152,6 +152,18 @@ export function createTourSound() {
       ringing?.gain.setTargetAtTime(0, t, 0.05);   // pressed again: the last ring makes room
       const g = c.createGain(); g.gain.value = VOLUME; g.connect(c.destination); ringing = g; rings++;
       const long = chime(c, g, t); setTimeout(() => { g.disconnect(); if (ringing === g) { ringing = null; void c.suspend(); } }, long * 1000 + 300);
+    },
+    decode: (data: ArrayBuffer): Promise<AudioBuffer> => (ctx ? ctx.decodeAudioData(data) : Promise.reject(new Error('no sound yet'))),
+    /** Plays a recording of his voice (voice.ts), with the music further back. Null while the sound is off. */
+    speak(clip: AudioBuffer, done: () => void) {
+      if (!on || !ctx) return null;
+      const c = ctx, s = c.createBufferSource(), look = c.createAnalyser(), level = c.createGain(), t0 = c.currentTime + 0.05, bands = new Uint8Array(512); let over = false;
+      // Every recording equally loud, however far away the microphone was: measured without the pauses.
+      const d = clip.getChannelData(0); let sum = 0, n = 1; for (let i = 0; i < d.length; i += 7) { const p = d[i] * d[i]; if (p > 1e-4) { sum += p; n++; } } level.gain.value = Math.max(0.4, Math.min(4, 0.16 / Math.sqrt(sum / n || 1)));
+      look.fftSize = 1024; look.smoothingTimeConstant = 0.4; look.minDecibels = -90; look.maxDecibels = -20;
+      const stop = () => { if (over) return; over = true; s.onended = null; try { s.stop(); } catch { /* it had not begun */ } s.disconnect(); level.disconnect(); look.disconnect(); fade(back, 1, 0.5); done(); };
+      s.buffer = clip; s.connect(level).connect(look).connect(master); s.onended = stop; fade(back, 0.3, 0.25); s.start(t0);
+      return { get at() { return c.currentTime - t0; }, width: c.sampleRate / look.fftSize, hear() { look.getByteFrequencyData(bands); return bands; }, stop };
     },
     /** A light switch tips over. */
     flick() { if (!on || !ctx) return; const g = ctx.createGain(); g.gain.value = 2.2; g.connect(master); tap(0, g); tap(0.045, g); setTimeout(() => g.disconnect(), 400); },

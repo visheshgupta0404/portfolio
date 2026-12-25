@@ -9,6 +9,9 @@
   Cross-Origin-Resource-Policy: same-origin
 
 
+/voice/*
+  Cache-Control: public, max-age=2592000
+
 /music/*
   Cache-Control: public, max-age=2592000
 
