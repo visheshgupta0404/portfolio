@@ -1,6 +1,6 @@
-/** A small dialog with a title, a line of text and buttons (used by the smart speaker). Text only, no HTML. */
-export function openPanel(title: string, text: string, actions: { label: string; run: () => void }[]) {
-  const list = document.createElement('div'); list.className = 'a-panel-list';
+/** A small dialog with a title, a line of text and buttons (used by the smart speaker). Text only, no HTML. `above`: something to show before the buttons. */
+export function openPanel(title: string, text: string, actions: { label: string; run: () => void }[], above?: HTMLElement) {
+  const list = document.createElement('div'); list.className = 'a-panel-list'; if (above) list.append(above);
   show(title, text, list, (close) => {
     for (const a of actions) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label;

@@ -59,7 +59,7 @@ describe('/resume Essentials page', () => {
     const csp = res.headers.get('content-security-policy')!;
     expect(csp).toContain("script-src 'self'"); expect(csp).toContain("frame-ancestors 'none'"); expect(csp).not.toContain('unsafe');
     const html = await res.text();
-    expect(html).toContain('Enter the apartment');
+    expect(html).toContain('Enter the apartment'); expect(html).toContain('og:image" content="https://example.test/share.jpg"');
     expect(html).not.toMatch(/style=/);
     expect(html).not.toContain('<canvas');
   });

@@ -1,4 +1,4 @@
-import { fovOf, frameStops } from '../src/apt/fit';
+import { fovOf, frameStops, sideView } from '../src/apt/fit';
 import { describe, expect, it } from 'vitest';
 import raw from '../public/content.json';
 import { DOORS, ROOMS, WALL_H, WINDOWS, doorPoints, roomAt, route } from '../src/apt/layout';
@@ -54,7 +54,7 @@ describe('apartment layout', () => {
 describe.each([[1536, 730], [1280, 720], [1920, 1080], [1000, 600], [800, 700], [768, 1024], [820, 1180], [375, 812], [412, 915]])('camera rail in a %i x %i window', (winW, winH) => {
   const content = raw as unknown as Content;
   const acts = buildAptActs(content);
-  const rail = buildRail(frameStops(acts, winW, winH));
+  const rail = buildRail(frameStops(acts, winW, winH), sideView(winW, winH));
   const S = (x: number): Sample => rail.sample(x, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, stage: 0 });
   const H = 0.02, n = Math.floor(rail.units / H);
 
@@ -154,13 +154,14 @@ describe('rooms and tech stack', () => {
   it('every room name says what is inside', () => {
     for (const r of ROOMS) { if (r.id !== 'hall') expect(r.name).toMatch(/ ROOM$/); expect(r.sees.length).toBeGreaterThan(5); expect(r.name).not.toMatch(/LIVING|SERVER|LOUNGE|CLOSET/); }
   });
-  it('places every skill once, and only claims a project that lists it', () => {
+  it('places every skill once, and only claims what a project really shows', () => {
     expect(groupSkills(c.skills).flatMap((g) => g.tags).sort()).toEqual([...c.skills].sort());
     const p = (slug: string) => c.projects.find((x) => x.slug === slug)!;
-    expect(uses(p('syncora'), 'React')).toBe(true); expect(uses(p('roleradar'), 'SQL')).toBe(false); expect(uses(p('scholarship-keep'), 'Java')).toBe(false);
+    expect(uses(p('syncora'), 'React')).toBe(true); expect(uses(p('scholarship-keep'), 'Java')).toBe(false); expect(uses(p('syncora'), 'Java')).toBe(false);
+    expect(uses(p('roleradar'), 'SQL')).toBe(true); expect(uses(p('fixonce'), 'SQL')).toBe(false);   // RoleRadar's code is full of real queries; FixOnce has none worth claiming
   });
   it('the last stop offers the r\u00e9sum\u00e9 and every link', () => {
     const links = buildAptActs({ ...c, profile: { ...c.profile, resume: '/files/cv.pdf' } }).at(-1)!.steps[0].blocks.find((b) => b.t === 'links');
-    expect(links?.t === 'links' && links.items.map((x) => x.label)).toEqual(['Read my resume', 'Email', 'Book a meeting', 'LinkedIn', 'GitHub', 'LeetCode']);
+    expect(links?.t === 'links' && links.items.map((x) => x.label)).toEqual(['Read my resume', 'Email', 'Email me to set up a time', 'LinkedIn', 'GitHub', 'LeetCode']);
   });
 });

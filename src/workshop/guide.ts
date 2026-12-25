@@ -43,6 +43,8 @@ export function mixPose(a: Pose, b: Pose, k: number): Pose {
 
 export class Guide {
   readonly root = new Group();
+  /** They move about, so they do not count as him when you click. */
+  readonly arms: Object3D[];
   private pelvis = new Group();
   private spine = new Group();
   private head = new Group();
@@ -76,7 +78,7 @@ export class Guide {
       return p;
     };
     const lSh = limb('lSh', this.spine, 0.25, 0.52, 0.3, 0.06, shirt), rSh = limb('rSh', this.spine, -0.25, 0.52, 0.3, 0.06, shirt);
-    limb('lEl', lSh, 0, -0.3, 0.28, 0.05, skin); limb('rEl', rSh, 0, -0.3, 0.28, 0.05, skin);
+    limb('lEl', lSh, 0, -0.3, 0.28, 0.05, skin); limb('rEl', rSh, 0, -0.3, 0.28, 0.05, skin); this.arms = [lSh, rSh];
     const lHip = limb('lHip', this.pelvis, 0.1, -0.05, 0.45, 0.08, pants), rHip = limb('rHip', this.pelvis, -0.1, -0.05, 0.45, 0.08, pants);
     const lKn = limb('lKnee', lHip, 0, -0.45, 0.44, 0.065, pants), rKn = limb('rKnee', rHip, 0, -0.45, 0.44, 0.065, pants);
     for (const k of [lKn, rKn]) { const f = mesh(new BoxGeometry(0.11, 0.07, 0.26), hair, -0.44, k); f.position.z = 0.06; }

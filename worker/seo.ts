@@ -4,6 +4,19 @@ interface P { name: string; headline: string; tagline: string; location: string;
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const abs = (origin: string, path: string) => (path.startsWith('/') && !path.startsWith('//') ? origin + path : '');
 
+/** The picture people see when they share a link: a photo of the apartment with name and role (made by `npm run share`). */
+const SHARE = { path: '/share.jpg', width: 1200, height: 630, type: 'image/jpeg' };
+/** What LinkedIn, WhatsApp, Slack and others show for a shared link. */
+export function shareTags(origin: string, o: { name: string; title: string; desc: string; path: string }): string {
+  const image = origin + SHARE.path, alt = `Portfolio of ${o.name}: a 3D room with a desk and a neon name sign, and a cartoon figure waving`;
+  const meta: [string, string, string][] = [
+    ['property', 'og:type', 'profile'], ['property', 'og:site_name', o.name], ['property', 'og:title', o.title], ['property', 'og:description', o.desc], ['property', 'og:url', origin + o.path],
+    ['property', 'og:image', image], ['property', 'og:image:type', SHARE.type], ['property', 'og:image:width', String(SHARE.width)], ['property', 'og:image:height', String(SHARE.height)], ['property', 'og:image:alt', alt],
+    ['name', 'twitter:card', 'summary_large_image'], ['name', 'twitter:title', o.title], ['name', 'twitter:description', o.desc], ['name', 'twitter:image', image], ['name', 'twitter:image:alt', alt],
+  ];
+  return meta.map(([attr, key, content]) => `<meta ${attr}="${key}" content="${escapeAttr(content)}">`).join('');
+}
+
 async function profile(env: Env): Promise<P | null> {
   return env.DB.prepare('SELECT name, headline, tagline, location, photo, github, linkedin, email FROM profile WHERE id = 1').first<P>();
 }
@@ -25,19 +38,12 @@ export async function seoPage(req: Request, env: Env, page: Response): Promise<R
   };
   // JSON inside <script type="application/ld+json"> is data, never run; "<" is escaped so it can't close the tag.
   const json = JSON.stringify(ld).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
-  const meta: [string, string, string][] = [
-    ['property', 'og:type', 'profile'], ['property', 'og:title', title], ['property', 'og:description', desc],
-    ['property', 'og:url', `${origin}/`], ['name', 'twitter:card', image ? 'summary_large_image' : 'summary'],
-    ['name', 'twitter:title', title], ['name', 'twitter:description', desc],
-    ...(image ? [['property', 'og:image', image], ['name', 'twitter:image', image]] as [string, string, string][] : []),
-  ];
-  const tag = (attr: string, key: string, content: string) => `<meta ${attr}="${key}" content="${escapeAttr(content)}">`;
   const res = new HTMLRewriter()
     .on('title', { element(el) { el.setInnerContent(title); } })
     .on('meta[name="description"]', { element(el) { el.setAttribute('content', desc); } })
     .on('head', {
       element(el) {
-        el.append(`<link rel="canonical" href="${escapeAttr(origin)}/">${meta.map((m) => tag(...m)).join('')}<script type="application/ld+json">${json}</script>`, { html: true });
+        el.append(`<link rel="canonical" href="${escapeAttr(origin)}/">${shareTags(origin, { name: p.name, title, desc, path: '/' })}<script type="application/ld+json">${json}</script>`, { html: true });
       },
     })
     .transform(page);

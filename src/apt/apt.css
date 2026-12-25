@@ -1,3 +1,4 @@
+@import '../fonts.css';
 @import '../game/game.css';
 :root { --bg: #05060a; --fg: #e9edf5; --muted: #8a93a6; --soft: #c3cad8; --accent: #7cc4ff; --line: rgba(255,255,255,.1); --card: rgba(255,255,255,.03); --font: Inter, "Segoe UI", system-ui, sans-serif; }
 /* the title fills the empty side beside the front door: everything is sized from the name (--n) */
@@ -8,22 +9,59 @@
 .a-intro .g-press { margin: 0; font-size: calc(var(--n) * .288); letter-spacing: .08em; }
 .a-intro p.a-role { margin: calc(var(--n) * .106) 0 0; font-size: max(12px, calc(var(--n) * .129)); line-height: 1.41; letter-spacing: .13em; }
 .a-choose { display: flex; flex-wrap: wrap; gap: 10px; margin: calc(var(--n) * .212) 0 calc(var(--n) * .167); }
-@media (min-width: 1700px) and (min-height: 850px) { .a-choose .a-btn { padding: 15px 22px; font-size: 18px; } .a-intro > span { font-size: 16px; } }
+@media (min-width: 1700px) and (min-height: 850px) { .a-choose .a-btn { padding: 15px 22px; font-size: 18px; } .a-hint { font-size: 16px; } }
 .a-btn { display: inline-block; padding: 12px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(10,10,18,.72); color: #e8ecf4;
   font: 700 15px/1.2 Inter, "Segoe UI", sans-serif; text-decoration: none; cursor: pointer; backdrop-filter: blur(8px); }
 .a-btn.primary { background: var(--act); border-color: var(--act); color: #0b0b14; }
 .a-btn:hover, .a-btn:focus-visible { transform: translateY(-1px); border-color: #fff; }
 .a-ess { text-decoration: none; }
+.a-hint { font: 700 13px/1.5 ui-monospace, Consolas, monospace; color: #ffd34d; } .g-intro .a-hint span { font-size: inherit; }
+.a-hint button { position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: rgba(255,211,77,.45); text-underline-offset: 4px; cursor: pointer; }
+.a-hint button:hover, .a-hint button:focus-visible { color: #fff; text-decoration-color: currentColor; }
+/* An emoji makes the browser load its whole emoji font, before any script can start: it comes a moment later, still under the curtain. */
+.lit .a-bolt::before { content: '⚡'; }
+@media (scripting: none) { .a-bolt::before { content: '⚡'; } }
 .a-skip { position: fixed; top: 10px; left: 10px; z-index: 100; padding: 10px 16px; border-radius: 10px; background: #ffd34d; color: #111; font-weight: 700; text-decoration: none; transform: translateY(-160%); transition: transform .2s; }
 .a-skip:focus-visible { transform: none; }
 
+/* what can be clicked: a frame of light that breathes three times as a room settles */
+.a-spots { position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.a-spot { position: absolute; left: 0; top: 0; } .a-spot[hidden] { display: none; }
+.a-spot i { position: absolute; inset: 0; border-radius: 10px; border: 2px solid color-mix(in srgb, var(--act) 62%, #fff); box-shadow: 0 0 20px color-mix(in srgb, var(--act) 75%, transparent), inset 0 0 14px color-mix(in srgb, var(--act) 40%, transparent); opacity: 0; animation: a-spot 1.6s ease-in-out .1s 3; }
+.a-spot span { display: none; position: absolute; left: 50%; top: calc(100% + 7px); translate: -50% 0; padding: 4px 10px; border-radius: 99px; background: rgba(8,9,16,.88); border: 1px solid color-mix(in srgb, var(--act) 60%, transparent); color: #fff; font: 600 12.5px/1.3 Inter, "Segoe UI", sans-serif; white-space: nowrap; animation: a-word 5s ease-out both; }
+.a-spot.in span { top: auto; bottom: 9px; }
+@media (pointer: coarse) { .a-spot span { display: block; } }
+@keyframes a-spot { 0%, 100% { opacity: 0; transform: scale(.975); } 50% { opacity: 1; transform: none; } }
+@keyframes a-word { 0%, 100% { opacity: 0; } 8%, 88% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .a-spot i { opacity: .9; animation: none; } .a-spot span { animation: none; } }
+
+/* secrets */
+.a-secrets { color: #b7c0d1; } .a-secrets.all { border-color: #d4a531; color: #ffd98a; }
+/* a phone has no room for another button: the count sits on the corner of the menu, which has the riddles */
+.g-hud .g-btn { white-space: nowrap; } .a-badge { display: none; position: absolute; right: -9px; top: -7px; padding: 2px 5px; border: 1px solid rgba(255,255,255,.22); border-radius: 99px; background: #17121b; color: #ffd98a; font: 700 10px/1.2 ui-monospace, Consolas, monospace; }
+@media (max-width: 520px) { .g-hud .a-secrets { display: none; } #a-menu { position: relative; } .hunting .a-badge { display: block; } }
+.a-riddles { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 8px; } .a-riddles li { display: grid; gap: 2px; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,.04); border-left: 3px solid rgba(255,255,255,.18); }
+.a-riddles li.done { border-color: #d4a531; } .a-riddles strong { font-size: 13px; color: #a6afc0; } .a-riddles .done strong { color: #ffd98a; } .a-riddles span { font-size: 14.5px; line-height: 1.4; }
+dialog.a-pass { width: min(470px, 100% - 24px); text-align: center; } .a-pass canvas { display: block; width: auto; max-width: 100%; height: auto; max-height: min(62vh, 600px); margin: 0 auto 14px; border-radius: 14px; } .a-pass .c-links { justify-content: center; }
+
+/* recruiter mode: where you are on the short route, and how long is left */
+.a-route { position: fixed; z-index: 6; top: 52px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 16px; width: min(720px, 100vw - 24px); padding: 8px 10px 8px 16px; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; background: rgba(8,9,16,.92); }
+.a-route[hidden] { display: none; } .r-k { margin: 0; font: 600 12.5px/1.25 Inter, "Segoe UI", sans-serif; color: #b7c0d1; white-space: nowrap; } .r-k strong { display: block; color: #fff; }
+.r-t { font-variant-numeric: tabular-nums; } .r-legs { flex: 1; display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.r-legs li { flex: 1; min-width: 0; font: 600 12px/1.2 Inter, "Segoe UI", sans-serif; color: #8f98ab; } .r-legs li[aria-current] { color: #fff; } .r-legs li.done { color: #b7c0d1; }
+.r-legs i { display: block; height: 4px; margin-bottom: 5px; border-radius: 4px; background: rgba(255,255,255,.16); overflow: hidden; } .r-legs b { display: block; height: 100%; background: var(--act); transform: scaleX(0); transform-origin: 0 50%; } .r-legs span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 1120px) { .a-route { top: 4px; left: 66px; translate: none; width: min(720px, 100vw - 540px); padding-block: 5px; } }
+@media (min-width: 1480px) { .a-route { left: 50%; translate: -50% 0; width: min(720px, 100vw - 930px); } }
+.routed #a-pause { display: none; } .routed .g-toast { bottom: 90px; }
+@media (max-width: 620px) { .a-route { gap: 10px; padding: 7px 8px 7px 12px; } .r-legs li:not([aria-current]) span { display: none; } .r-legs li { flex: 1 1 0; } .r-legs li[aria-current] { flex: 3 1 0; } .r-k strong { display: none; } }
+
 /* mini-map */
-.a-map { position: fixed; right: 16px; top: 58px; width: 168px; padding: 7px; border-radius: 14px; background: rgba(8,9,16,.72); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(10px); z-index: 4; transition: opacity .4s; }
+.a-map { position: fixed; right: 16px; top: 58px; width: 236px; padding: 7px; border-radius: 14px; background: rgba(8,9,16,.72); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(10px); z-index: 4; transition: opacity .4s; }
 .at-door .a-map, .at-stop .a-map { opacity: 0; pointer-events: none; }
 .a-map svg { display: block; width: 100%; height: auto; }
 .a-room { cursor: pointer; outline: none; }
 .a-room rect { fill: rgba(255,255,255,.04); stroke: rgba(255,255,255,.22); stroke-width: 1; transition: fill .3s; }
-.a-room text { fill: #9aa3b5; font: 700 9px ui-monospace, Consolas, monospace; letter-spacing: .06em; pointer-events: none; }
+.a-room text { fill: #c3cad8; font: 600 11px Inter, "Segoe UI", sans-serif; pointer-events: none; }
 .a-room .a-tick { fill: #4ade80; font-size: 10px; opacity: 0; }
 .a-room.seen .a-tick { opacity: 1; }
 .a-room.here rect { fill: color-mix(in srgb, var(--act) 30%, transparent); stroke: var(--act); }
@@ -72,7 +110,8 @@ dialog.term[open] { display: flex; }
 .term-line { display: flex; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
 .term-prompt { color: var(--act); white-space: nowrap; }
 .term-in { flex: 1; background: none; border: 0; color: var(--fg); font: inherit; outline: none; }
-@media (max-width: 760px) { .a-map { display: none; } .a-ess-t { display: none; } }
+@media (max-width: 760px) { .a-ess-t { display: none; } }
+@media (max-width: 760px), (max-height: 480px) { .a-map { display: none; } }
 #g-gl.pixel { image-rendering: pixelated; }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .a-nojs { position: fixed; inset: auto 0 40% 0; text-align: center; color: #e8ecf4; font: 16px Inter, sans-serif; }
@@ -93,8 +132,8 @@ dialog.term[open] { display: flex; }
 :focus-visible { outline: 2px solid var(--act); outline-offset: 3px; }
 
 /* the buttons arrive once the lamp at the front door is on */
-.a-choose, .a-intro > span, .g-hud { transition: opacity .8s ease 1.15s, visibility 0s 1.15s; }
-.opening .a-choose, .opening .a-intro > span, .opening .g-hud { opacity: 0; visibility: hidden; transition: none; }
+.a-choose, .a-hint, .g-hud { transition: opacity .8s ease 1.15s, visibility 0s 1.15s; }
+.opening .a-choose, .opening .a-hint, .opening .g-hud { opacity: 0; visibility: hidden; transition: none; }
 .g-intro { transition: opacity .7s var(--ease-out), transform .7s var(--ease-out); }
 
 /* speech bubble pops from its tail */
@@ -126,6 +165,7 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
 .a-boot.still .a-boot-foot, .a-boot.gone .a-boot-foot { opacity: 0; }
 .a-boot-foot p { margin: 0; flex: 1; min-width: max-content; } .a-boot-foot b { margin-left: 10px; color: #ffd34d; }
 .a-boot-link { padding: 4px 0; border: 0; background: none; color: #b9a8ff; font: inherit; text-decoration: none; cursor: pointer; } .a-boot-link:hover, .a-boot-link:focus-visible { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.a-boot-link[hidden] { display: none; } .a-boot-link.come { padding: 5px 14px; border-radius: 99px; background: #ffd34d; color: #191007; } .a-boot-link.come:hover, .a-boot-link.come:focus-visible { background: #ffe07f; color: #191007; text-decoration: none; }
 .a-boot-sound { padding: 5px 14px; border: 1px solid #ffd34d; border-radius: 99px; color: #ffd34d; } .a-boot-sound[hidden] { display: none; } .a-boot-sound.done { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .6s; }
 .a-boot-bar { flex: 0 0 100%; height: 3px; border-radius: 3px; background: rgba(255,255,255,.13); overflow: hidden; }
 .a-boot-bar span { display: block; height: 100%; background: linear-gradient(90deg, #8b5cf6, #ff4fd8); transform-origin: 0 50%; transform: scaleX(0); transition: transform .6s ease-out; }
@@ -134,16 +174,18 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
 .a-boot-me { position: absolute; right: 8px; bottom: -14px; width: min(48.4vw, 82vh); height: auto; }
 /* the wall outside is dark for a moment, then its lamp comes on */
 .a-night { position: fixed; inset: 0; background: #080504; opacity: 0; pointer-events: none; transition: opacity 1s ease .45s; } .opening .a-night { opacity: .78; transition: none; }
-@media (max-width: 760px), (max-aspect-ratio: 6/5) { .a-boot { font-size: 13px; } .a-boot-foot { padding: 60px 20px 22px; gap: 6px 18px; } .a-boot-foot p { flex-basis: 100%; } .a-boot-link { padding: 8px 0; } .a-boot-foot #a-boot-go { margin-left: auto; } .a-boot-sound { padding: 7px 14px; } .a-boot-me { right: 50%; transform: translateX(50%); width: min(104vw, 62vh); } }
-@media (prefers-reduced-motion: reduce) { .a-boot, .a-film, .a-boot-foot, .a-night, .a-choose, .a-intro > span, .g-hud { transition: none; } }
+@media (max-aspect-ratio: 6/5) { .a-boot { font-size: 13px; } .a-boot-foot { padding: 60px 20px 22px; gap: 6px 18px; } .a-boot-foot p { flex-basis: 100%; } .a-boot-link { padding: 8px 0; } .a-boot-foot #a-boot-go { margin-left: auto; } .a-boot-sound { padding: 7px 14px; } .a-boot-me { right: 50%; transform: translateX(50%); width: min(104vw, 62vh); } }
+@media (prefers-reduced-motion: reduce) { .a-boot, .a-film, .a-boot-foot, .a-night, .a-choose, .a-hint, .g-hud { transition: none; } }
 
 /* ---------- the tour ---------- */
 .a-gap { flex: 1; }
 .a-btn small { font-weight: 600; opacity: .7; margin-left: 6px; }
-.g-hud { padding-block: 10px; }
+.g-hud { padding-block: 10px; pointer-events: none; background: linear-gradient(rgba(5,6,10,.5), transparent); } .g-hud > * { pointer-events: auto; }
 /* where you are walking to */
 .g-title { inset: auto auto 7vh clamp(16px, 4vw, 56px); display: block; text-align: left; background: none; transform: translateY(14px); transition: opacity .45s var(--ease-out), transform .6s var(--ease-out); text-shadow: 0 2px 18px rgba(0,0,0,.75); }
 .g-title.on { transform: none; }
+/* a soft shadow behind the words: rooms can be bright just there */
+.g-title::before { content: ''; position: absolute; z-index: -1; inset: -90px -150px -14vh -80px; background: radial-gradient(ellipse 62% 66% at 32% 56%, rgba(4,5,10,.8), rgba(4,5,10,.46) 48%, transparent 100%); }
 .g-title p { margin: 0; }
 .t-k { font-size: 14px; color: #c9d0dd; }
 .t-room { font-size: clamp(30px, 4.4vw, 54px); font-weight: 800; line-height: 1.08; letter-spacing: -.02em; }
@@ -154,8 +196,9 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
   padding: 18px 20px; border: 1px solid rgba(255,255,255,.1); background: rgba(9,11,18,.965); backdrop-filter: none; box-shadow: 0 20px 60px rgba(0,0,0,.45); transform: translateY(18px); transition: opacity .4s var(--ease-out), transform .55s var(--ease-out); pointer-events: none; z-index: 5; }
 .g-card.on { pointer-events: auto; }
 .c-eyebrow { margin: 0; font-size: 13px; color: #a6afc0; }
-.c-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; }
-.c-switch { display: flex; gap: 3px; }
+/* The last row of the panel. The panel is anchored to the bottom, so these buttons stay put whatever is above them. */
+.c-bar { display: flex; align-items: center; gap: 14px; min-height: 28px; margin-top: 12px; }
+.c-switch { display: flex; flex: none; gap: 3px; }
 .c-switch button { min-width: 26px; height: 26px; padding: 0 7px; border: 0; border-radius: 7px; background: rgba(255,255,255,.08); color: #c3cad8; font: 700 12.5px/1 Inter, "Segoe UI", sans-serif; cursor: pointer; transition: background-color .2s, color .2s; }
 .c-switch button:hover { background: rgba(255,255,255,.2); color: #fff; }
 .c-switch button[aria-current] { background: var(--act); color: #0b0d14; cursor: default; }
@@ -177,8 +220,9 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
 .c-pane { grid-area: 1 / 1; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; opacity: 0; transform: translateX(22px); transition: opacity .28s, transform .45s var(--ease-out); visibility: hidden; }
 .c-pane.past { transform: translateX(-22px); }
 .c-pane.on { opacity: 1; transform: none; visibility: visible; transition-delay: .08s; }
+.c-pane.more { mask-image: linear-gradient(#000 calc(100% - 34px), transparent); }   /* there is more below */
 .c-p, .c-ul { margin: 0; font-size: 15px; line-height: 1.5; color: #dbe0ea; }
-.g-card .c-pane > * + * { margin-top: 11px; }
+.g-card .c-pane > * + * { margin-top: 11px; } .g-card .c-pane > .c-end { display: block; height: 0; margin: 0; }
 .c-ul { padding-left: 18px; }
 .c-ul li + li { margin-top: 6px; }
 .c-flow { list-style: none; margin: 0; padding: 0; counter-reset: f; }
@@ -187,9 +231,9 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
 .c-flow li:not(:last-child)::after { content: ''; position: absolute; left: 6px; top: 13px; bottom: -4px; width: 1px; background: color-mix(in srgb, var(--act) 60%, transparent); }
 .c-flow li:last-child { padding-bottom: 0; }
 .c-flow strong { color: #fff; }
-.c-stats { margin: 0; display: grid; gap: 8px; }
-.c-stats div { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: baseline; }
-.c-stats dt { font-size: 23px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; white-space: nowrap; }
+.c-stats { margin: 0; display: grid; grid-template-columns: fit-content(46%) 1fr; gap: 8px 14px; }
+.c-stats div { display: grid; grid-column: 1 / -1; grid-template-columns: 92px 1fr; grid-template-columns: subgrid; align-items: baseline; }
+.c-stats dt { font-size: 23px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; min-width: 56px; }
 .c-stats dd { margin: 0; font-size: 14px; line-height: 1.35; color: #cdd4e0; }
 .c-groups { display: grid; gap: 9px; }
 .c-groups > div { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: baseline; font-size: 13.5px; }
@@ -200,10 +244,11 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
 .c-pairs.tall li { grid-template-columns: 1fr; gap: 1px; }
 .c-pairs span { color: #b7c0d1; }
 .c-a { color: #fff; font-weight: 700; text-underline-offset: 3px; }
+.c-to { position: relative; justify-self: start; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-color: rgba(255,255,255,.35); cursor: pointer; } .c-to:hover { text-decoration-color: currentColor; }
 .c-heat svg { display: block; width: 100%; height: auto; }
 .c-heat text { fill: #a6afc0; font: 500 7px Inter, "Segoe UI", sans-serif; }
 .h0 { fill: #1f2835; } .h1 { fill: #0e5a31; } .h2 { fill: #148a45; } .h3 { fill: #2fbf5f; } .h4 { fill: #5cf08a; }
-.c-next { align-self: flex-start; margin-top: 12px; padding: 4px 0; border: 0; background: none; color: #b7c0d1; font: 500 13.5px/1.3 Inter, "Segoe UI", sans-serif; text-align: left; cursor: pointer; }
+.c-next { min-width: 0; padding: 4px 0; border: 0; background: none; color: #b7c0d1; font: 500 13.5px/1.3 Inter, "Segoe UI", sans-serif; text-align: left; cursor: pointer; }
 .c-next::after { content: '\2192'; margin-left: 7px; color: var(--act); }
 .c-next:hover { color: #fff; }
 .c-next.home { padding: 9px 15px; border: 1px solid var(--act); border-radius: 9px; color: #f0f3f9; font-weight: 600; transition: background-color .2s; }
@@ -218,7 +263,9 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
 .c-img { margin: 0; }
 .c-img img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); }
 .c-img figcaption { margin-top: 6px; font-size: 13px; color: #a6afc0; }
-.g-bubble { max-width: 240px; z-index: 4; }
+/* What he says in a recording */
+.a-cap { position: fixed; z-index: 5; bottom: 20px; left: 50%; translate: -50% 0; width: max-content; max-width: min(600px, 100vw - 24px); margin: 0; padding: 8px 14px; border-radius: 10px; background: rgba(8,9,16,.92); color: #fff; font: 600 16px/1.4 Inter, "Segoe UI", sans-serif; text-align: center; text-wrap: balance; pointer-events: none; } .a-cap[hidden] { display: none; }
+.g-bubble { max-width: 240px; z-index: 4; } .g-bubble.left { border-radius: 14px 14px 4px 14px; transform-origin: 100% 100%; }
 
 /* full case study */
 dialog.a-case { width: min(820px, 100% - 24px); max-height: calc(100vh - 24px); margin: auto; padding: 0; border: 1px solid rgba(255,255,255,.12); border-radius: 18px; background: #0b0d14; color: #e8ecf4; overflow-y: auto; }
@@ -234,14 +281,32 @@ dialog.a-case[open] { animation: a-pop .35s var(--ease-out); }
 .a-case .c-p, .a-case .c-ul { font-size: 16px; line-height: 1.6; max-width: 66ch; }
 .a-case .c-flow li { grid-template-columns: 130px 1fr; font-size: 15.5px; padding-bottom: 14px; }
 .a-case .c-stats { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-.a-case .c-stats div { grid-template-columns: 1fr; gap: 4px; }
+.a-case .c-stats div { grid-column: auto; grid-template-columns: 1fr; gap: 4px; }
 .a-case .c-stats dt { font-size: 32px; }
 
 /* cut between far rooms */
 .a-dip { position: fixed; inset: 0; z-index: 3; background: #040408; opacity: 0; pointer-events: none; transition: opacity .26s ease; }
 .a-dip.on { opacity: 1; }
+/* the simulated outage: takes the place of the text while it lasts, with the buttons always in the same spot */
+.c-break { border-color: #ff6b5e; } .c-break::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #ff5447; }
+.g-card.a-out { height: 432px; border-color: rgba(255,107,94,.55); outline: none; } .a-out.good { border-color: rgba(94,224,160,.5); }
+.o-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .o-chip { margin: 0; padding: 3px 9px; border-radius: 6px; background: #ffd38a; color: #221503; font: 700 12px/1.3 Inter, "Segoe UI", sans-serif; }
+.o-t { font: 600 13.5px/1.3 Inter, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; color: #ffb4aa; } .good .o-t { color: #a6afc0; } .a-out .c-title { margin-top: 8px; }
+.o-steps { display: flex; gap: 4px; margin: 12px 0 0; padding: 0; list-style: none; font: 600 12.5px/1.2 Inter, "Segoe UI", sans-serif; color: #97a0b2; } .o-steps li { flex: 1 1 auto; min-width: 0; } .o-steps i { display: block; height: 3px; margin-bottom: 7px; background: rgba(255,255,255,.16); transition: background-color .3s; }
+.o-steps .done i { background: #5ee0a0; } .o-steps .done { color: #b7c0d1; } .o-steps [aria-current] { color: #fff; } .o-steps [aria-current] i { background: #ff8a7a; }
+.o-say { margin: 12px 0 0; min-height: 3em; font-size: 15px; line-height: 1.45; color: #e6eaf2; }
+.g-card > .o-box { flex: 1 1 0; min-height: 0; margin-top: 8px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; }
+.o-fix { padding: 10px 13px; border-radius: 10px; background: rgba(255,255,255,.08); font-size: 13.5px; line-height: 1.4; color: #c3cad8; } .o-fix p { margin: 0; font-size: 12.5px; } .o-fix strong { display: block; margin: 1px 0 2px; font-size: 16px; line-height: 1.3; color: #fff; } .o-fix.ok { background: rgba(94,224,160,.14); }
+.o-tries { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.35; color: #c3cad8; } .o-tries li { display: flex; gap: 8px; } .o-tries i { flex: none; width: 13px; font-style: normal; font-weight: 700; color: #ff8a7a; } .o-tries .good i { color: #5ee0a0; } .o-tries strong { font-weight: 600; }
+.o-vs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; } .o-vs.one { grid-template-columns: 1fr; } .o-vs div { padding: 9px 13px; border-radius: 10px; background: rgba(255,255,255,.08); } .o-vs div:last-child { background: rgba(94,224,160,.14); } .o-vs dt { font-size: 12.5px; color: #b7c0d1; } .o-vs dd { margin: 0; font-size: 13px; line-height: 1.35; color: #d5dbe6; } .o-vs dd strong { display: block; font-size: 25px; line-height: 1.2; color: #fff; }
+.o-foot { margin-top: 12px; } .o-foot .c-btn { min-height: 40px; } .o-out { margin-left: auto; } .o-foot [aria-disabled="true"] { opacity: .45; cursor: default; } .o-foot .primary.ask { background: #5ee0a0; border-color: #5ee0a0; }
 
-@media (max-width: 760px), (max-aspect-ratio: 6/5) {
+/* Only said when it takes a moment: most rooms are ready long before you get there. */
+.a-dip::after { content: "Switching on the lights: " attr(data-room); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 90vw; text-align: center; color: #ffd34d; font: 600 15px/1.4 ui-monospace, Consolas, monospace; opacity: 0; }
+.a-dip.on::after { opacity: 1; transition: opacity .3s ease .5s; }
+.a-dip.lost { z-index: 45; } .a-dip.lost::after { content: "The picture was lost. Switching the lights back on…"; transition-delay: 0s; }
+
+@media (max-aspect-ratio: 6/5) {
   .g-card { left: 8px; right: 8px; width: auto; min-width: 0; bottom: 10px; max-height: 50vh; max-height: 50svh; padding: 14px 16px; max-width: 680px; margin-inline: auto; }
   .c-title { font-size: 21px; }
   .c-tab { font-size: 12px; }
@@ -251,9 +316,10 @@ dialog.a-case[open] { animation: a-pop .35s var(--ease-out); }
   .a-intro { top: 11vh; height: auto; padding-top: 0; } .a-intro h1 { order: 1; font-size: clamp(38px, 12.6vw, 92px); line-height: 1; } .a-intro h1 b { display: inline; } .a-line { display: none; } .a-intro > * { order: 2; } .a-intro .g-press { order: 0; margin: 0 0 8px; font-size: 18px; letter-spacing: .1em; } .a-intro p.a-role { margin: 12px 0 22px; font-size: 13px; line-height: 1.55; letter-spacing: .14em; } .a-choose { margin: 0 0 18px; }
   .a-intro::before { content: ''; position: fixed; inset: 0 0 auto; height: 46vh; z-index: -1; background: linear-gradient(rgba(5,6,10,.92) 62%, transparent); pointer-events: none; }
   .a-intro .a-btn { padding-inline: 14px; }
+  .g-card.a-out { height: min(422px, 50vh); height: min(422px, 50svh); } .o-foot { gap: 6px; } .o-foot .c-btn { padding-inline: 11px; } .o-say { font-size: 14.5px; margin-top: 10px; } .o-foot { margin-top: 9px; }
   .c-chip { font-size: 12.5px; gap: 5px; padding-right: 7px; } .c-chips { gap: 4px; } .c-groups { gap: 7px; }
 }
-@media (min-width: 761px) and (max-height: 620px) and (min-aspect-ratio: 6/5) {
+@media (max-height: 620px) and (min-aspect-ratio: 6/5) {
   .c-title { font-size: 22px; } .c-p, .c-ul { font-size: 14.5px; line-height: 1.45; } .g-card { padding: 14px 18px; } .c-tabs { margin-top: 9px; } .c-foot { margin-top: 11px; }
   .c-flow li { padding-bottom: 7px; }
 }
@@ -275,4 +341,35 @@ dialog.a-pic::backdrop { background: rgba(3,5,10,.8); }
 dialog.a-pic.page { width: min(1000px, 100% - 16px); }
 .c-zoom { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; } .c-zoom img { display: block; }
 @media (prefers-reduced-motion: reduce) { .a-sharp, .a-sharp.on, .a-links, .a-links.on { transition: none; } .a-btn.wait { animation: none; } }
-@media (max-width: 760px) and (max-height: 700px) { .a-intro > span { display: none; } }
+/* upright: the hint moves to the bottom edge, below the door mat */
+@media (max-aspect-ratio: 6/5) { .a-hint { position: fixed; left: 0; right: 0; bottom: max(5px, env(safe-area-inset-bottom)); text-align: center; font-size: 12px; line-height: 1.3; } .a-intro.gone { transform: none; } }
+
+/* ---------- small windows ---------- */
+/* a narrow panel: one tap to every project, then an arrow to the next step (its name stays for screen readers) */
+.g-card { container-type: inline-size; }
+@container (max-width: 385px) {
+  .c-foot:has(.c-break) .c-logo, .c-break::before { display: none; } .c-foot:has(.c-break) .c-btn { padding-inline: 11px; }
+  .c-switch { flex: 1; } .c-switch button { flex: 1 1 0; }
+  .c-switch + .c-next { flex: none; width: 44px; font-size: 0; text-align: center; } .c-switch + .c-next::after { margin: 0; font-size: 20px; }
+}
+/* a phone held sideways: panel beside the picture, as low as possible */
+@media (max-width: 760px) and (min-aspect-ratio: 6/5) {
+  .g-card { min-width: 300px; } .g-card .c-tab { font-size: 11px; white-space: nowrap; } .g-card .c-tech, .c-switch + .c-next { display: none; } .g-card .c-stats dt { font-size: 19px; }
+}
+@media (max-width: 900px) and (min-aspect-ratio: 6/5) { .a-choose .a-btn { padding: 11px 12px; font-size: 13.5px; } .a-choose .a-btn small { margin-left: 3px; } }
+@media (max-height: 480px) and (min-aspect-ratio: 6/5) {
+  .g-card { bottom: 8px; max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px); padding: 11px 16px; } .g-card .c-eyebrow { display: none; }
+  .g-card .c-title { margin: 0; font-size: 20px; } .g-card .c-sub { margin-top: 1px; font-size: 13.5px; } .g-card .c-tabs { margin-top: 8px; } .g-card .c-tab { padding: 5px 0 4px; }
+  .g-bubble { max-width: none; padding: 7px 12px; border-radius: 10px; font-size: 12.5px; white-space: nowrap; }
+  .g-card .c-panes, .g-card .c-foot, .g-card .c-bar { margin-top: 8px; } .g-card .c-p, .g-card .c-ul { font-size: 14px; line-height: 1.42; }
+  .a-out .o-steps { margin-top: 7px; } .a-out .o-steps i { margin-bottom: 4px; } .a-out .c-title { margin-top: 2px; } .a-out .o-say { margin-top: 7px; min-height: 0; font-size: 13.5px; } .o-fix { padding: 6px 11px; } .o-foot { margin-top: 7px; }
+}
+/* fingers: at least 44 × 44 px to hit. Most things keep their look and get a larger area around them that nobody sees. */
+@media (pointer: coarse) {
+  .g-btn, .c-btn, .c-tab, .c-a, .a-boot-link, .c-switch button, .term-bar .deep-close { position: relative; }
+  .g-btn::after, .c-btn::after, .c-tab::after, .c-a::after, .a-boot-link::after, .c-switch button::after, .deep-close::after, .a-panel-x::after, .a-hint button::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+  .g-hud { gap: 12px; } .g-btn { min-width: 38px; padding-block: 10px; }
+  .c-switch { gap: 4px; } .c-switch button { min-width: 40px; height: 40px; padding: 0 4px; }
+  .c-btn { min-height: 38px; } .c-next { position: relative; padding-block: 14px; margin-block: -9px; } .c-switch + .c-next { margin-block: -2px; } .c-next.home { min-height: 44px; margin-block: 0; } .g-card .c-foot + .c-bar { margin-top: 12px; }
+  .a-panel-list button, .game-chip, .btn, .a-skip, .a-choose .a-btn, .a-fail .a-btn { min-height: 44px; }
+}

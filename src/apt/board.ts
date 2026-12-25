@@ -1,19 +1,22 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
 import type { GithubStats } from '../data/types';
 import { calendarStats, monthLabels } from '../data/calendar';
-import { CPU } from '../game/paint';
+import { thousands } from '../data/words';
+import { CPU, paint } from '../game/paint';
 
 const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
 export const SHADES = ['#1b2430', '#0e5a31', '#148a45', '#2fbf5f', '#5cf08a'];
 
-/** The GitHub room's wall: the real contribution graph, drawn once when the data arrives. */
+/** The GitHub room's wall: the real contribution graph. Painted when its room is prepared, and again only if the data comes later than that. */
 export function createGithubBoard() {
   const W = 2048, H = 1152, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d', CPU)!;
   const texture = new CanvasTexture(c); texture.colorSpace = SRGBColorSpace; texture.anisotropy = 16;
   texture.minFilter = LinearMipmapLinearFilter; texture.magFilter = LinearFilter;
   const text = (s: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = 'left') => { g.font = `${font} ${FONT}`; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); };
-  const draw = (d: GithubStats | null, failed = false) => {
+  let d: GithubStats | null = null, failed = false, shown = false;
+  const paintAll = () => {
+    shown = true;
     g.fillStyle = '#0a1017'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#34d36a'; g.beginPath(); g.arc(96, 104, 16, 0, 7); g.fill();
     text(`GitHub${d ? ` · ${d.user}` : ''}`, 132, 122, '700 54px', '#c9d6e6');
@@ -23,8 +26,8 @@ export function createGithubBoard() {
       texture.needsUpdate = true; return;
     }
     const s = calendarStats(cal);
-    text(s.total.toLocaleString('en'), 78, 330, '800 190px', '#ffffff');
-    const w0 = g.measureText(s.total.toLocaleString('en')).width;
+    text(thousands(s.total), 78, 330, '800 190px', '#ffffff');
+    const w0 = g.measureText(thousands(s.total)).width;
     text('contributions', 110 + w0, 262, '700 58px', '#ffffff'); text('in the last year', 110 + w0, 330, '500 58px', '#a9b8ca');
     const cols = Math.ceil(cal.counts.length / 7), P = (W - 160) / cols, S = P * 0.84, X = 80, Y = 500;
     for (const m of monthLabels(cal)) text(m.name, X + m.week * P, Y - 26, '600 40px', '#a9b8ca');
@@ -40,6 +43,6 @@ export function createGithubBoard() {
     });
     texture.needsUpdate = true;
   };
-  draw(null);
-  return { texture, draw };
+  paint(c, paintAll);
+  return { texture, draw(now: GithubStats | null, off = false) { d = now; failed = off; if (shown) paintAll(); } };
 }

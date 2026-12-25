@@ -1,5 +1,5 @@
 import type { CanvasTexture } from 'three';
-import { paintNow } from '../game/paint';
+import { CPU, isHelper, onPage, paintNow } from '../game/paint';
 
 /** Logo pictures for drawing into textures. Each file loads once. */
 const cache = new Map<string, Promise<HTMLImageElement | null>>();
@@ -12,8 +12,9 @@ const load = (src: string) => {
 export const loadIcons = (list: (string | null)[]) => Promise.all([...new Set(list)].map((s) => (s ? load(s) : null)));
 /** Draws a logo into a texture as soon as it is there, fitted inside a square of `size` around (x, y). */
 export function drawLogo(t: CanvasTexture, src: string, x: number, y: number, size: number, clear?: (g: CanvasRenderingContext2D) => void) {
+  onPage(t); if (isHelper()) return;
   void load(src).then((i) => {
-    const g = i && (t.image as HTMLCanvasElement).getContext('2d');
+    const g = i && (t.image as HTMLCanvasElement).getContext('2d', CPU);
     if (!i || !g) return;
     paintNow(t);   // the logo goes on top
     clear?.(g);

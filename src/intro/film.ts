@@ -1,9 +1,11 @@
 import {
-  AdditiveBlending, ACESFilmicToneMapping, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Quaternion, RepeatWrapping, Scene, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace,
+  AdditiveBlending, ACESFilmicToneMapping, CanvasTexture, Color, CylinderGeometry, DirectionalLight, Fog, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, RepeatWrapping, Scene, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace,
   Vector3, WebGLRenderer, type Material,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { lightFrom } from '../apt/light';
+import { programsFor } from '../apt/programs';
 import type { FilmSetup } from './types';
 
 /**
@@ -32,7 +34,7 @@ const lex = (s: string): [string, string][] => [...s.matchAll(TOKEN)].map((m) =>
 const PW = 1280, PH = 720, PX = 190, PY = 214, PS = 30, PLH = 50, NL = 2, FOV = 32, SW = 3.1, SH = SW * PH / PW, OPEN = -0.24, CELL = 5, ROW = 9;
 
 export class Film {
-  private gl: WebGLRenderer | null; private g: G; private dead = false;
+  private gl: WebGLRenderer | null; private g: G; private dead = false; private shaded = false;
   private vw = 1; private vh = 1; private unit = 1; private px = 1;   // the window in film units, and how large a unit is (CSS px, canvas px)
   private line: string; private page: string[]; private chars: number; private focus: [number, number];
   private stage: { s: Scene; c: PerspectiveCamera; at(t: number): void } | null = null;
@@ -118,8 +120,17 @@ export class Film {
     }
     this.art = art; this.near = near;
   }
+  /** The graphics driver prepares the programs side by side, while the still pictures are made. `hurry`: nobody is waiting for the film any more. */
+  async ready(hurry: () => boolean) {
+    const gl = this.gl, st = this.stage; if (!gl || !st) return; let made = false;
+    programsFor(gl, st.s, st.c, st.s, null).finally(() => { made = true; });
+    while (!made && !hurry() && !this.dead) { this.prepare(6); await new Promise((done) => setTimeout(done, 4)); }
+    if (made && !hurry() && this.gl) for (const t of [0, 2.9]) { st.at(t); gl.render(st.s, st.c); }   // shapes and pictures are on the graphics card before the first frame
+  }
   /** How long the keys are heard: until the last letter, or until the camera is inside the screen. */
   get typingMs() { return 1000 * Math.min(this.chars / TYPED, 4.3 - T_TYPING); }
+  /** Only the picture it ends with, for whoever does not want to wait. */
+  last() { if (!this.full) this.work?.next(); }
   /** Prepares pictures for up to `ms`; true when all are there. */
   prepare(ms: number): boolean {
     const until = performance.now() + ms;
@@ -173,9 +184,11 @@ export class Film {
     const { g, vw, vh } = this, z = this.z0 * Math.pow(this.z1 / this.z0, soft(t, 3.1, 4.7));
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     if (t >= T_STILL && this.full) { g.drawImage(this.full, 0, 0); this.close(); return; }
+    const desk = t < 4.5 && z < 1 && this.stage && this.gl;   // the laptop on the desk: only the dark corners lie over it, and they stay as they are
+    if (desk && this.shaded) { this.stage!.at(t); this.gl!.render(this.stage!.s, this.stage!.c); return; }
     g.clearRect(0, 0, this.cv.width, this.cv.height); g.setTransform(this.px, 0, 0, this.px, 0, 0);
     if (t < 4.75) {
-      if (z < 1 && this.stage && this.gl) { this.stage.at(t); this.gl.render(this.stage.s, this.stage.c); g.drawImage(this.shade, 0, 0, vw, vh); }
+      if (z < 1 && this.stage && this.gl) { this.stage.at(t); this.gl.render(this.stage.s, this.stage.c); g.drawImage(this.shade, 0, 0, vw, vh); this.shaded = !!desk; }
       else {
         const k = (1 / z - 1 / this.z1) / (1 - 1 / this.z1), lx = PX + this.adv * (this.focus[0] + this.focus[1]) / 2, ly = PY + NL * PLH - 2.7 * this.zw / (this.cover * this.z1);
         g.save(); g.translate(vw / 2, vh / 2); g.scale(z * this.cover, z * this.cover); g.translate(-mix(lx, PW / 2, k), -mix(ly, PH / 2, k)); this.code(g, soft(t, 4.0, 4.65)); g.restore();
@@ -193,13 +206,11 @@ export class Film {
   // ---------- the desk, the lamp and the laptop ----------
   private build() {
     const V = (x: number, y: number, z: number) => new Vector3(x, y, z), tx = (c: OffscreenCanvas) => { const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 16; return t; }, std = (o: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ roughness: 0.8, ...o });
-    const gl = this.gl = new WebGLRenderer({ canvas: this.glCanvas, antialias: true, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = PCFShadowMap; gl.toneMapping = ACESFilmicToneMapping; gl.debug.checkShaderErrors = import.meta.env.DEV;
+    const gl = this.gl = new WebGLRenderer({ canvas: this.glCanvas, antialias: true, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = PCFShadowMap; gl.shadowMap.autoUpdate = false; gl.toneMapping = ACESFilmicToneMapping; gl.debug.checkShaderErrors = import.meta.env.DEV;
     gl.setSize(this.cv.width, this.cv.height, false);
     const far = (1 / 2.1) / this.z0, s = new Scene(), c = new PerspectiveCamera(FOV, this.vw / this.vh, 0.05, 100); s.background = new Color(DEEP); s.fog = new Fog(DEEP, 11 * far, 26 * far);
-    // what the metal reflects: a window, a wall, a warm ceiling
-    const es = new Scene(), em = (k: number, x: number, y: number, z: number, w: number, h: number) => { const o = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(k * 1.08, k * 0.94, k * 0.8), side: DoubleSide })); o.position.set(x, y, z); o.lookAt(0, 0, 0); es.add(o); };
-    es.background = new Color('#0a0b0e'); em(7, 0, 7, 1, 8, 3); em(4.5, -8, 3, 1, 1.4, 6); em(3, 8, 3.5, -2, 1, 6); em(1.2, 0, 3, 9, 7, 2);
-    const pm = new PMREMGenerator(gl); s.environment = pm.fromScene(es, 0.03).texture; s.environmentIntensity = 1.15; pm.dispose();
+    if (this.o.light) s.environment = lightFrom(this.o.light, gl);   // what the metal reflects: a window, a wall, a warm ceiling (scripts/light/scenes.ts)
+    s.environmentIntensity = 1.15;
     const key = new DirectionalLight('#ffe6c8', 1.35); key.position.set(-3.5, 6.5, 3.5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 5; key.shadow.normalBias = 0.02; Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, far: 16 }); s.add(key);
     const rim = new DirectionalLight('#ffc890', 0.9); rim.position.set(4, 3, -5); s.add(rim); const spill = new PointLight('#dfe2ea', 0, 5, 1.5); s.add(spill);
 
@@ -245,11 +256,11 @@ export class Film {
     };
     const from = V(3.6 * Math.min(1, far > 1.5 ? 0.7 : 1), 1.5, 6.2).multiplyScalar(far), low = V(0, 0.55, 0), p = V(0, 0, 0), l = V(0, 0, 0), front = V(0, 0, 0);
     const at = (t: number) => {
+      gl.shadowMap.needsUpdate = t < 1.8;   // until the lid is open; after that no shadow moves
       const w = soft(t, 0.1, 0.9); bulb.color.copy(on).multiplyScalar(0.06 + 0.94 * w); wide.opacity = 0.5 * w; hot.opacity = 0.7 * w; lamp.intensity = 7 * w; s.environmentIntensity = mix(0.5, 1.15, w); key.intensity = mix(0.4, 1.35, w);
       lid.rotation.x = mix(1.5, OPEN, soft(t, 0.1, 1.7)); type((t - T_TYPING) * TYPED); screen.uniforms.lit.value = soft(t, 0.7, 1.4); spill.intensity = 1.1 * screen.uniforms.lit.value;
       const k = soft(t, 0, 3), z = Math.min(1, this.z0 * Math.pow(this.z1 / this.z0, soft(t, 3.1, 4.7))); front.copy(C).addScaledVector(N, fill / z); c.position.copy(p.copy(from).lerp(front, k)); c.lookAt(l.copy(low).lerp(C, k));
     };
-    for (const t of [0, 2.9]) { at(t); gl.render(s, c); }   // programs and textures are ready before the first frame
-    return { s, c, at };
+    at(0); return { s, c, at };
   }
 }

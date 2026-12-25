@@ -1,11 +1,13 @@
 import type { Content, Project } from '../data/types';
 import { h } from '../story/render';
 import { track } from './track';
+import { decoysFor, quizPool } from './quiz';
+import { stackOf } from '../data/tools';
 
 const BEST_KEY = 'pf-gts-best';
 const ROUND_SECONDS = 20;
 const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
-const best = () => Math.max(0, Number(localStorage.getItem(BEST_KEY)) || 0);
+const best = () => { try { return Math.max(0, Number(localStorage.getItem(BEST_KEY)) || 0); } catch { return 0; } };   // storage may be blocked
 
 /**
  * "Guess the Stack": each round shows one of my projects; pick the technologies it really uses.
@@ -13,9 +15,8 @@ const best = () => Math.max(0, Number(localStorage.getItem(BEST_KEY)) || 0);
  */
 export function openGame(c: Content, onScore: (spec: string | null) => void) {
   if (document.querySelector('dialog.game')) return;
-  const pool = c.projects.filter((p) => p.tech.length >= 2);
+  const pool = quizPool(c);
   if (!pool.length) return;
-  const allTech = [...new Set([...c.projects.flatMap((p) => p.tech), ...c.skills])];
 
   const dlg = h('dialog', { class: 'game', 'aria-labelledby': 'game-title' }) as HTMLDialogElement;
   const close = () => { clearInterval(timer); dlg.close(); dlg.remove(); onScore(null); };
@@ -47,8 +48,8 @@ export function openGame(c: Content, onScore: (spec: string | null) => void) {
 
   const round = () => {
     const p = rounds[r];
-    const truth = new Set(shuffle(p.tech).slice(0, Math.min(3, p.tech.length)));
-    const decoys = shuffle(allTech.filter((t) => !p.tech.includes(t))).slice(0, 8 - truth.size);
+    const truth = new Set(shuffle(stackOf(p)).slice(0, 3));
+    const decoys = shuffle(decoysFor(p, c)).slice(0, 8 - truth.size);
     const picks = new Set<string>();
     let left = ROUND_SECONDS;
     const clock = h('span', { class: 'game-clock', 'aria-live': 'off' }, `${left}s`);
@@ -94,7 +95,7 @@ export function openGame(c: Content, onScore: (spec: string | null) => void) {
 
   const end = () => {
     const was = best();
-    if (score > was) localStorage.setItem(BEST_KEY, String(score));
+    if (score > was) try { localStorage.setItem(BEST_KEY, String(score)); } catch { /* storage is blocked */ }
     onScore(`text:${score}`);
     track('game', 'end');
     frame(
