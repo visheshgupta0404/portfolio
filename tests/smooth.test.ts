@@ -9,14 +9,14 @@ import { mixPose, pointPose, STAND, talkPose, walkPose, wavePose, type Pose } fr
 const DT = 1 / 60;
 const rig = (() => { const buf = gunzipSync(readFileSync('src/apt/models/me.bin')); return JSON.parse(buf.subarray(4, 4 + buf.readUInt32LE(0)).toString('utf8')) as RigBones; })();
 /** Plays a scene and gives, for each named bone, its place in the room in every frame. */
-function film(scenes: [number, (t: number) => Pose, [number, number, number]][], names: string[], each?: (feet: { x: number }[], w: Walker) => void) {
+function film(scenes: [number, (t: number) => Pose, [number, number, number]][], names: string[], each?: (feet: readonly { x: number }[], w: Walker) => void) {
   const { root, map: b, rest } = buildBones(rig), m = new Motion(b, rest), w = new Walker(), body = new Group(), out: Record<string, Vector3[]> = Object.fromEntries(names.map((n) => [n, []])); let t = 0;
   body.add(root); body.scale.setScalar(w.g.scale); w.place(0, 0, 0);
   for (const [secs, pose, to] of scenes) for (let s = 0; s < secs; s += DT) {
     w.step(...to, DT); let p = pose(t); if (w.g.amount > 0.001) p = mixPose(p, walkPose(w.phase), w.g.amount);
     m.update(p, { t, dt: DT, talk: 1, aim: new Vector3(1.5, 1.7, 0.5), eye: new Vector3(0, 1.7, 4), gait: w.g }); w.g.snap = false; t += DT;
     body.position.set(w.g.x, 0, w.g.z); body.rotation.y = w.g.yaw; body.updateMatrixWorld(true);
-    for (const n of names) out[n].push(b[n].getWorldPosition(new Vector3())); each?.((m as unknown as { goal: { x: number }[] }).goal, w);
+    for (const n of names) out[n].push(b[n].getWorldPosition(new Vector3())); each?.(m.ankles, w);
   }
   return out;
 }

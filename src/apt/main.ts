@@ -18,6 +18,10 @@ import { openTerminal } from '../ui/terminal';
 import { openGame } from '../ui/game';
 import { setupTracking, track } from '../ui/track';
 import type { Avatar } from './me';
+import type { Play } from './motion';
+import { createShows, middleOf, SHOW_FOR } from './showing';
+import { createVoice } from './voice';
+import { VOICE } from '../data/voice';
 import { fetchModel } from './model';
 import { setupEditorEntry } from '../editor/entry';
 import { buildAptActs, githubSteps, keyOf, projectStop, resumePicture, type AptAct } from './acts';
@@ -59,8 +63,13 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const AMBIENT: Record<RoomId, number> = { gaming: 0.95, study: 0.75, lab: 0.85, hall: 0.7, living: 0.7, server: 0.9, trophy: 0.95 };
 /** The same with the main lights on, as a factor: a dark wall needs more of it before anyone notices. */
 const BRIGHT: Record<RoomId, number> = { gaming: 0.65, study: 1.9, lab: 2.3, hall: 1.2, living: 2.1, server: 1.6, trophy: 2.1 };
+/** What he does and says when you click him, one after the other, and how happy it makes him. */
+const REACT: [Play | undefined, string, number][] = [
+  [undefined, 'Thanks for stopping by!', 0.5], ['thumbs', 'Good to have you here.', 0.7], ['heart', 'Thanks for taking the time to look around.', 0.5],
+  ['peace', 'Click anything. Nothing here breaks. Probably.', 0.8], ['shrug', 'It works on my machine.', 0.2], ['laugh', 'Haha, hey! That tickles.', 1],
+];
 const SAY: Record<string, string> = {
-  guide: 'Thanks for stopping by!', cat: 'The cat has reviewed every bug I ever wrote.', fridge: 'Fuel for 3 AM debugging 🥤',
+  cat: 'The cat has reviewed every bug I ever wrote.', fridge: 'Fuel for 3 AM debugging 🥤',
   can: "Energy drink #2 today. Don't tell anyone.", pc: 'CPU: Python · GPU: AI/ML · RAM: databases · PSU: coffee.',
   rack: 'These servers run on curiosity and free tiers.',
   bugjar: 'Every bug I squashed lives here now. They glow when I think about them.', mat: 'Please take your bugs off at the door.',
@@ -155,7 +164,9 @@ async function boot() {
   // The simple figure stays as the shape you can click; it is only seen if the owner's character cannot be loaded.
   const standIn = [...guide.root.children];
   standIn.forEach((o) => { o.visible = false; o.traverse((m) => { m.userData.hit = true; }); }); guide.arms.forEach((a) => a.traverse((m) => { m.userData.hit = false; }));
-  let avatar: Avatar | null = null, hostReady = false, talkUntil = 0, talkKey = '', hostAct = 0, hostAt: RoomId | null = null, riseU = 0;
+  let avatar: Avatar | null = null, hostReady = false, talkUntil = 0, talkKey = '', hostAt: RoomId | null = null, riseU = 0;
+  const showsAt = createShows(F, acts); let things: ReturnType<typeof showsAt> = [], pointsAt: (typeof things)[number] | null = null, showBase = 0;   // what he shows at this step, and from when on
+  const mid = new Vector3();   // the middle of all of it
   const walker = new Walker();
   const eyeAt = new Vector3(), aimAt = new Vector3(), UP = new Vector3(0, 1, 0);
   const rung = new Set<string>(), greeting = new Welcome(); let comeInAt = Infinity;   // from when on the ringing of the bell leads you in
@@ -210,6 +221,7 @@ async function boot() {
     dwell, reduced,
     onPlay: (on) => { document.body.classList.toggle('playing', on); if (on) toured = true; },
     sameRoom: (i, j) => acts[i].room === acts[j].room,
+    busy: (i, s) => voice.speaking && s === acts[i].steps.length - 1 && acts[i + 1]?.room !== acts[i].room,
     direct: (to) => startMove(to),
     ready: (i) => rooms.ready(acts[i].room),
     // A cut to a room that is not finished yet stays dark until it is.
@@ -300,7 +312,7 @@ async function boot() {
   };
   /** The room you are in; at the front door the first one. */
   const roomNow = (): RoomId => roomAt(camPos.x, camPos.z) ?? 'gaming';
-  const flip = (id: RoomId) => { audio.flick(); say(switchLights(id)); track('apt-click', 'switch', true); };
+  const flip = (id: RoomId) => { audio.flick(); say(switchLights(id), F.clickables.find((c) => c.key === `switch:${id}`)?.obj); track('apt-click', 'switch', true); };
   const terminal = () => { player.pause(); openTerminal(content, {
     game: () => openGame(content, () => {}), theme: () => switchLights(), morph: () => {},
     whisper: (word) => { if (word === CHEAT) return cheat(); },
@@ -311,8 +323,19 @@ async function boot() {
   const ray = new Raycaster(), ndc = new Vector2(9, 9), tip = $('g-tip');
   const him = { key: 'guide', obj: guide.root as Object3D, label: 'Say hi' }, targets = () => [...F.clickables, him];   // grows with every room that is ready
   let hovered: typeof him | null = null, hoverDirty = false, hoverNext = 0, sayUntil = 0, sayLine = '';
-  const say = (line: string) => { sayUntil = performance.now() + 2800; sayLine = line; };
-  const glow = (o: Object3D, on: boolean) => { (o.userData.shine as ((on: boolean) => void) | undefined)?.(on); o.traverse((m) => {
+  // Captions for his recordings: beside the panel, or above it on an upright screen.
+  let capEl: HTMLElement | null = null;
+  const voice = createVoice(VOICE, audio, (text) => {
+    if (!capEl) document.body.append(capEl = el('p', 'a-cap', '')); capEl.textContent = text; capEl.hidden = !text;
+    const r = card.getBoundingClientRect(), up = stacked(innerWidth, innerHeight), free = innerWidth - r.right;
+    capEl.style.left = up ? '50%' : `${r.right + free / 2}px`; capEl.style.bottom = up ? `${innerHeight - r.top + 8}px` : ''; capEl.style.maxWidth = up ? '' : `${Math.min(600, free - 24)}px`;
+  });
+  /** He says a line: waving, pointing at what it is about, or with a gesture of its own. */
+  const say = (line: string, about: Object3D | null = null, act?: Play) => { sayUntil = performance.now() + 2800; sayLine = line; sayAt = about && middleOf(about); if (about) sayN++; if (act) gesture(act, 0); else playUntil = 0; };
+  let sayAt: Vector3 | null = null, sayN = 0, play: { name: Play; n: number } | null = null, playUntil = 0, joy = 0, joyUntil = 0, clicked = 0;
+  const gesture = (name: Play, happy: number) => { const now = performance.now(); play = { name, n: (play?.n ?? 0) + 1 }; playUntil = now + 2500; if (happy) { joy = happy; joyUntil = now + 2900; } };
+  const glow = (o: Object3D, on: boolean) => { if (o === him.obj) return;   // he raises his brows, and the light on his edges grows: his skin does not shine
+    (o.userData.shine as ((on: boolean) => void) | undefined)?.(on); o.traverse((m) => {
     const mats = (m as unknown as { material?: Material | Material[] }).material;
     for (const mt of Array.isArray(mats) ? mats : mats ? [mats] : []) {
       const sm = mt as Material & { emissive?: Color; userData: { base?: Color } };
@@ -339,7 +362,7 @@ async function boot() {
     }
     return null;
   };
-  let headSeen = true, closeUp = -1, closeUntil = 0, pressed = -1, pressedAt = 0;
+  let headSeen = true, inSight = true, hand: 1 | -1 = -1, rimK = 1.2, closeUp = -1, closeUntil = 0, pressed = -1, pressedAt = 0;
   let rings: number[] = [];
   const ACT_OF: Record<string, string> = { skills: 'skills', coop: 'coop', live: 'live', player2: 'player2', labscreen: 'gameover' };
   const speaker = () => openPanel('Smart speaker', 'Ask me where to go.', acts.filter((a, i) => i === 0 || a.key === 'project:0' || a.act !== acts[i - 1].act).map((a) => ({
@@ -362,7 +385,7 @@ async function boot() {
     if (!hidden.add(name)) return;
     toast.replaceChildren(el('span', 'g-toast-icon', hidden.all ? '🎟️' : '🤫'), el('span', 'g-toast-k', `SECRET ${secrets.size} OF ${SECRETS.length} FOUND`), el('strong', '', hidden.all ? `${name}. Your visitor pass is ready` : name));
     toast.classList.add('on'); toastUntil = performance.now() + (hidden.all ? 6000 : 2800); countSecrets();
-    track('apt-secret', name, true);
+    track('apt-secret', name, true); gesture('cheer', 1);
   };
   const cheat = () => { eightBit = !eightBit; say(eightBit ? '🎮 8-bit mode ON' : '8-bit mode off'); secret('Konami Kid'); return eightBit ? '8-bit mode ON. Close the terminal to see it. The same code switches it off.' : '8-bit mode off'; };
   const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
@@ -401,9 +424,10 @@ async function boot() {
     if (touch) ndc.set(9, 9);   // a finger does not hover
     if (!h) return;
     spots.hide(); track('apt-click', h.key.split(':')[0], true);
-    if (h.key === 'cat' && ++catClicks >= 5) { catClicks = 0; catUntil = performance.now() + 1800; say('🐈 *does a backflip*'); secret('Cat Whisperer'); return; }
-    if (h.key === 'fridge') { say(FRIDGE[fridgeN++ % FRIDGE.length]); if (fridgeN === FRIDGE.length) secret('Fridge Raider'); return; }
-    if (SAY[h.key]) return say(SAY[h.key]);
+    if (h.key === 'cat' && ++catClicks >= 5) { catClicks = 0; catUntil = performance.now() + 1800; say('🐈 *does a backflip*', h.obj); secret('Cat Whisperer'); return; }
+    if (h.key === 'fridge') { say(FRIDGE[fridgeN++ % FRIDGE.length], h.obj); if (fridgeN === FRIDGE.length) secret('Fridge Raider'); return; }
+    if (h.key === 'guide') { const [act, words, happy] = REACT[clicked++ % REACT.length]; say(words, null, act); joy = happy; joyUntil = performance.now() + 2900; return; }
+    if (SAY[h.key]) return say(SAY[h.key], h.obj);
     player.pause();
     if (h.key.startsWith('project:') || h.key === 'experience') { const i = acts.findIndex((a) => a.key === h.key); if (i >= 0) { if (i === curAct) openCaseStudy(acts[i]); else jumpTo(i); } return; }
     if (h.key === 'chair') return jumpTo(0);
@@ -427,8 +451,8 @@ async function boot() {
       })));
     }
     if (h.key === 'doorbell') return ringBell();
-    if (h.key.startsWith('trophy:')) { closeUp = Number(h.key.slice(7)); closeUntil = performance.now() + 4200; say(h.label); return; }
-    if (h.key.startsWith('frame:') || h.key.startsWith('letter:')) return say(h.label);
+    if (h.key.startsWith('trophy:')) { closeUp = Number(h.key.slice(7)); closeUntil = performance.now() + 4200; say(h.label, h.obj); return; }
+    if (h.key.startsWith('frame:') || h.key.startsWith('letter:')) return say(h.label, h.obj);
     const k = h.key.startsWith('act:') ? acts[Number(h.key.slice(4))]?.key : ACT_OF[h.key] ?? h.key;
     const i = acts.findIndex((a) => a.key === k);
     if (i >= 0) jumpTo(i);
@@ -597,6 +621,8 @@ async function boot() {
 
     // ---------- the host: always waiting at the next stop, never in the way ----------
     const toCam = () => Math.atan2(camPos.x - walker.g.x, camPos.z - walker.g.z);
+    /** Turned from you just far enough that one arm reaches what he shows and he can still look at you. */
+    const towards = (v: Vector3) => { const c = toCam(), w = Math.atan2(v.x - walker.g.x, v.z - walker.g.z) - c, off = Math.atan2(Math.sin(w), Math.cos(w)); return c + Math.sign(off) * MathUtils.clamp(Math.abs(off) - 1.35, 0, 0.9); };
     let pose: Pose = STAND, goX: number, goZ: number;
     // Same room: he walks there himself. Another room: he changes places while out of sight.
     const show = part.kind === 'walk' && actIdx > 0 && part.k < (seg.sameRoom ? 0.06 : seg.swap < 0 ? 0.5 : seg.swap) ? actIdx - 1 : actIdx;
@@ -608,8 +634,8 @@ async function boot() {
       if (!early || (part.kind === 'walk' && part.k >= 0.68) || (greeting.leading && x < 0.01 && !player.moving && comeInAt === Infinity && walker.left < 0.1)) greeting.end();
     }
     const seated = early && !greeting.on && (part.kind === 'walk' ? part.k : 0) < 0.68;
-    [goX, goZ] = greeting.on ? greeting.target(walker.g.x, walker.g.z, acts[0].at) : seated ? [STOOD.x, STOOD.z] : acts[show].at;
-    const elsewhere = hostAt !== acts[show].room; hostAt = acts[show].room; hostAct = show;
+    [goX, goZ] = greeting.on ? greeting.target(walker.g.x, walker.g.z, acts[0].at) : seated ? [STOOD.x, STOOD.z] : show === actIdx && acts[show].moves && step >= acts[show].moves!.step ? acts[show].moves!.at : acts[show].at;
+    const elsewhere = hostAt !== acts[show].room; hostAt = acts[show].room;
     const put = elsewhere || reduced || (moved > 3 && !mv.on);
     if (put) { walker.place(goX, goZ, guide.root.rotation.y); riseU = seated ? 0 : REST; }
     // At his desk until you come through the door, then he gets up to greet you. If you go back, he walks back and sits down again.
@@ -621,23 +647,33 @@ async function boot() {
     if (inChair) { pose = R.sit > 0.5 ? sitPose(t) : STAND; facing = R.yaw; }
     else if (seated) { facing = STOOD.yaw; pose = STAND; }
     else {
-      const a = acts[show], c = toCam(); facing = c;
-      if (a.look !== 'camera') { F.anchors[a.look].getWorldPosition(tmp); const l = Math.atan2(tmp.x - walker.g.x, tmp.z - walker.g.z); facing = c + Math.atan2(Math.sin(l - c), Math.cos(l - c)) * 0.42; }
+      const a = acts[show]; facing = things.length && (reduced ? a.pose !== 'wave' : (now > showBase - 250 && now < showBase + things.length * SHOW_FOR + 500)) ? towards(mid) : toCam();
       pose = a.pose === 'wave' && walker.left > 0.5 ? STAND : a.pose === 'wave' ? wavePose(t) : a.pose === 'point' ? pointPose(t) : talkPose(t);
     }
-    if (now < sayUntil && !early && walker.left < 0.3) { pose = wavePose(t); facing = toCam(); }
+    const acting = now < playUntil, about = now < sayUntil && !acting && sayAt && sayAt.distanceTo(tmp.copy(guide.root.position).setY(1.3)) < 6.5 ? sayAt : null;
+    if ((now < sayUntil || acting) && !early && walker.left < 0.3) { pose = acting || about ? talkPose(t) : wavePose(t); facing = about ? towards(about) : toCam(); }
     if (walker.g.snap) { if (inChair) walker.place(R.x, R.z, R.yaw); else walker.place(goX, goZ, facing); }
     else if (inChair) walker.carry(R.x, R.z, R.yaw, dt); else walker.step(goX, goZ, facing, dt, greeting.leading ? BRISK : 1);
     const gait = walker.g.amount;
     if (gait > 0.001) pose = mixPose(pose, walkPose(walker.phase), gait);
     guide.root.position.set(walker.g.x, 0, walker.g.z); guide.root.rotation.y = walker.g.yaw;
     guide.apply(pose);
+    // He explains when you are there, and only what is new: he points at one thing after the other, then just talks a little.
+    const topic = stopIdx < 0 ? '' : `${actIdx}:${step}`;
+    if (topic !== talkKey) {
+      const came = !talkKey; talkKey = topic; things = showsAt(topic ? actIdx : -1, step, stacked(innerWidth, innerHeight)); mid.set(0, 0, 0); for (const q of things) mid.addScaledVector(q.at, 1 / things.length);
+      showBase = now + (came && A.key === 'prologue' ? 2700 : came && A.key === 'skills' ? (F.stack.keys.length / 9 + 1) * 1000 : 300);   // after his wave; after the tiles have lit up one by one
+    }
+    if (topic && walker.left > 0.3 && now > showBase - 300) showBase = now + 300;   // not before he is there
+    talkUntil = topic ? Math.max(showBase + 3900, showBase + things.length * SHOW_FOR + 1400) : 0;
+    const shownNow = things.length && now >= showBase ? Math.min(things.length - 1, Math.floor((now - showBase) / SHOW_FOR)) : -1; pointsAt = about ? { key: 'said', at: about } : shownNow >= 0 && now < showBase + things.length * SHOW_FOR ? things[shownNow] : null; const hisThing = pointsAt?.key ?? '';
+    // His own recording, where there is one: once per room, from when you are there until you leave.
+    const speaks = voice.tick(early || (part.kind === 'walk' && !seg.sameRoom) ? null : A.room, part.kind === 'walk' ? A.room : null, stopIdx >= 0 && now > arrivedAt + 700);
     if (avatar) {
-      const key = `${actIdx}:${step}`;   // he talks when there is something new to explain, not all the time
-      if (key !== talkKey) { talkKey = key; talkUntil = now + 6500; }
       const from = guide.root.position, turnTo = (v: Vector3) => v.sub(from).applyAxisAngle(UP, -guide.root.rotation.y).divideScalar(avatar!.root.scale.x);
-      const show = acts[hostAct].frame?.at ?? acts[hostAct].lookAt; aimAt.set(...show); turnTo(aimAt); turnTo(eyeAt.copy(camPos));
-      avatar.update(pose, { t, dt, talk: now < talkUntil || now < sayUntil ? pose.talk : 0, still: reduced, hello: now < sayUntil && (!early || greeting.on), eye: eyeAt, aim: Math.hypot(aimAt.x, aimAt.z) > 0.6 ? aimAt : null, gait: walker.g, seat: inChair ? R : null });
+      const what = about ?? (reduced && things.length ? mid : things[Math.max(0, shownNow)]?.at); if (what) turnTo(aimAt.copy(what)); turnTo(eyeAt.copy(camPos));
+      rimK += ((hovered === him ? 2.6 : 1.2) - rimK) * sm(0.15); avatar.rim(accentL.color, rimK, accentL.position, camera);
+      avatar.update(pose, { t, dt, talk: now < talkUntil || now < sayUntil || speaks ? pose.talk : 0, voice: speaks, still: reduced, hello: now < sayUntil && !acting && !about && (!early || greeting.on), eye: eyeAt, aim: what && !inChair && inSight ? aimAt : null, show: !inSight ? -1 : about ? 1000 + sayN : acting || now < sayUntil ? -1 : shownNow, play: acting ? play : null, hand, hover: hovered === him, joy: now < joyUntil ? joy : 0, gait: walker.g, seat: inChair ? R : null });
     }
     walker.g.snap = false;
     head.copy(guide.root.position).setY(1.45);
@@ -740,19 +776,20 @@ async function boot() {
     // tech-stack wall: keys light up one by one, then project by project, so you see what was used where
     if (shell.rooms.study.visible) {
       const here = A.key === 'skills' && stopIdx === actIdx, since = (now - arrivedAt) / 1000;
-      const label = here ? A.steps[step].label : '', list = stackProjects(), cyc = list.length ? list[Math.floor(t / 2.6) % list.length] : null;
-      const show = label === 'Where I used it' && since > F.stack.keys.length / 9 + 1 ? cyc : null;   // first all of them, one by one
+      const label = here ? A.steps[step].label : '', list = stackProjects();
+      const show = label === 'Where I used it' && list.length && now >= showBase ? list[Math.floor((now - showBase) / SHOW_FOR) % list.length] : null;   // first all of them, one by one; then in step with what he points at
       F.stack.head(show ? `${show.p.title} uses` : 'My tech stack', show ? show.p.color || '#22d3ee' : '#22d3ee');
       F.stack.keys.forEach((q, i) => {
         const hit = i === pressed && now - pressedAt < 1400, on = show ? q.used.includes(show.i) : !here || reduced || since * 9 > i;
         const down = (hit && now - pressedAt < 220) || (here && !show && !reduced && Math.abs(since * 9 - i) < 0.6);
-        q.mat.color.setScalar(q.mat.color.r + ((hit ? 0.95 : on ? 0.74 : 0.13) - q.mat.color.r) * sm(0.16));
-        q.mesh.position.z += ((down ? q.z - 0.035 : show && on ? q.z + 0.03 : q.z) - q.mesh.position.z) * sm(0.25);
+        const his = hisThing === `skill:${i}`;
+        q.mat.color.setScalar(q.mat.color.r + ((hit || his ? 0.95 : on ? 0.74 : 0.13) - q.mat.color.r) * sm(0.16));
+        q.mesh.position.z += ((down ? q.z - 0.035 : his ? q.z + 0.055 : show && on ? q.z + 0.03 : q.z) - q.mesh.position.z) * sm(0.25);
       });
     }
     const coop = A.key === 'coop' && stopIdx === actIdx;
     F.trophies.forEach((tr, i) => {
-      tr.glow.emissiveIntensity += (((coop && holdK * F.trophies.length * 1.6 > i) || i === closeUp ? 0.9 : 0) - tr.glow.emissiveIntensity) * sm(0.1);
+      tr.glow.emissiveIntensity += (((coop && holdK * F.trophies.length * 1.6 > i) || i === closeUp ? (hisThing === `row:${i}` ? 2 : 0.9) : 0) - tr.glow.emissiveIntensity) * sm(0.1);
       const up = i === closeUp && now < closeUntil;
       tr.mesh.position.lerp(tmp2.copy(tr.home).setZ(up ? tr.home.z + 0.5 : tr.home.z).setY(up ? tr.home.y + 0.1 : tr.home.y), sm(0.1));
       tr.mesh.rotation.y = up ? t * 2 : tr.mesh.rotation.y * (1 - sm(0.1));
@@ -760,7 +797,7 @@ async function boot() {
     if (now > closeUntil) closeUp = -1;
     F.rackLeds.forEach((m, i) => m.color.set(Math.sin(t * (5 + i * 3) + i) > 0 ? '#22c55e' : '#0b3d1e').multiplyScalar(2));
     F.stationGlow.forEach((m, i) => { const on = A.key === `project:${i}` ? 2.4 : acts.findIndex((a) => a.key === `project:${i}`) < actIdx ? 1.2 : 0.3; m.emissiveIntensity += (on - m.emissiveIntensity) * sm(0.08); });
-    F.carts.forEach((c, i) => { const p = c.mesh.position.lerp(!early && i === actIdx ? F.slot : c.home, sm(0.08)); c.moved.set(p.x - c.home.x, p.y - c.home.y, p.z - c.home.z, c.moved.w); });
+    F.carts.forEach((c, i) => { const p = c.mesh.position.lerp(!early && i === actIdx ? F.slot : hisThing === `act:${i}` ? tmp2.copy(c.home).setZ(c.home.z + 0.07) : c.home, sm(0.08)); c.moved.set(p.x - c.home.x, p.y - c.home.y, p.z - c.home.z, c.moved.w); });
     if (!reduced && shell.rooms.gaming.visible) {
       for (const f of F.fans) f.rotation.z = (f.rotation.z - dt * 7.5) % (Math.PI * 2);
       for (const b of F.blobs) { const { y, r, i } = b.userData as { y: number; r: number; i: number }, w = Math.sin(t * (0.16 + i * 0.045) + i * 1.9); b.position.set(Math.sin(t * 0.21 + i * 2) * 0.008, y + w * 0.045 * (i % 2 ? 1 : 0.5), Math.cos(t * 0.18 + i) * 0.006); b.scale.set(1 - w * 0.10, 1 + Math.abs(w) * 0.25, 1 - w * 0.10); void r; }
@@ -819,7 +856,7 @@ async function boot() {
       if (h !== hovered) {
         if (hovered) glow(hovered.obj, false);
         hovered = h; if (h) glow(h.obj, true);
-        document.body.style.cursor = h ? 'pointer' : ''; tip.classList.toggle('on', !!h);
+        document.body.style.cursor = h ? 'pointer' : ''; tip.classList.toggle('on', !!h && !(h === him && now < sayUntil));
       }
       if (h && tip.textContent !== says) tip.textContent = says;
     }
@@ -846,7 +883,8 @@ async function boot() {
     const sp = (outside ? F.doorbell.getWorldPosition(tmp).setY(tmp.y + 0.16) : tmp.copy(head).setY(2.0)).project(camera);
     // Just right of the head; on the left when he stands left of what he presents; higher up when the screen edge
     // pushes it back over the wall. It must never hide the thing being shown.
-    headSeen = !stacked(innerWidth, innerHeight) || (sp.z < 1 && Math.abs(sp.x) < 0.95);   // on a phone he is often outside the picture
+    hand = !outside && sp.x < -0.12 ? 1 : -1;   // the panel is on the left: next to it he uses the other hand
+    inSight = outside || (sp.z < 1 && Math.abs(sp.x) < (stacked(innerWidth, innerHeight) ? 0.98 : 1.06)); headSeen = !stacked(innerWidth, innerHeight) || (sp.z < 1 && Math.abs(sp.x) < 0.95);   // on a phone he is often outside the picture
     const tall = stacked(innerWidth, innerHeight), left = tall ? sp.x > 0 : !!A.bubbleLeft;   // on a phone beside his head: above it is what he shows
     const hx = (sp.x * 0.5 + 0.5) * innerWidth, wantX = left ? hx - bubble.offsetWidth - (tall ? 32 : 14) : hx + 14;
     const bx = MathUtils.clamp(wantX, 12, innerWidth - 262), by = (wantX > bx + 40 && !tall) || (tall && A.bubbleHigh && now >= sayUntil) ? 104 : MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight + (tall && left ? 54 : -6), 130, innerHeight - 60);
@@ -855,7 +893,7 @@ async function boot() {
     // never half-hidden behind the panel
     const covered = !low && stopIdx >= 0 && !tall && now >= sayUntil && bx < card.offsetLeft + card.offsetWidth + 6 && by + 60 > card.offsetTop;
     const comes = greeting.open && greeting.t < HELLO;   // the door is open, he has not said anything yet
-    bubble.classList.toggle('on', !!words && !covered && !comes && (now < sayUntil || headSeen));
+    bubble.classList.toggle('on', !!words && !covered && !comes && (now < sayUntil || (headSeen && !voice.speaking)));
     const bt = low ? 'translate(58px, 43px) translate(0, -100%)' : `translate(${Math.round(bx)}px, ${Math.round(sp.z > 1 ? innerHeight * 0.3 : by)}px) translate(0, -100%)`;
     if (bt !== lastBubble) { lastBubble = bt; bubble.style.transform = bt; }
     // Redrawing the sun's shadows is the most expensive thing here, and the sun never moves. Do it only
@@ -904,7 +942,7 @@ async function boot() {
   (window as unknown as { __apt: unknown }).__apt = { rail, player, acts, DOORS, lights: { spot, accentL, key, hemi }, picture, pace, camera, guide, renderer, scene, audio, shell, secrets,
     /** For tests: what a click at this point of the window would hit. */
     at: (px: number, py: number) => { const was = ndc.clone(); ndc.set((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2); const h = pick(); ndc.copy(was); return h?.key ?? null; },
-    get keys() { return targets().map((q) => q.key); }, get labels() { return targets().map((q) => q.label); }, terminal, rooms, pictures, greeting, route, spots, near, hidden, litRooms };
+    get keys() { return targets().map((q) => q.key); }, get labels() { return targets().map((q) => q.label); }, terminal, rooms, pictures, greeting, route, spots, near, hidden, litRooms, voice, get pointsAt() { return pointsAt; } };
 }
 
 /** No WebGL (or something broke): never leave a blank page. Point to the essentials. */

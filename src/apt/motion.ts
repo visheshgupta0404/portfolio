@@ -48,7 +48,13 @@ const BELLY = hand([0.165, 1.050, 0.270], [0.45, -0.6, -0.6], 0.0, 0.10, 0.0, [0
 const CLASP_UNDER = hand([0.098, 1.000, 0.200], [1, -0.2, -0.5], -0.25, 0.18, 0.0, [0.30, 0.42, 0.48, 0.54, 0.60], 0);
 const CLASP_OVER = hand([0.098, 1.022, 0.235], [1, -0.2, -0.5], -0.25, 0.22, 0.0, [0.25, 0.46, 0.52, 0.58, 0.64], 0);
 
-interface Gesture { r: Hand | 'show' | 'point'; l: Hand | null; time: number; beat: number; nod?: number; look?: [number, number] }
+const THUMB = hand([0.190, 1.225, 0.345], [0.35, -1, -0.35], 0.10, 0.02, 0.12, [-0.12, 1.30, 1.36, 1.40, 1.42], 0);
+const PEACE = hand([0.285, 1.475, 0.225], [0.65, -1, -0.10], 0.05, -0.04, 0, [0.95, 0.0, 0.0, 1.36, 1.42], 1.5);
+const SHRUG = hand([0.335, 1.140, 0.225], [0.30, -0.9, -0.5], 1.32, -0.12, 0, [0.05, 0.16, 0.22, 0.28, 0.34], 0.7);
+const FIST_UP = hand([0.300, 1.800, 0.105], [0.9, -0.5, -0.1], 0.10, 0, 0, [0.80, 1.30, 1.36, 1.40, 1.42], 0);
+
+/** `lift`: shoulders up, `bow`: the back leans forward, `tip`: the head leans to one side, `shake`: laughing or cheering. */
+interface Gesture { r: Hand | 'show' | 'point'; l: Hand | null; time: number; beat: number; nod?: number; look?: [number, number]; lift?: number; bow?: number; tip?: number; shake?: number }
 const TALK: Gesture[] = [
   { r: OPEN, l: OPEN, time: 2.3, beat: 0.8 },
   { r: PINCH, l: OPEN_LOW, time: 2.2, beat: 1, nod: 1 },
@@ -61,6 +67,18 @@ const TALK: Gesture[] = [
   { r: BELLY, l: OPEN, time: 1.9, beat: 0.7 },
 ];
 const SHOW: Gesture[] = [{ r: 'show', l: BELLY, time: 3.0, beat: 0.25 }, TALK[0], { r: 'point', l: REST, time: 2.6, beat: 0.5 }, TALK[3], TALK[1]];
+/** How long he points at one thing. */
+const POINT: Gesture = { r: 'point', l: REST, time: 2.7, beat: 0.12 };
+/** What he does when you click him, or when you find a secret. */
+const PLAYS = {
+  thumbs: { r: THUMB, l: REST, time: 2.2, beat: 0.25, nod: 1, tip: 0.06 },
+  heart: { r: HEART, l: REST, time: 2.4, beat: 0, bow: 0.16, nod: 0.8 },
+  peace: { r: PEACE, l: HIP, time: 2.3, beat: 0.2, tip: -0.10 },
+  shrug: { r: SHRUG, l: SHRUG, time: 2.1, beat: 0.15, lift: 1, tip: 0.13 },
+  laugh: { r: BELLY, l: OPEN_LOW, time: 2.4, beat: 0, bow: -0.05, shake: 1 },
+  cheer: { r: FIST_UP, l: FIST_UP, time: 2.4, beat: 0, lift: 0.5, shake: 0.8 },
+} satisfies Record<string, Gesture>;
+export type Play = keyof typeof PLAYS;
 const IDLE: Gesture[] = [{ r: REST, l: REST, time: 6, beat: 0 }, { r: CLASP_OVER, l: CLASP_UNDER, time: 8, beat: 0 }, { r: REST, l: HIP, time: 6, beat: 0 }, { r: WATCH, l: REST, time: 2.3, beat: 0, look: [-0.05, 0.42] }, { r: REST, l: REST, time: 5, beat: 0 }, { r: CLASP_OVER, l: CLASP_UNDER, time: 7, beat: 0 }];
 
 /** Follows a target like a real limb: quick to start, soft to settle, a hint of follow-through. */
@@ -136,6 +154,12 @@ export interface MoveInput {
   hello?: boolean;
   /** Where the visitor's eyes are and what he is showing, both seen from him (standing at 0, facing +Z). */
   eye?: Vector3 | null; aim?: Vector3 | null;
+  /** Counts the things he has shown so far at this stop: with every new number he points at `aim`. -1: nothing to point at now. */
+  show?: number;
+  /** A short gesture; a new number starts it. */
+  play?: { name: Play; n: number } | null;
+  /** The hand he waves and gestures with: -1 his right one, 1 his left one, when something is in the way of the other. */
+  hand?: 1 | -1;
   /** How he is moving through the room, so his feet, hips and shoulders follow it. */
   gait?: Gait | null;
   /** In his chair, or getting up from it. */
@@ -146,11 +170,12 @@ export class Motion {
   private L = new Spring(N, (i) => (i < 6 ? 2.5 : 3.0), 0.8); private R = new Spring(N, (i) => (i < 6 ? 2.6 : 3.1), 0.8);
   private wayL = new Reach(); private wayR = new Reach(); private looseL = new Loose(); private looseR = new Loose(); private turned = 0; private beat = 0; private spin = 0; private aimWas = new Vector3(); private aimN = 0; private showWas = 1;
   private body = new Soft(8, (i) => (i === 3 ? 0.75 : i === 0 ? 1.25 : i > 3 ? 1.9 : 1.4), 0.66);   // the back swings on a little when he stops
-  private g: Gesture = IDLE[0]; private from = -99; private n = 0; private mode = ''; private waveFrom = -99; private waving = false; private pace = 0;
+  private g: Gesture = IDLE[0]; private from = -99; private n = 0; private mode = ''; private showN = -1; private playN = 0; private finger = [0, 0]; private raised = 0; private shaken = 0; private waveFrom = -99; private waving = false; private hand: 1 | -1 = -1; private pace = 0;
   private mood = new Soft(4, () => 1.7, 1); private hail = new Soft(1, () => 1.5, 1);   // sitting, waving, showing, telling: one flows into the next
   private feet = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, fx: 0, fz: 0, fyaw: 0, s: 1, w0: 0, air: false, ok: false }));   // where each shoe stands on the floor
   private striding = false; private stridden = 0;
-  private goal = [0, 1].map(() => ({ x: 0, y: 0.075, z: 0, pitch: 0, yaw: 0 }));                      // where each ankle has to be now, seen from him
+  /** Where each ankle has to be now, seen from him. */
+  readonly ankles = [0, 1].map(() => ({ x: 0, y: 0.075, z: 0, pitch: 0, yaw: 0 }));
   /** Where the eyes should turn beyond the head, for the face. */
   readonly gaze = { x: 0, y: 0 };
   private U: number; private F: number; private T: number; private S: number;
@@ -159,6 +184,8 @@ export class Motion {
     this.U = rest.lSh.distanceTo(rest.lEl); this.F = rest.lEl.distanceTo(rest.lHand);
     this.T = b.lKnee.position.length(); this.S = b.lFoot.position.length();
   }
+
+  private start(mode: string, g: Gesture, t: number) { this.mode = mode; this.n++; this.from = t; this.g = g; }
 
   private choose(mode: string, list: Gesture[], t: number) {
     if (mode !== this.mode) { this.mode = mode; this.n = 0; this.from = t; this.g = list[0]; return; }
@@ -172,24 +199,28 @@ export class Motion {
       wave = clamp(M[1], 0, 1) * full, tell = clamp(M[2] + M[3], 0, 1) * full, big = gait ? gait.stride : 1;
     const speaking = talk > 0.3;
     // Wave for three seconds, then drop the hand and speak like everyone does.
-    if ((p.kWave > 0.5 && !this.waving) || m.hello) { if (!this.waving || (m.hello && t - this.waveFrom > 3.4)) this.waveFrom = t; }
+    if ((p.kWave > 0.5 && !this.waving) || m.hello) { if (!this.waving || (m.hello && t - this.waveFrom > 3.4)) { this.waveFrom = t; this.hand = m.hand ?? -1; } }
     this.waving = p.kWave > 0.5; this.hail.to([p.kWave * (t - this.waveFrom < 2.7 ? 1 : 0)], dt, still);
     const wk = still ? wave : clamp(this.hail.x[0], 0, wave);
-    if (still) { this.g = p.kPoint > 0.5 ? SHOW[0] : IDLE[0]; } else if (speaking) this.choose(p.kPoint > 0.5 ? 'show' : 'talk', p.kPoint > 0.5 ? SHOW : TALK, t); else this.choose('idle', IDLE, t);
+    const aim = m.aim ?? null, show = aim ? m.show ?? -1 : -1, play = m.play ?? null;
+    if (play && play.n !== this.playN) { this.playN = play.n; this.hand = m.hand ?? -1; this.start('play', PLAYS[play.name], t); }
+    let inside = t >= this.from && t < this.from + this.g.time; const playing = this.mode === 'play' && inside;
+    if (!playing && show !== this.showN) { this.showN = show; if (show >= 0) { this.start('point', POINT, t); inside = true; } }   // something new to show: he points at it at once
+    if (playing || (this.mode === 'point' && inside && aim)) { /* to the end */ }
+    else if (still) { this.mode = 'still'; this.g = show >= 0 ? POINT : p.kPoint > 0.5 ? SHOW[0] : IDLE[0]; } else if (speaking) this.choose(p.kPoint > 0.5 ? 'show' : 'talk', p.kPoint > 0.5 ? SHOW : TALK, t); else this.choose('idle', IDLE, t);
     const g = this.g, into = t - this.from;
 
     // ---------- where to show something: the arm on that side reaches towards it ----------
-    const aim = m.aim ?? null; if (aim) { if (aim.distanceTo(this.aimWas) > 0.35) this.aimN++; this.aimWas.copy(aim); if (Math.abs(aim.x) > 0.25 || into < dt * 1.5 || still) this.showWas = aim.x > 0 ? 1 : -1; }
+    if (aim) { if (aim.distanceTo(this.aimWas) > 0.35) this.aimN++; this.aimWas.copy(aim); if (Math.abs(aim.x) > 0.25 || into < dt * 1.5 || still) this.showWas = aim.x > 0 ? 1 : -1; }
     const showSide = aim ? this.showWas : -1;   // 1: his left arm
     const shown = (point: boolean): Hand => {
-      const d = aim ? new Vector3(aim.x * showSide - 0.183, aim.y - 1.35, aim.z) : new Vector3(0.8, 0, 0.6);
-      const f = Math.max(d.z, Math.abs(d.x) * 0.35, 0.05); d.normalize(); d.set(clamp(d.x, 0.30, 0.92), clamp(d.y, -0.10, 0.28), clamp(f, 0.35, 0.9)).normalize();
-      const r = point ? 0.420 : 0.370;   // near enough to show it, short enough not to cover it
-      return hand([0.183 + d.x * r, 1.405 + d.y * r - (point ? 0.07 : 0.17), d.z * r], [0.35, -1, -0.35], point ? 0.10 : 0.95, point ? 0 : -0.20, 0, point ? [0.75, 0.02, 1.15, 1.25, 1.30] : [0.02, 0.08, 0.14, 0.20, 0.26], point ? 0 : 0.5);
+      const at = this.along(aim ?? this.v4.set(0.9 * showSide, 1.3, 0.7), showSide === 1 ? 1 : -1, point ? 0.522 : 0.420, point ? 0 : 0.12);
+      return hand([at.x, at.y, at.z], [0.35, -1, -0.35], point ? 0.10 : 0.95, point ? 0 : -0.20, 0, point ? [0.75, 0.0, 1.15, 1.25, 1.30] : [0.02, 0.08, 0.14, 0.20, 0.26], point ? 0 : 0.5);
     };
     const pick = (h: Gesture['r'] | null): Hand => (h === null ? REST : h === 'show' ? shown(false) : h === 'point' ? shown(true) : h);
     let gl = pick(g.l), gr = pick(g.r);
     if ((g.r === 'show' || g.r === 'point') && showSide === 1) [gl, gr] = [gr, gl];
+    if (this.mode === 'play' && this.hand === 1) [gl, gr] = [gr, gl];
 
     // ---------- blend what he is doing ----------
     const says = still ? 0 : clamp(Math.sin(t * 1.1) * 2 + 1.2, 0, 1), much = 0.88 + 0.24 * Math.abs(Math.sin(this.n * 2.7 + 0.6));   // the hands rest when the words do; no two gestures are equally big
@@ -218,7 +249,7 @@ export class Motion {
         add(hand([0.228 - 0.022 * big * Math.max(0, Math.sin(q) * k), 1.415 - Math.cos(a) * len, 0.008 + Math.sin(a) * len], [0.3, 0, -1], 0.10, 0.05 + a * 0.15, 0, [0.22, 0.34, 0.42, 0.50, 0.56], 0), walk);
       }
       if (wk > 0) {
-        if (k === -1) { const w = still ? 0 : t * 9.2; add(hand([0.375 + Math.sin(w) * 0.044, 1.545 - Math.sin(w) ** 2 * 0.008, 0.190], [0.75, -1, -0.05], 0.05, -0.08, still ? 0 : Math.sin(w - 0.7) * 0.20, [0.02, 0.05, 0.07, 0.10, 0.15], 0.8), wk); }
+        if (k === this.hand) { const w = still ? 0 : t * 9.2; add(hand([0.375 + Math.sin(w) * 0.044, 1.545 - Math.sin(w) ** 2 * 0.008, 0.190], [0.75, -1, -0.05], 0.05, -0.08, still ? 0 : Math.sin(w - 0.7) * 0.20, [0.02, 0.05, 0.07, 0.10, 0.15], 0.8), wk); }
         else add(REST, wk);
       }
       // An arm that hangs trails when he sets off or turns, and swings on when he stops. A raised one is held by its muscles.
@@ -237,36 +268,41 @@ export class Motion {
     // His weight goes from leg to leg, and leans over the leg on the side he is showing something.
     const A = this.wayL.x, B = this.wayR.x, open = 1 - walk, side = clamp((A[0] * ss(A[1], 0.95, 1.15) - B[0] * ss(B[1], 0.95, 1.15)) * 0.05, -0.016, 0.016);
     const sway = still ? 0 : ((Math.sin(t * 0.42) + 0.5 * Math.sin(t * 0.23 + 2) > 0 ? 1 : -1) * 0.018 * (1 - tell * 0.6) + side) * stand;
-    const lean = (B[2] + A[2]) * 0.055 * open, turn = (B[2] - A[2]) * 0.26 * open;   // the back moves with the arms, not after them
+    const aimY = aim ? Math.atan2(aim.x, aim.z) : 0, shows = g.r === 'show' || g.r === 'point';
+    const twist = shows && !gait?.snap ? clamp(aimY * 0.8 - Math.sign(aimY) * 0.76, -0.34, 0.34) * (still ? 1 : ss(into, 0.05, 0.6) * (1 - ss(into, g.time - 0.4, g.time))) : 0;   // for something beside or behind him the back turns too
+    const env = still ? 1 : ss(into, 0.08, 0.45) * (1 - ss(into, g.time - 0.45, g.time - 0.05)), shake = still ? 0 : (g.shake ?? 0) * env * Math.sin(t * 21) * (0.6 + 0.4 * Math.sin(t * 3.1));
+    this.raised = (g.lift ?? 0) * env; this.shaken = shake;
+    const lean = (B[2] + A[2]) * 0.055 * open + (g.bow ?? 0) * env, turn = (B[2] - A[2]) * 0.26 * open + twist * stand;   // the back moves with the arms, not after them
     const eye = m.eye, seeY = eye ? clamp(wrap(Math.atan2(eye.x, eye.z)), -0.85, 0.85) : 0, seeX = eye ? clamp(-Math.atan2(eye.y - 1.62, Math.hypot(eye.x, eye.z)), -0.35, 0.35) : 0;
-    const glance = aim && (g.r === 'show' || g.r === 'point') && tell > 0.5 && !still ? ss(into, 0.05, 0.35) * (1 - ss(into, 1.0, 1.4)) : 0;   // he looks at what he shows, then back at you
-    const aimY = aim ? clamp(Math.atan2(aim.x, Math.max(aim.z, 0.2)), -0.7, 0.7) : 0, aware = seat ? seat.look : 1;
+    const glance = aim && shows && tell + wave - wk > 0.5 && !still ? ss(into, 0.05, 0.35) * (1 - ss(into, 1.0, 1.4)) : 0;   // he looks at what he shows, then back at you
+    const lookY = clamp(aimY, -0.95, 0.95), lookX = aim ? clamp(-Math.atan2(aim.y - 1.62, Math.hypot(aim.x, aim.z)), -0.35, 0.35) : 0, aware = seat ? seat.look : 1;
     const nod = still ? 0 : talk * (Math.sin(t * 5.1) * 0.022 + Math.sin(t * 2.3 + 1) * 0.020) + (g.nod ?? 0) * talk * Math.sin(ss(into, 0.4, 1.1) * Math.PI) * 0.07;
     const away = g.look && !still && stand > 0.8 ? ss(into, 0.25, 0.6) * (1 - ss(into, 1.5, 1.9)) : 0;   // a look at his watch
-    const hy = ((seeY * (1 - glance) + aimY * glance) * (1 - away) + (g.look?.[0] ?? 0) * away) * aware * (1 - walk * 0.4), hx = (seeX * (1 - glance) * (1 - away) + (g.look?.[1] ?? 0) * away) * aware;
+    const hy = ((seeY * (1 - glance) + lookY * glance) * (1 - away) + (g.look?.[0] ?? 0) * away) * aware * (1 - walk * 0.4), hx = ((seeX * (1 - glance) + lookX * glance) * (1 - away) + (g.look?.[1] ?? 0) * away) * aware;
     const bank = gait && !still ? clamp(gait.bank * 0.035, -0.07, 0.07) : 0, lead = gait && !still ? clamp(gait.turn * 0.10, -0.24, 0.24) : 0;
     this.body.to([
       pull * 0.052 + 0.02 * stand + 0.07 * walk + 0.12 * sit * (seat?.keys ?? 0) + lean, turn + lead, -sway * 1.6 - bank, sway,
-      hx + nod + 0.13 * (seat?.keys ?? 0), hy, (still ? 0 : Math.sin(t * 0.7) * 0.018) - hy * 0.10 + talk * Math.sin(t * 1.3) * 0.025, turn,
+      hx + nod + 0.13 * (seat?.keys ?? 0), hy, (still ? 0 : Math.sin(t * 0.7) * 0.018) - hy * 0.10 + talk * Math.sin(t * 1.3) * 0.025 + (g.tip ?? 0) * env, turn,
     ], dt, still);
     const [bx0, by, bz, sx, headX, headY, headZ] = this.body.x, bx = bx0 + (seat?.lean ?? 0), b = this.b, breathe = still ? 0 : Math.sin(t * 1.6);
     // Lowest when both feet are down, highest when he passes over one of them: one smooth wave, never a drop on the heel.
     const front = (0.30 - BACK - 0.026) * big, least = 0.110 + 0.012 * big + Math.sqrt(((this.T + this.S) * 0.994) ** 2 - front * front), most = Math.min(0.938, least + 0.036 * big), hips = least + (most - least) * (0.5 + 0.5 * Math.cos(p.phase * STRIDE * 2));
     b.pelvis.position.set(sx + s * -0.012 * walk, 0.941 * stand + hips * walk + 0.72 * sit, -Math.abs(sx) * 0.2 - 0.02 * sit);
     b.pelvis.rotation.set(0.02 * walk + clamp(bx - 0.05, -0.12, 0.12) * 0.3 * (1 - sit), s * 0.13 * walk * big, sx * 1.9);
-    b.chest.rotation.set(bx + breathe * 0.007 + this.beat, by - s * 0.20 * walk * big, bz - sx * 0.6);
-    b.head.rotation.set(headX - bx * 0.8, headY - by * 0.9 + s * 0.08 * walk * big, headZ - bz * 0.5);
+    b.chest.rotation.set(bx + breathe * 0.007 + this.beat + shake * 0.016, by - s * 0.20 * walk * big, bz - sx * 0.6);
+    b.head.rotation.set(headX - bx * 0.8 - (g.shake ?? 0) * env * 0.10 + shake * 0.010, clamp(headY - by * 0.9, -1.05, 1.05) + s * 0.08 * walk * big, headZ - bz * 0.5);
     this.gaze.x = clamp((hy - headY) * 0.9, -0.3, 0.3); this.gaze.y = clamp((headX - nod - hx) * 0.5, -0.15, 0.15);
 
-    this.arm('l', 1, this.L.x, breathe, this.looseL); this.arm('r', -1, this.R.x, breathe, this.looseR);
+    [1, -1].forEach((k, i) => { const on = aim && g.r === 'point' && showSide === k && !walk ? 1 : 0; this.finger[i] += (on * (still ? 1 : ss(into, 0.10, 0.60)) - this.finger[i]) * (still ? 1 : 1 - Math.exp(-dt * 9)); });
+    this.arm('l', 1, this.L.x, breathe, this.looseL, aim, this.finger[0]); this.arm('r', -1, this.R.x, breathe, this.looseR, aim, this.finger[1]);
     this.steps(walk, sit, p.phase, dt, still, gait);
     // Bending happens in the hips first, then in the back.
     if (seat) { b.pelvis.rotation.x += seat.lean * 0.45; b.chest.rotation.x -= seat.lean * 0.25; }
     // The hips sink just enough for both feet to reach the floor, which gives the walk its natural rise and fall.
     const reach = (this.T + this.S) * 0.994, P = b.pelvis.position, up = 0.05; let low = P.y;
-    if (sit < 0.6) this.goal.forEach((q, i) => { const hx = b.lHip.position.x * (i ? -1 : 1), lim = q.y + up + Math.sqrt(Math.max(0.05, reach * reach - (q.x - hx - P.x) ** 2 - (q.z - P.z) ** 2)), soft = 0.012, h2 = clamp(0.5 + (0.5 * (low - lim)) / soft, 0, 1); low = low + (lim - low) * h2 - soft * h2 * (1 - h2); });
+    if (sit < 0.6) this.ankles.forEach((q, i) => { const hx = b.lHip.position.x * (i ? -1 : 1), lim = q.y + up + Math.sqrt(Math.max(0.05, reach * reach - (q.x - hx - P.x) ** 2 - (q.z - P.z) ** 2)), soft = 0.012, h2 = clamp(0.5 + (0.5 * (low - lim)) / soft, 0, 1); low = low + (lim - low) * h2 - soft * h2 * (1 - h2); });
     P.y += (low - P.y) * (1 - ss(sit, 0.2, 0.6));
-    this.leg('l', 1, this.goal[0]); this.leg('r', -1, this.goal[1]);
+    this.leg('l', 1, this.ankles[0]); this.leg('r', -1, this.ankles[1]);
   }
 
   /** Where each foot has to be: planted on the floor while he stands (with a small step when he has turned away from it), or striding. */
@@ -308,7 +344,7 @@ export class Motion {
         const dx = (f.x - g.x) / S, dz = (f.z - g.z) / S; here[i] = { x: dx * c - dz * s, z: dx * s + dz * c, yaw: wrap(f.yaw - g.yaw) };
       });
     }
-    this.goal.forEach((q, i) => {
+    this.ankles.forEach((q, i) => {
       const k = i ? -1 : 1, h = here[i]; const on = g ? 1 : 1 - walk; q.x = h.x * on + (g ? 0 : 0.085 * k * walk); q.y = 0.075 + lift[i]; q.z = h.z * on; q.pitch = tip[i]; q.yaw = h.yaw * on + (g ? 0 : 0.06 * k * walk);
       // A leg left far behind (the first step after a turn) comes up on its toes instead of pulling the hips down.
       if (g && walk > 0) { const ox = q.x - 0.092 * k, far = Math.hypot(ox, q.z), over = Math.max(0, far - 0.35), give = (over * over) / (over + 0.09) * walk; if (give > 0) { q.x -= (ox / far) * give * 0.75; q.z -= (q.z / far) * give * 0.75; q.y += give * 0.8; q.pitch += give * 2; } }
@@ -342,10 +378,28 @@ export class Motion {
     return Math.acos(clamp(this.d1.dot(this.d2), -1, 1));
   }
 
+  private v1 = new Vector3(); private v2 = new Vector3(); private v3 = new Vector3(); private v4 = new Vector3(); private v5 = new Vector3();
+  /** A place in the room as seen from his chest: the space in which hands are placed. */
+  private toChest(at: Vector3, out: Vector3) {
+    const P = this.b.pelvis, C = this.b.chest;
+    return out.copy(at).sub(P.position).applyQuaternion(this.q3.copy(P.quaternion).invert()).sub(C.position).applyQuaternion(this.q3.copy(C.quaternion).invert()).add(this.rest.chest);
+  }
+  /** Where to hold a hand (outward, up, forward) so that the forearm points straight at a place. `far`: how far to stretch out; `low`: hold it lower, to present rather than point. */
+  private along(at: Vector3, k: 1 | -1, far: number, low: number): Vector3 {
+    const n = k === 1 ? 'l' : 'r', clav = this.b[`${n}Clav`], { U, F } = this;
+    const T = this.toChest(at, this.v1), S = this.v2.copy(this.b[`${n}Sh`].position).applyQuaternion(clav.quaternion).add(clav.position).add(this.rest.chest); T.x *= k; S.x *= k;
+    const t = this.v3.copy(T).sub(S), away = t.length(); t.divideScalar(away || 1);
+    t.set(clamp(t.x, -0.55, 1), clamp(t.y, -0.80, 0.90), Math.max(t.z, -0.22)).normalize();   // as far back as a shoulder goes
+    const r = Math.min(far, Math.max(0.30, (away - 0.20) * 0.85)), bend = Math.acos(clamp((r * r - U * U - F * F) / (2 * U * F), -1, 1));   // close by he does not stretch his arm out over it
+    const p = this.v4.set(0.35, -1, -0.35); p.addScaledVector(t, -p.dot(t)).normalize();
+    const elbow = this.v5.copy(S).addScaledVector(t, Math.cos(bend) * U).addScaledVector(p, Math.sin(bend) * U);
+    p.copy(S).addScaledVector(t, away).sub(elbow).normalize();
+    return elbow.addScaledVector(p, F).setY(elbow.y - low);
+  }
   private palm = [new Vector3(-1, 0, 0), new Vector3(1, 0, 0)]; private thumb = [new Vector3(0, 0, 1), new Vector3(0, 0, 1)]; private q4 = new Quaternion();
-  private arm(n: 'l' | 'r', k: 1 | -1, h: number[], breathe: number, loose: Loose) {
+  private arm(n: 'l' | 'r', k: 1 | -1, h: number[], breathe: number, loose: Loose, aim: Vector3 | null, finger: number) {
     const b = this.b, r = this.rest, clav = b[`${n}Clav`], lift = ss(h[1], 1.22, 1.62), reach = ss(h[2], 0.15, 0.45);
-    clav.rotation.set(0, -k * reach * 0.16, k * (lift * 0.30 + breathe * 0.008 - 0.02));
+    clav.rotation.set(0, -k * reach * 0.16, k * (lift * 0.30 + breathe * 0.008 - 0.02 + this.raised * 0.30 + this.shaken * 0.035));
     // from chest space into the collar bone's space
     this.a.set(h[0] * k, h[1], h[2]).sub(r.chest).sub(clav.position).applyQuaternion(this.q2.copy(clav.quaternion).invert()).sub(b[`${n}Sh`].position);
     this.e.set(h[3] * k, h[4], h[5]).applyQuaternion(this.q2);
@@ -361,6 +415,12 @@ export class Motion {
     ['Idx', 'Mid', 'Rng', 'Pky'].forEach((f, i) => {
       const c = h[10 + i] + loose.curl * (1 + i * 0.12); b[n + f].rotation.set(-fan[i] * h[14], 0, -k * c * 0.85); b[`${n}${f}2`].rotation.z = -k * Math.max(0, c) * 1.15; b[`${n}${f}3`].rotation.z = -k * Math.max(0, c) * 0.75;
     });
+    if (aim && finger > 0.001) {   // the wrist makes the last correction, so the finger really points at the thing
+      const at = this.toChest(aim, this.v1).sub(this.v2.set(h[0] * k, h[1], h[2])).sub(this.v3.copy(b[`${n}Idx`].position).applyQuaternion(f)).applyQuaternion(this.q3.copy(f).invert()).normalize();
+      const way = this.v2.copy(b[`${n}Idx3`].position).applyQuaternion(b[`${n}Idx2`].quaternion).add(b[`${n}Idx2`].position).applyQuaternion(b[`${n}Idx`].quaternion).normalize();
+      const want = this.q2.setFromUnitVectors(way, at), angle = 2 * Math.acos(Math.min(1, Math.abs(want.w))); if (angle > 0.70) want.slerp(this.q3.identity(), 1 - 0.70 / angle);
+      const hand = b[`${n}Hand`], own = this.q3.setFromEuler(this.eu.set(-(h[8] + loose.tilt), 0, -k * (h[7] + loose.bend))); hand.quaternion.setFromAxisAngle(UPV, turn * 0.4).multiply(own.slerp(want, finger));
+    }
     const c = h[9]; b[`${n}Thumb`].rotation.set(c * 0.30, 0, -k * c * 0.55); b[`${n}Thumb2`].rotation.set(c * 0.45, 0, -k * c * 0.35); b[`${n}Thumb3`].rotation.set(c * 0.55, 0, -k * c * 0.25);
   }
 

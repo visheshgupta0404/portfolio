@@ -34,6 +34,8 @@ export interface Clickable { key: string; obj: Object3D; label: string }
 export interface Furniture {
   anchors: Record<string, Object3D>;
   clickables: Clickable[];
+  /** Places he points at that are not things you can click: a row on a board, a part of a picture. */
+  marks: Record<string, Vector3>;
   /** Shared RGB material (gaming room strips, fans, keyboard): emissive = act colour. */
   led: Mat;
   rugGlow: Mat;
@@ -194,7 +196,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   const shine = () => new MeshBasicMaterial({ color: new Color(0, 0, 0), transparent: true, depthWrite: false, blending: AdditiveBlending });
 
   const F: Furniture = {
-    anchors, clickables, led, rugGlow, neon, screens, shown: c.gameOver?.body ? ['gaming', 'lab'] : ['gaming'], codeTex, carts: [], own: [], slot: new Vector3(), stack: { keys: [], head: () => {} }, trophies: [], frames: [], signs: [], rackLeds: [], stationGlow: [],
+    anchors, clickables, marks: {}, led, rugGlow, neon, screens, shown: c.gameOver?.body ? ['gaming', 'lab'] : ['gaming'], codeTex, carts: [], own: [], slot: new Vector3(), stack: { keys: [], head: () => {} }, trophies: [], frames: [], signs: [], rackLeds: [], stationGlow: [],
     wallScreens: [], workScreen: null, sharp: {}, doorbell: shell.porch, door: { button: new MeshBasicMaterial(), ring: pool('#ffd9a0', 0), gap: shine(), floor: pool('#ffc98a', 0) }, switches: [], loadResume: () => {}, linkWall: null, chair: { top: new Group(), base: new Group() }, fans: [], blobs: [], clock: { tex: clockTex, draw: drawClock }, rooms: { hall, gaming, study, lab, trophy, server, living },
   };
 
@@ -231,6 +233,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     for (const o of [chair.top, chair.base]) o.position.set(DX, 0, -5.95); chair.top.rotation.y = Math.PI;
     click('chair', chair.top, 'Back to the start');
     plane(2.88, 0.72, neon, DX, 2.6, -7.15, 0, G);
+    F.marks.name = new Vector3(DX, 2.6, -7.15); F.marks.books = new Vector3(SHELF.x - 0.42, SHELF.boards[1] + 0.12, SHELF.z + 0.05);
     rbox(0.84, 0.34, 0.05, black, -9.65, 2.7, -7.15, G);
     plane(0.78, 0.29, new MeshBasicMaterial({ map: clockTex, color: new Color(1.6, 1.6, 1.6) }), -9.65, 2.7, -7.12, 0, G);
     plane(0.6, 0.72, std({ map: T.calendar(), rough: 0.9 }), -9.65, 1.85, -7.16, 0, G);
@@ -313,7 +316,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     };
     drawHead('My tech stack', '#22d3ee'); F.stack.head = drawHead;
     plane(BW - 0.04, (BW - 0.04) * 150 / 1280, new MeshBasicMaterial({ map: headTex, color: new Color(0.74, 0.74, 0.74) }), 0, BH / 2 - HEAD / 2, 0.008, 0, sk);
-    let kn = 0;
+    let kn = 0; F.marks.stack = new Vector3(3.4, 1.62, -4.72);
     for (const [r, q] of groups.entries()) {
       yield; const n = Math.max(5, q.tags.length), pitch = (BW - LABEL - 0.06) / n, size = Math.min(pitch - 0.05, rowH - 0.05, 0.4);
       q.tags.forEach((name, i) => {
@@ -413,7 +416,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     // ============ LEADERSHIP ROOM (x 3.5…10.5, z 1.25…7.25) ============
     const P = R.trophy; cove(P, 'trophy', '#ffc04d', 0.19); yield;
     const items = rolesOf(c.beyond.items.slice(0, 6));
-    yield* made().trophy(P, items.length); yield;
+    yield* made().trophy(P, items.length); F.marks.cups = new Vector3(9.55, 2.13, 6.93); yield;
     const LW = 2.6, LH = LW * 0.65, tc = at(P, 7, 7.04, 'n'); tc.position.y = 1.62;
     rbox(LW + 0.08, LH + 0.08, 0.06, walnut, 0, 0, 0, tc, 0.015);
     plane(LW, LH, new MeshBasicMaterial({ map: A.rosterBoard('Teams I help run', items), color: new Color(0.76, 0.76, 0.76) }), 0, 0, 0.034, 0, tc);
@@ -426,7 +429,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
       add(new CylinderGeometry(0.015, 0.015, 0.1, 10), tg, 0, 0.07, 0, tr);
       add(new CylinderGeometry(0.09, 0.04, 0.14, 20), tg, 0, 0.19, 0, tr);
       for (const s of [-1, 1]) add(new TorusGeometry(0.04, 0.008, 8, 16, Math.PI), tg, s * 0.09, 0.2, 0, tr).rotation.z = s * -Math.PI / 2;
-      F.trophies.push({ mesh: tr, glow: tg, home: tr.position.clone() });
+      F.trophies.push({ mesh: tr, glow: tg, home: tr.position.clone() }); tc.updateWorldMatrix(true, false); F.marks[`row:${i}`] = tc.localToWorld(new Vector3(-0.2, tr.position.y + 0.07, 0.04));
       click(`trophy:${i}`, tr, `${it.role} · ${it.org}${it.past ? ' (past)' : ''}`);
     });
     click('coop', tc, 'Teams I help run'); lightSwitch('trophy', 8.84, 1.25, 7.165, 'n');
@@ -451,7 +454,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     // ============ GITHUB ROOM (x −3.5…3.5, z 1.25…7.25) ============
     const V = R.server; cove(V, 'server', '#35e08a', 0.11); yield;
     const mb = at(V, 0, 7.13, 'n'); slatWall(kit, mb, -1.95, 1.95, 0.02, 2.75, 0, 0.68);
-    const mw = at(V, 0, 7.03, 'n'); mw.position.y = 1.68;
+    const mw = at(V, 0, 7.03, 'n'); mw.position.y = 1.68; F.marks.heat = new Vector3(0, 1.61, 7.0); F.marks.repos = new Vector3(-0.27, 1.02, 7.0);   // where board.ts draws them
     rbox(3.1, 1.785, 0.06, black, 0, 0, 0, mw, 0.02);
     const mwScreen = plane(3.0, 1.6875, screens.server, 0, 0, 0.032, 0, mw);
     click('live', mwScreen, 'Open my GitHub'); lightSwitch('server', 2.1, 1.12, 7.165, 'n');

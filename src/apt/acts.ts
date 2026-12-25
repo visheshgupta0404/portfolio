@@ -46,7 +46,9 @@ export interface AptAct extends Act {
   glance?: [number, number];
   /** The same on upright screens, which see less to the sides. */
   glancePhone?: [number, number];
-  /** On upright screens, one step looks at another part of the room, which they would never see otherwise. */
+  /** From this step on he stands somewhere else: beside what he shows then. */
+  moves?: { step: number; at: [number, number] };
+  /** On upright screens, from this step on the camera looks at another part of the room, which they would never see otherwise. */
   turnPhone?: { step: number; look: V3 };
   steps: Step[];
   /** What can only be seen on the wall: said in the text version of the page. */
@@ -99,7 +101,7 @@ export function buildAptActs(c: Content): AptAct[] {
   acts.push({
     key: 'prologue', room: 'gaming', screenId: 'gaming', act: 'START', cart: 'About me', heading: 'About me room', sub: 'Meet your host', roomLine: 'Come in and say hi',
     color: '#8b5cf6', sky: 'sunset', spot: 'desk', screen: 'menu', level: 1, achievement: 'Press Start', stop: 'About me',
-    at: [-5.75, -5.25], look: 'camera', pose: 'wave', bubble: `Hey, I'm ${name}. Come on in, I'll show you around.`,
+    at: [-5.75, -5.25], moves: { step: ch('curious')?.body?.length ? 2 : 1, at: [-5.62, -6.28] }, look: 'camera', pose: 'wave', bubble: `Hey, I'm ${name}. Come on in, I'll show you around.`,
     cam: [-6.35, 1.62, -1.95], lookAt: [-6.7, 1.3, -5.6], camPhone: [-4.6, 1.62, -1.8], lookPhone: [-6.8, 1.35, -6.2], glance: [-10.5, -5.1], glancePhone: [-10.5, -3.3],
     ...(ch('curious')?.body?.length && { turnPhone: { step: 1, look: [-5.2, 1.12, -7] as V3 } }),   // the shelf with the games
     eyebrow: c.profile.headline, title: `Hi, I'm ${c.profile.name}`, body: c.profile.tagline, links: [],
@@ -136,7 +138,7 @@ export function buildAptActs(c: Content): AptAct[] {
     acts.push({
       key: 'experience', room: 'lab', act: 'PROJECT ROOM', cart: work.title, heading: 'Project room', sub: 'Experience', roomLine,
       color: work.color || '#5aa9ff', sky: 'night', spot: 'experience', screen: 'boss', level: 4, achievement: 'Real World Unlocked', stop: 'Experience',
-      at: [10.05, -2.5], look: 'camera', pose: 'talk', bubble: '',
+      at: [10.14, -2.56], look: 'camera', pose: 'talk', bubble: '',
       cam: [6.8, 1.68, -3.9], lookAt: [10.3, 1.76, -3.9], camPhone: [6.2, 1.68, -3.9],
       frame: { w: 2.4, h: 1.94, at: [10.4, 1.82, -3.9], faces: 'w', keep: 150 },
       eyebrow: 'Experience', title: work.title, body: work.hook, tags: work.tech.slice(0, 6), links: linksOf(work),

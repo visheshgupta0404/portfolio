@@ -19,8 +19,8 @@ for name in (*toon.PARTS, *body.PARTS):
     else:
         if name == 'skin': p = d['p'] * body.HS + body.HEAD; d['j'], d['w'] = body.weights(p, 'neck', d['t']); d['p'] = p          # bends at the neck; the other head parts ride on the head bone
         if 'w' in d: d['w'] = whole(d['w'])
-        if 'jaw' in d: d['morphs'] = {'jaw': d.pop('jaw') * (body.HS if name == 'skin' else 1)}
-        h, b = squeeze.mesh(d, BITS.get(name, 13), 128 if name == 'jeans' else 64)
+        d['morphs'] = {k: d.pop(k) * (body.HS if name == 'skin' else 1) for k in ('jaw', 'close', 'smile', 'round', 'raise') if k in d}
+        h, b = squeeze.mesh(d, BITS.get(name, 13), {'jeans': 128, 'teeth': 1024}.get(name, 64))
     if twin: h['twin'] = 1
     h['at'] = len(buf); buf.extend(b); parts[name] = h
 head = json.dumps({'parts': parts, 'eye': {'at': toon.EYE, 'r': toon.EYE_R}, 'bones': [[n, q, [round(float(x), 5) for x in o]] for n, q, o in body.BONES], 'armRest': float(body.A0), 'head': [float(x) for x in body.HEAD], 'headScale': body.HS}).encode()

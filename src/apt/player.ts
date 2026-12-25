@@ -20,6 +20,8 @@ export interface PlayerHooks {
   sameRoom(i: number, j: number): boolean;
   /** Dip to black, run the callback while black (once the room of stop i is ready), come back. */
   cut(run: () => void, i?: number): void;
+  /** He is still talking there: the self-playing tour waits. */
+  busy?(i: number, s: number): boolean;
   /** Is the room of this stop ready to be seen? */
   ready(i: number): boolean;
   reduced: boolean;
@@ -134,7 +136,8 @@ export function createPlayer(rail: Rail, way: Way, hooks: PlayerHooks) {
       wait -= dt;
       if (wait <= 0) {
         const p = cur();
-        if (p.kind === 'hold' && p.act === rail.segs.length - 1 && rail.stepAt(x) >= rail.segs[p.act].steps - 1) pause(); else next(true);
+        if (p.kind === 'hold' && hooks.busy?.(p.act, rail.stepAt(x))) wait = 0.3;
+        else if (p.kind === 'hold' && p.act === rail.segs.length - 1 && rail.stepAt(x) >= rail.segs[p.act].steps - 1) pause(); else next(true);
       }
     }
     return x;
