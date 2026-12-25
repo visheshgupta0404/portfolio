@@ -89,6 +89,7 @@ export function openTerminal(c: Content, hooks: TerminalHooks) {
       return;
     }
     if (e.key !== 'Enter') return;
+    e.preventDefault();   // the same press must not also push the first button of what it opens
     const line = input.value.trim().slice(0, 200);
     input.value = '';
     print(`${prompt} ${line}`);

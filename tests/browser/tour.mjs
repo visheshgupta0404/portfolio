@@ -60,6 +60,36 @@ parts.bell = async () => {
   await t.close();
 };
 
+/** Every stop and step at five window sizes; all case studies; a full game. */
+parts.visit = async () => {
+  for (const [w, h, options] of [[1366, 768], [1280, 551], [390, 844], [844, 390, { hasTouch: true }], [768, 1024, { hasTouch: true }]]) {
+    const t = await enter(w, h, options), { page } = t, stops = await page.evaluate(() => window.__apt.acts.map((a) => [a.key, a.steps.length])), bad = []; let n = 0;
+    for (const [key, steps] of stops) for (let s = 0; s < steps; s++) {
+      await t.jump(key, s); await page.waitForTimeout(s ? 420 : 700); n++;
+      const wrong = await page.evaluate((s) => {
+        const card = document.getElementById('g-card'), r = card.getBoundingClientRect(), pane = card.querySelectorAll('.c-pane')[s], out = [];
+        if (!card.classList.contains('on') || card.inert) out.push('no panel'); if (r.left < 0 || r.right > innerWidth + 0.5 || r.top < 40 || r.bottom > innerHeight + 0.5) out.push('panel leaves the window');
+        if (!pane?.classList.contains('on') || pane.textContent.trim().length < 12) out.push('no text'); else if (pane.scrollWidth > pane.clientWidth + 1) out.push('text wider than the panel'); else if (pane.clientHeight < 60 && pane.scrollHeight > pane.clientHeight + 2) out.push(`only ${pane.clientHeight} px for the text`);
+        for (const b of card.querySelectorAll('button,a')) { const q = b.getBoundingClientRect(); if (q.width && getComputedStyle(b).visibility === 'visible' && !b.closest('.c-pane') && (q.left < r.left - 1 || q.right > r.right + 1 || q.bottom > r.bottom + 1)) out.push(`cut off: ${b.textContent.slice(0, 20)}`); }
+        if (document.documentElement.scrollWidth > innerWidth + 1) out.push('page scrolls sideways'); return out;
+      }, s); if (wrong.length) bad.push(`${key} ${s + 1}: ${wrong.join(', ')}`);
+    }
+    ok(!bad.length, `all ${n} steps of ${stops.length} stops at ${w}×${h}`, bad);
+    if (w === 1366 || w === 390) {
+      const cases = await page.evaluate(() => window.__apt.acts.filter((a) => a.project).map((a) => [a.key, a.title])); let good = 0;
+      for (const [key, title] of cases) {
+        await t.jump(key); await page.waitForTimeout(500); await page.locator('.g-card .c-foot button', { hasText: 'Full case study' }).click(); const d = page.locator('dialog.a-case'); await d.waitFor({ timeout: 4000 });
+        const q = await d.evaluate(async (e) => ({ title: e.querySelector('h2').textContent, parts: e.querySelectorAll('section h3').length, wide: e.scrollWidth <= e.clientWidth + 1, pics: (await Promise.all([...e.querySelectorAll('img')].map((i) => { i.loading = 'eager'; return i.decode().then(() => true, () => false); }))).every(Boolean) }));
+        if (q.title === title && q.parts >= 2 && q.wide && q.pics) good++; else ok(false, `case study of ${title}`, q); await page.keyboard.press('Escape'); await d.waitFor({ state: 'detached' });
+      }
+      ok(good === cases.length && good >= 5, `all ${good} case studies open, with their pictures (${w}×${h})`);
+      await page.evaluate(() => window.__apt.terminal()); await page.locator('#term-in').fill('game'); await page.keyboard.press('Enter'); await page.locator('dialog.game .btn', { hasText: 'Start' }).click(); let rounds = 0;
+      for (; rounds < 12 && !/Game over/.test(await words(page)); rounds++) { await page.locator('.game-chip').nth(rounds % 4).click(); await page.locator('dialog.game .btn', { hasText: 'Check' }).click(); await page.locator('.game-result .btn').click(); }
+      ok(/\d+ points/.test(await words(page)) && rounds === 5, `a full game of ${rounds} rounds ends with a score (${w}×${h})`); await page.locator('dialog.game .btn', { hasText: 'Play again' }).click(); ok(/Round 1/.test(await words(page)), 'and starts again');
+    }
+    await t.close();
+  }
+};
 /** The start screen on the monitor is real. */
 parts.modes = async () => {
   const t = await enter(), { page } = t; await t.jump('prologue'); await page.waitForTimeout(1200);
@@ -105,8 +135,8 @@ parts.hints = async () => {
     const t = await enter(w, h), { page } = t;
     for (const stop of ['prologue', 'skills', 'project:0', 'coop', 'live', 'player2']) {
       await t.jump(stop); await page.waitForTimeout(150); const on = await page.waitForFunction(() => window.__apt.spots.on, null, { timeout: 6000 }).then(() => true, () => false); await page.waitForTimeout(500);
-      const seen = await page.evaluate(() => [...document.querySelectorAll('.a-spot:not([hidden])')].map((e) => { const s = e.querySelector('span'), r = s.getBoundingClientRect(); return { word: getComputedStyle(s).display !== 'none', fits: r.left >= 0 && r.right <= innerWidth }; }));
-      ok(on && seen.length > 0 && seen.every((s) => s.word === w < 700 && (!s.word || s.fits)), `${stop} points out what can be clicked at ${w}×${h}`, seen);
+      const seen = await page.evaluate(() => [...document.querySelectorAll('.a-spot:not([hidden])')].map((e) => { const s = e.querySelector('span'), r = s.getBoundingClientRect(); return { self: !s.textContent, word: getComputedStyle(s).display !== 'none', fits: r.left >= 0 && r.right <= innerWidth }; }));
+      ok(on && seen.length > 0 && seen.every((s) => (s.self ? !s.word : s.word === w < 700) && (!s.word || s.fits)) && seen.some((s) => !s.self), `${stop} points out what can be clicked at ${w}×${h}`, seen);
     }
     await page.waitForFunction(() => !window.__apt.spots.on, null, { timeout: 8000 }); await t.jump('skills'); await page.waitForTimeout(2000); ok(!await page.evaluate(() => window.__apt.spots.on), 'and not a second time'); await t.close();
   }
@@ -210,7 +240,7 @@ parts.terminal = async () => {
   }
   await type('clear'); ok(await page.evaluate(() => document.querySelector('.term-out').textContent === ''), 'terminal: clear');
   await type('exit'); ok(await page.locator('dialog.term').count() === 0, 'terminal: exit');
-  await open(); await type('game'); ok(await page.locator('dialog.game').count() === 1, 'terminal: game opens the game');
+  await open(); await type('game'); ok(/Start/.test(await page.locator('dialog.game').textContent()), 'terminal: game opens the game, with its rules first');
   await t.close();
 };
 
@@ -282,9 +312,9 @@ parts.dialogs = async () => {
   const press = async (selector) => { await page.locator(selector).first().waitFor(); await page.locator(selector).first().focus(); await page.keyboard.press('Enter'); };
   await press('#a-menu'); await check('menu', '#a-menu', 'dialog.a-panel');
   await press('#a-menu'); await page.locator('dialog.a-panel button', { hasText: 'All stops' }).focus(); await page.keyboard.press('Enter'); await check('all stops', '#a-menu', 'dialog.a-panel');
-  await t.jump('project:0'); await page.waitForTimeout(700); await press('.g-card .c-foot button'); await check('case study', '.g-card', 'dialog.a-case');
-  await press('.g-card .c-foot button'); await page.locator('dialog.a-case .c-zoom').first().focus(); await page.keyboard.press('Enter'); await check('picture over the case study', 'dialog.a-case', 'dialog.a-pic'); await page.keyboard.press('Escape');
-  await t.jump('player2'); await page.waitForTimeout(700); if (await page.locator('.g-card button.c-btn.primary').count()) { await press('.g-card button.c-btn.primary'); await check('resume picture', '.g-card', 'dialog.a-pic'); }   // the seed content has no resume file
+  await t.jump('project:0'); await page.waitForTimeout(700); await press('.g-card .c-foot button:not(.c-break)'); await check('case study', '.g-card', 'dialog.a-case');
+  await press('.g-card .c-foot button:not(.c-break)'); await page.locator('dialog.a-case .c-zoom').first().focus(); await page.keyboard.press('Enter'); await check('picture over the case study', 'dialog.a-case', 'dialog.a-pic'); await page.keyboard.press('Escape');
+  await t.jump('player2'); await page.waitForTimeout(700); if (await page.locator('#g-card button.c-btn.primary').count()) { await press('#g-card button.c-btn.primary'); await check('resume picture', '.g-card', 'dialog.a-pic'); }   // the seed content has no resume file
   await page.locator('#a-menu').focus(); await page.evaluate(() => window.__apt.terminal()); await check('terminal', '#a-menu', 'dialog.term');
   await page.evaluate(() => window.__apt.terminal()); await page.locator('#term-in').fill('game'); await page.keyboard.press('Enter'); await check('quiz', null, 'dialog.game');
   await t.close();
@@ -311,7 +341,8 @@ parts.taps = async () => {
     for (const k of ['prologue', 'project:0', 'live', 'player2']) { await t.jump(k); await t.page.waitForTimeout(700); await measure(k); }
     await t.page.evaluate(() => document.getElementById('a-menu').click()); await t.page.waitForTimeout(200); await measure('menu'); await t.page.keyboard.press('Escape');
     await t.page.evaluate(() => window.__apt.terminal()); await t.page.waitForTimeout(200); await measure('terminal'); await t.page.locator('#term-in').fill('game'); await t.page.keyboard.press('Enter'); await t.page.waitForTimeout(200); await measure('quiz');
-    await t.page.locator('dialog.game .btn').click(); await t.page.waitForTimeout(200); await measure('quiz round');
+    await t.page.locator('dialog.game .btn').click(); await t.page.waitForTimeout(200); await measure('quiz round'); await t.page.locator('dialog.game .deep-close').click(); if (await t.page.locator('dialog[open]').count()) await t.page.keyboard.press('Escape');
+    await t.jump('project:0'); await t.page.waitForTimeout(500); await t.page.locator('.c-break').click(); await t.page.waitForFunction(() => window.__apt.breaker.story.phase === 'approve', null, { timeout: 9000 }); await t.page.waitForTimeout(500); await measure('outage');
     ok(!small.size, `everything can be hit with a finger at ${w}×${h}`, [...small]); await t.close();
   }
 };
