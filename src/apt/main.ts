@@ -38,7 +38,7 @@ import { createPlayer } from './player';
 import { createCard, openCaseStudy } from './card';
 import { createSharp, openPicture } from './sharp';
 import { createLinkWall, type Blob } from './linkwall';
-import { fitDistance, fovOf, frameStops, stacked } from './fit';
+import { fitDistance, fovOf, frameStops, sideView, stacked } from './fit';
 import { loadIcons } from './logos';
 import { wordCount, type Block } from '../data/casestudy';
 import type { GithubStats } from '../data/types';
@@ -46,6 +46,7 @@ import { iconOf, iconOfUrl } from '../data/icons';
 import { thousands } from '../data/words';
 import { createMinimap } from './minimap';
 import { openPanel } from './panel';
+import { comeBack, onLost } from './recover';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -104,12 +105,14 @@ async function boot() {
   await breathe();
   await slices(rooms.build('hall')); film.progress(0.26);
   await slices(rooms.build('gaming')); film.progress(0.36);
-  const rail = buildRail(frameStops(acts, innerWidth, innerHeight));
+  const rail = buildRail(frameStops(acts, innerWidth, innerHeight), sideView(innerWidth, innerHeight));
   mark('first rooms built');
   // The drawing surface has its full size from the start: changing it later waits until the graphics card has done all it was asked for.
   const density = () => fullDensity(innerWidth, innerHeight, devicePixelRatio, phone);
   canvas.width = Math.floor(innerWidth * density()); canvas.height = Math.floor(innerHeight * density());
   const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  let lost = false, place = () => ({ key: '', step: 0 });
+  onLost(canvas, () => place(), () => { lost = true; const d = document.getElementById('a-dip')!; d.classList.add('on', 'lost'); }, () => sorry('Your browser stopped drawing the 3D apartment, twice.', true));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.debug.checkShaderErrors = import.meta.env.DEV;   // the check waits for the graphics card, once per program
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -459,7 +462,7 @@ async function boot() {
     return out;
   };
   const measureShift = () => {
-    if (stacked(innerWidth, innerHeight)) { shift.x = 0; shift.y = 0.21; } else { shift.x = Math.min(0.2, (card.offsetLeft + card.offsetWidth) / 2 / innerWidth); shift.y = 0; }
+    if (stacked(innerWidth, innerHeight)) { shift.x = 0; shift.y = 0.21; } else { shift.x = Math.min(0.25, (card.offsetLeft + card.offsetWidth) / 2 / innerWidth); shift.y = 0; }
   };
   addEventListener('resize', measureShift); measureShift();
 
@@ -491,7 +494,9 @@ async function boot() {
     for (let i = Math.max(0, c); i < acts.length && hi === Infinity; i++) if (!rooms.ready(acts[i].room)) hi = rail.segs[i].start - 0.004;
     return [lo, hi];
   };
+  place = () => ({ key: curAct < 0 ? '' : acts[curAct].key, step: curAct < 0 ? 0 : rail.stepAt(player.x) });
   const frame = (now: number) => {
+    if (lost) return;
     // The front door is drawn three times before anyone sees it, so the first one you see is not the first one drawn.
     if (film.covers && rehearsed > 3) { backstage(film.moving ? 0 : 12); requestAnimationFrame(frame); return; }
     if (film.covers && !opening && ++rehearsed > 3) { mark('door ready'); film.ready(); requestAnimationFrame(frame); return; }
@@ -754,12 +759,15 @@ async function boot() {
     // Just right of the head; on the left when he stands left of what he presents; higher up when the screen edge
     // pushes it back over the wall. It must never hide the thing being shown.
     headSeen = !stacked(innerWidth, innerHeight) || (sp.z < 1 && Math.abs(sp.x) < 0.95);   // on a phone he is often outside the picture
-    const hx = (sp.x * 0.5 + 0.5) * innerWidth, wantX = A.bubbleLeft && !stacked(innerWidth, innerHeight) ? hx - bubble.offsetWidth - 14 : hx + 14;
-    const bx = MathUtils.clamp(wantX, 12, innerWidth - 262), by = wantX > bx + 40 && !stacked(innerWidth, innerHeight) ? 104 : MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight - 6, 130, innerHeight - 60);
+    const tall = stacked(innerWidth, innerHeight), left = tall ? sp.x > 0 : !!A.bubbleLeft;   // on a phone beside his head: above it is what he shows
+    const hx = (sp.x * 0.5 + 0.5) * innerWidth, wantX = left ? hx - bubble.offsetWidth - (tall ? 32 : 14) : hx + 14;
+    const bx = MathUtils.clamp(wantX, 12, innerWidth - 262), by = wantX > bx + 40 && !tall ? 104 : MathUtils.clamp((-sp.y * 0.5 + 0.5) * innerHeight + (tall && left ? 54 : -6), 130, innerHeight - 60);
+    const low = !tall && innerHeight <= 480;   // a phone held sideways: every place beside him hides something, so his line goes to the top
+    if (left !== bubble.classList.contains('left')) bubble.classList.toggle('left', left);
     // never half-hidden behind the panel
-    const covered = stopIdx >= 0 && !stacked(innerWidth, innerHeight) && now >= sayUntil && bx < card.offsetLeft + card.offsetWidth + 6 && by + 60 > card.offsetTop;
+    const covered = !low && stopIdx >= 0 && !tall && now >= sayUntil && bx < card.offsetLeft + card.offsetWidth + 6 && by + 60 > card.offsetTop;
     bubble.classList.toggle('on', !!line && !covered && (now < sayUntil || headSeen));
-    const bt = `translate(${Math.round(bx)}px, ${Math.round(sp.z > 1 ? innerHeight * 0.3 : by)}px) translate(0, -100%)`;
+    const bt = low ? 'translate(58px, 43px) translate(0, -100%)' : `translate(${Math.round(bx)}px, ${Math.round(sp.z > 1 ? innerHeight * 0.3 : by)}px) translate(0, -100%)`;
     if (bt !== lastBubble) { lastBubble = bt; bubble.style.transform = bt; }
     // Redrawing the sun's shadows is the most expensive thing here, and the sun never moves. Do it only
     // when a room appears, a door swings, or the host moves in a sunlit room; never in the inner rooms.
@@ -799,7 +807,10 @@ async function boot() {
     await all(rooms.hand(outside)); film.progress(0.55); mark('front door painted');
     for (const id of ['hall', 'gaming'] as const) { await all(rooms.load(id, made)); film.progress(id === 'hall' ? 0.7 : 0.95); mark(`${id} loaded`); }
   }
-  film.onLeave(() => { prevT = performance.now(); lastNow = 0; judgeFrom = prevT + 1500; });
+  film.onLeave(() => {
+    prevT = performance.now(); lastNow = 0; judgeFrom = prevT + 1500;
+    const spot = comeBack(), i = spot ? acts.findIndex((a) => a.key === spot.key) : -1; if (spot && i >= 0) player.go(i, Math.min(spot.step, acts[i].steps.length - 1));   // the picture was lost here a moment ago
+  });
   requestAnimationFrame(frame);
   (window as unknown as { __apt: unknown }).__apt = { rail, player, acts, DOORS, lights: { spot, accentL, key, hemi }, picture, pace, camera, guide, renderer, scene, audio, shell, secrets,
     /** For tests: what a click at this point of the window would hit. */
@@ -807,11 +818,13 @@ async function boot() {
     get keys() { return targets().map((q) => q.key); }, get labels() { return targets().map((q) => q.label); }, terminal, rooms, pictures };
 }
 
-boot().catch((e) => {
-  console.error(e); film.abort(); document.body.classList.add('lit');
-  // No WebGL (or something broke): never leave a blank page. Point to the essentials.
+/** No WebGL (or something broke): never leave a blank page. Point to the essentials. */
+function sorry(line: string, retry = false) {
+  film.abort(); document.body.classList.add('lit'); document.querySelector('.a-fail')?.remove();
   const box = document.createElement('div'); box.className = 'a-fail'; box.setAttribute('role', 'alert');
-  const p = document.createElement('p'); p.textContent = "The 3D apartment couldn't start in this browser.";
+  const p = document.createElement('p'); p.textContent = line;
   const a = document.createElement('a'); a.href = '/resume'; a.className = 'a-btn primary'; a.textContent = '⚡ Open the one-page essentials';
-  box.append(p, a); document.body.append(box);
-});
+  box.append(p, a); if (retry) { const b = document.createElement('button'); b.type = 'button'; b.className = 'a-btn'; b.textContent = 'Try again'; b.addEventListener('click', () => location.reload()); box.append(b); }
+  document.body.append(box); a.focus();
+}
+boot().catch((e) => { console.error(e); sorry("The 3D apartment couldn't start in this browser."); });

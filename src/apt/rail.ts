@@ -67,7 +67,8 @@ function blur(a: Float64Array<ArrayBuffer>, sigma: number): Float64Array<ArrayBu
   return out;
 }
 
-export function buildRail(stops: Stop[]): Rail {
+/** `side`: how far to the left and right the window can see, in radians. */
+export function buildRail(stops: Stop[], side = 1): Rail {
   const pushed = (s: Stop): [number, number] => { const d = Math.hypot(s.look[0] - s.cam[0], s.look[2] - s.cam[2]) || 1, m = (s.push ?? PUSH) / d; return [s.cam[0] + (s.look[0] - s.cam[0]) * m, s.cam[2] + (s.look[2] - s.cam[2]) * m]; };
   const OUT0 = -13.85, OUT1 = -12.65, IN = Math.PI / 2;   // outside the front door, looking down the hallway
 
@@ -196,7 +197,7 @@ export function buildRail(stops: Stop[]): Rail {
     let best = -1, run = 0, end = 0;
     for (let j = 5; j <= 95; j++) {
       sample(seg.start + (seg.walk * j) / 100, o);
-      if (!canSee(o, stops[i - 1].at) && !canSee(o, stops[i].at)) { run++; if (run > best) { best = run; end = j; } } else run = 0;
+      if (!canSee(o, stops[i - 1].at, side) && !canSee(o, stops[i].at, side)) { run++; if (run > best) { best = run; end = j; } } else run = 0;
     }
     seg.swap = best > 0 ? (end - best / 2) / 100 : -1;
   });

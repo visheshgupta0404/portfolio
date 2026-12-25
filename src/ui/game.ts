@@ -7,7 +7,7 @@ import { stackOf } from '../data/tools';
 const BEST_KEY = 'pf-gts-best';
 const ROUND_SECONDS = 20;
 const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
-const best = () => Math.max(0, Number(localStorage.getItem(BEST_KEY)) || 0);
+const best = () => { try { return Math.max(0, Number(localStorage.getItem(BEST_KEY)) || 0); } catch { return 0; } };   // storage may be blocked
 
 /**
  * "Guess the Stack": each round shows one of my projects; pick the technologies it really uses.
@@ -95,7 +95,7 @@ export function openGame(c: Content, onScore: (spec: string | null) => void) {
 
   const end = () => {
     const was = best();
-    if (score > was) localStorage.setItem(BEST_KEY, String(score));
+    if (score > was) try { localStorage.setItem(BEST_KEY, String(score)); } catch { /* storage is blocked */ }
     onScore(`text:${score}`);
     track('game', 'end');
     frame(

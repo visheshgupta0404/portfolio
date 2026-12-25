@@ -101,6 +101,66 @@ parts.font = async () => {
   await t.close();
 };
 
+/** Every window over the page: focus goes in, stays in, Escape closes it and focus goes back to where it was. */
+parts.dialogs = async () => {
+  const t = await enter(), { page } = t, inside = () => page.evaluate(() => { const d = [...document.querySelectorAll('dialog[open]')].at(-1), e = document.activeElement; return !!d && (d.contains(e) || e === document.body); });
+  const check = async (name, opener, selector) => {
+    await page.locator(selector).waitFor({ timeout: 5000 }); await page.waitForTimeout(150);
+    ok(await page.evaluate((s) => document.querySelector(s).contains(document.activeElement), selector), `${name}: focus moves into it`);
+    ok(await page.evaluate((s) => { const d = document.querySelector(s); return !!(d.getAttribute('aria-label') || document.getElementById(d.getAttribute('aria-labelledby'))?.textContent); }, selector), `${name}: it has a name`);
+    let kept = true; for (const k of ['Tab', 'Shift+Tab']) for (let i = 0; i < 14; i++) { await page.keyboard.press(k); kept &&= await inside(); } ok(kept, `${name}: Tab stays inside`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(120); ok(await page.locator(selector).count() === 0, `${name}: Escape closes it`);
+    if (opener) ok(await page.evaluate((o) => !!document.activeElement?.closest(o), opener), `${name}: focus goes back`, await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 90)));
+  };
+  const press = async (selector) => { await page.locator(selector).first().waitFor(); await page.locator(selector).first().focus(); await page.keyboard.press('Enter'); };
+  await press('#a-menu'); await check('menu', '#a-menu', 'dialog.a-panel');
+  await press('#a-menu'); await page.locator('dialog.a-panel button', { hasText: 'All stops' }).focus(); await page.keyboard.press('Enter'); await check('all stops', '#a-menu', 'dialog.a-panel');
+  await t.jump('project:0'); await page.waitForTimeout(700); await press('.g-card .c-foot button'); await check('case study', '.g-card', 'dialog.a-case');
+  await press('.g-card .c-foot button'); await page.locator('dialog.a-case .c-zoom').first().focus(); await page.keyboard.press('Enter'); await check('picture over the case study', 'dialog.a-case', 'dialog.a-pic'); await page.keyboard.press('Escape');
+  await t.jump('player2'); await page.waitForTimeout(700); if (await page.locator('.g-card button.c-btn.primary').count()) { await press('.g-card button.c-btn.primary'); await check('resume picture', '.g-card', 'dialog.a-pic'); }   // the seed content has no resume file
+  await page.locator('#a-menu').focus(); await page.evaluate(() => window.__apt.terminal()); await check('terminal', '#a-menu', 'dialog.term');
+  await page.evaluate(() => window.__apt.terminal()); await page.locator('#term-in').fill('game'); await page.keyboard.press('Enter'); await check('quiz', null, 'dialog.game');
+  await t.close();
+};
+
+/** With a finger: everything that can be tapped has at least 44 × 44 px that belong to it. */
+parts.taps = async () => {
+  for (const [w, h] of [[390, 844], [360, 800], [844, 390], [768, 1024]]) {
+    const t = await enter(w, h, { hasTouch: true, ...(engine === 'firefox' ? {} : { isMobile: true }) }), small = new Set();
+    const measure = async (where) => { for (const s of await t.page.evaluate(() => {
+      const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document, out = [];
+      for (const e of top.querySelectorAll('button,a[href],input,[role=button]')) {
+        const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, mine = (px, py) => { const q = document.elementFromPoint(px, py); return !!q && (q === e || e.contains(q) || q.contains(e) && !!q.closest('label')); };
+        const box = e.closest('dialog,.c-pane')?.getBoundingClientRect();
+        if (!r.width || x < 0 || y < 0 || x > innerWidth || y > innerHeight || !mine(x, y) || (box && (r.top < box.top + 2 || r.bottom > box.bottom - 2))) continue;   // not on the screen, something lies over it, or half scrolled away
+        if (e.matches('.c-p a, .c-ul a')) continue;   // a link inside a sentence
+        const far = (dx, dy) => { let n = 0; while (n < 30 && mine(x + dx * (n + 1), y + dy * (n + 1))) n++; return n; }, edge = (v, max) => Math.max(0, Math.min(22, v, max - v));
+        const wide = far(-1, 0) + far(1, 0) + 1, high = far(0, -1) + far(0, 1) + 1;
+        if (wide < edge(x, innerWidth) + 21 || high < edge(y, innerHeight) + 21) out.push(`${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 26)} ${wide}×${high}`);
+      }
+      return out;
+    })) small.add(`${where}: ${s}`); };
+    await t.page.waitForTimeout(300); await measure('front door');
+    for (const k of ['prologue', 'project:0', 'live', 'player2']) { await t.jump(k); await t.page.waitForTimeout(700); await measure(k); }
+    await t.page.evaluate(() => document.getElementById('a-menu').click()); await t.page.waitForTimeout(200); await measure('menu'); await t.page.keyboard.press('Escape');
+    await t.page.evaluate(() => window.__apt.terminal()); await t.page.waitForTimeout(200); await measure('terminal'); await t.page.locator('#term-in').fill('game'); await t.page.keyboard.press('Enter'); await t.page.waitForTimeout(200); await measure('quiz');
+    await t.page.locator('dialog.game .btn').click(); await t.page.waitForTimeout(200); await measure('quiz round');
+    ok(!small.size, `everything can be hit with a finger at ${w}×${h}`, [...small]); await t.close();
+  }
+};
+
+/** The graphics card drops out: the page comes back to the same step by itself; when it happens again at once, it says so and offers the one-page version. */
+parts.lost = async () => {
+  const t = await enter(), { page } = t; await t.jump('skills', 1); await page.waitForTimeout(600);
+  await page.evaluate(() => { window.before = true; window.__apt.renderer.forceContextLoss(); });
+  await page.waitForFunction(() => !window.before && window.__apt && !document.getElementById('a-boot'), null, { timeout: 45000 });
+  const now = await t.until('skills', 25000); ok(now === 'skills', 'after a lost picture you are back in the same room', now); await page.waitForTimeout(600);
+  ok(await page.evaluate(() => window.__apt.rail.stepAt(window.__apt.player.x)) === 1, 'and at the same step');
+  await page.evaluate(() => window.__apt.renderer.forceContextLoss()); await page.locator('.a-fail').waitFor({ timeout: 6000 });
+  ok(await page.locator('.a-fail a[href="/resume"]').isVisible(), 'the second time: a message with the way to the one-page version');
+  await t.close();
+};
+
 const ask = process.argv.slice(2), run = ask.length ? ask : Object.keys(parts);
 for (const name of run) { if (!parts[name]) { ok(false, `no part called ${name}`); continue; } console.log(`\n${name}`); try { await parts[name](); } catch (e) { ok(false, `${name} stopped`, String(e).slice(0, 300)); } }
 console.log(failed ? `\n${failed} failed` : '\nall good'); await browser.close(); site.close(); process.exit(failed ? 1 : 0);
