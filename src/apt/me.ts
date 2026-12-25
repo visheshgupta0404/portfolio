@@ -47,10 +47,10 @@ function buildHead(parts: Parts, dress: (g: BufferGeometry, m: Material) => Mesh
 
   const R = eye.r, ball = new SphereGeometry(R, 36, 28), at = ball.attributes.position, uv = ball.attributes.uv;
   for (let i = 0; i < at.count; i++) { const k = at.getZ(i) > 0 ? 0.5 : 5; uv.setXY(i, 0.5 + at.getX(i) / R * k, 0.5 + at.getY(i) / R * k); }   // the picture sits on the front
-  const white = new MeshPhysicalMaterial({ map: eyeTexture(), color: '#ece7e2', roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.04 }), lidSkin = new MeshStandardMaterial({ color: '#9d6a4c', roughness: 0.55 }), lash = new MeshStandardMaterial({ color: '#160d0b', roughness: 0.8 });
+  const white = new MeshPhysicalMaterial({ map: eyeTexture(), color: '#ece7e2', roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.04 }), lidSkin = new MeshStandardMaterial({ color: '#99653f', roughness: 0.55 }), lash = new MeshStandardMaterial({ color: '#160d0b', roughness: 0.8 });
   const glint = new MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), glow = new MeshBasicMaterial({ color: '#8b7f86', toneMapped: false }), cap = new SphereGeometry(R + 0.0011, 36, 14, 0, Math.PI * 2, 0, Math.PI / 2), rim = new TorusGeometry(R + 0.0011, 0.0009, 8, 48, Math.PI).rotateX(Math.PI / 2);
   // The upper lashes: a dark line along the arched edge of the opening (the same curve as in toon.py).
-  const edge = new CatmullRomCurve3(Array.from({ length: 17 }, (_, i) => { const u = i / 8 - 1, x = u * 0.0176, y = x * 0.08 + 0.0078 * (1 - Math.abs(u) ** 2.2); return new Vector3(x, y, Math.sqrt((R + 0.0017) ** 2 - x * x - y * y)); })), line = new TubeGeometry(edge, 30, 0.00085, 6);
+  const edge = new CatmullRomCurve3(Array.from({ length: 17 }, (_, i) => { const u = i / 8 - 1, x = u * 0.0160, y = x * 0.09 + 0.0061 * (1 - Math.abs(u) ** 2.2); return new Vector3(x, y, Math.sqrt((R + 0.0017) ** 2 - x * x - y * y)); })), line = new TubeGeometry(edge, 30, 0.00085, 6);
   const balls: Mesh[] = [], lids: Group[] = [], lashes: Mesh[] = [];
   for (const s of [1, -1]) {
     const e = new Group(); e.position.set(eye.at[0] * s, eye.at[1], eye.at[2]); group.add(e);
@@ -63,7 +63,7 @@ function buildHead(parts: Parts, dress: (g: BufferGeometry, m: Material) => Mesh
   const face: Face = {
     apply(f) {
       for (const { k, at } of moves) SHAPES.forEach((n, i) => { if (at[i] !== undefined) k[at[i]] = f[n]; });
-      for (const l of lids) l.rotation.x = -0.46 + f.lid * 0.76 - f.y * 0.5;   // the lid goes along when he looks up or down
+      for (const l of lids) l.rotation.x = -0.37 + f.lid * 0.67 - f.y * 0.5;   // the lid goes along when he looks up or down
       for (const b of balls) b.rotation.set(-f.y, f.x, 0);
       for (const l of lashes) l.position.y = f.raise * 0.0014;
       brow.position.y = browY + f.raise * 0.005; brow.rotation.z = f.tilt * 0.05;

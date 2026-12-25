@@ -155,7 +155,7 @@ parts.avatar = async () => {
   for (const [w, h] of [[1366, 768], [390, 844]]) {
     const t = await enter(w, h), { page } = t, how = `${w}×${h}`;
     await t.jump('coop', 1); const shown = [], end = Date.now() + 16000 * SLOW;
-    while (Date.now() < end && shown.length < 5) { const now = await aim(page); if (now && now.key.startsWith('row:')) { if (shown.at(-1)?.key !== now.key) shown.push(now); else if (now.miss < shown.at(-1).miss) shown[shown.length - 1] = now; } await page.waitForTimeout(90); }
+    while (Date.now() < end && !(shown.length === 5 && shown[4].miss < 0.06)) { const now = await aim(page); if (now && now.key.startsWith('row:')) { if (shown.at(-1)?.key !== now.key) { if (shown.length === 5) break; shown.push(now); } else if (now.miss < shown.at(-1).miss) shown[shown.length - 1] = now; } await page.waitForTimeout(90); }
     ok(shown.map((s) => s.key).join() === 'row:0,row:1,row:2,row:3,row:4', `he goes through the teams one by one (${how})`, shown.map((s) => s.key)); if (w > 700) ok(shown.every((s) => s.miss < 0.12), 'and his finger points at each of them', shown);
     await t.jump('prologue'); await page.waitForTimeout(6500); const said = [];
     for (let i = 0; i < 3; i++) {
