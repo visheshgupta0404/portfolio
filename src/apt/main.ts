@@ -26,7 +26,7 @@ import { createGithubBoard } from './board';
 import { shownWork } from './stack';
 import { buildShell } from './shell';
 import { furnish } from './furnish';
-import { drawByProgram } from './programs';
+import { drawByProgram, drawNearFirst } from './programs';
 import { createRooms, type Job } from './rooms';
 import { detail, phone, pictures } from './pictures';
 import { fetchLight, lightFrom, takeLight } from './light';
@@ -116,7 +116,7 @@ async function boot() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;   // refreshed every other frame below (the sun never moves)
-  drawByProgram(renderer);
+  if (phone) drawByProgram(renderer); else drawNearFirst(renderer, camera);
   const light = await takeLight().catch(() => null); if (light) scene.environment = lightFrom(light, renderer);
   scene.environmentIntensity = 0.18;
   mark('graphics card'); await breathe();
