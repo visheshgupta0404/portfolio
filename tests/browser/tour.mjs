@@ -359,6 +359,45 @@ parts.lost = async () => {
   await t.close();
 };
 
+/** Without 3D, without JavaScript, on a slow line, with the sound on and off, by keyboard, and the other pages. */
+parts.conditions = async () => {
+  const open = async (options, before) => { const c = await browser.newContext({ viewport: { width: 1366, height: 768 }, ...options }), page = await c.newPage(), problems = []; page.on('pageerror', (e) => problems.push(String(e).slice(0, 200))); if (before) await before(page, c); return { page, c, problems }; };
+  {
+    const { page, c, problems } = await open({}, (p) => p.addInitScript(() => { const was = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : was.call(this, k, ...a); }; if (window.OffscreenCanvas) { const w = OffscreenCanvas.prototype.getContext; OffscreenCanvas.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : w.call(this, k, ...a); }; } }));
+    await page.goto(site.url); await page.locator('.a-fail').waitFor({ timeout: 20000 }); ok(await page.locator('.a-fail a[href="/resume"]').isVisible(), 'no 3D: a message and the way to the one-page version'); ok(!problems.length, 'no 3D: no errors', problems); await c.close();
+  }
+  {
+    const { page, c } = await open({ javaScriptEnabled: false }); await page.goto(site.url); const q = await page.locator('body').innerText(); ok(/Vishesh/.test(q) && await page.locator('a[href="/resume"]:visible, noscript a:visible').count() > 0, 'no JavaScript: his name and a way to the text version', q.slice(0, 200)); await c.close();
+  }
+  if (engine === 'chromium') {
+    const { page, c, problems } = await open({ viewport: { width: 390, height: 844 } }, async (p, c) => { const net = await c.newCDPSession(p); await net.send('Network.enable'); await net.send('Network.emulateNetworkConditions', { offline: false, latency: 300, downloadThroughput: 90000, uploadThroughput: 40000 }); });
+    const t0 = Date.now(); await page.goto(site.url, { waitUntil: 'commit' }); await page.locator('#a-boot-go').waitFor({ state: 'visible', timeout: 15000 }); const first = Date.now() - t0; ok(first < 9000, `slow line (0.7 Mbit/s): something to see after ${(first / 1000).toFixed(1)} s`);
+    await page.evaluate(() => document.getElementById('a-boot-go')?.click()); await page.waitForFunction(() => window.__apt && !document.getElementById('a-boot'), null, { timeout: 60000 }); ok(!problems.length, `slow line: the door is there after ${((Date.now() - t0) / 1000).toFixed(0)} s, no errors`, problems); await c.close();
+  }
+  {
+    const t = await enter(), { page } = t, sound = () => page.evaluate(() => ({ on: window.__apt.audio.on, says: document.getElementById('g-sound').textContent, ...window.__apt.audio.now }));
+    await page.mouse.click(700, 40); if (!(await sound()).on) await page.locator('#g-sound').click(); await t.jump('prologue'); const heard = await page.waitForFunction(() => window.__apt.audio.now.playing.includes('gaming') && window.__apt.audio.now.volume > 0.5, null, { timeout: 9000 }).then(() => true, () => false); ok(heard, 'sound on: the room has its song', await sound());
+    const hide = (v) => page.evaluate((v) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+    await hide(true); await page.waitForTimeout(300); ok(!(await sound()).playing.length, 'another tab in front: silent', await sound()); await hide(false); await page.waitForTimeout(600); ok((await sound()).playing.length > 0, 'back again: it goes on', await sound());
+    await page.locator('#g-sound').click(); await page.waitForTimeout(1200); const off = await sound(); ok(!off.on && !off.playing.length && /OFF/.test(off.says), 'sound off: silent', off); await t.close();
+  }
+  {
+    const t = await enter(), { page } = t; await page.keyboard.press('ArrowRight'); await t.until('prologue'); await page.waitForTimeout(500);
+    for (const stop of ['prologue', 'project:0', 'player2']) {
+      await t.jump(stop); await page.waitForTimeout(900); await page.evaluate(() => { document.activeElement?.blur(); }); const bad = []; let n = 0;
+      for (let i = 0; i < 26; i++) { await page.keyboard.press('Tab'); if (await page.evaluate(() => document.activeElement?.matches('.skip'))) await page.waitForTimeout(400); const q = await page.evaluate(() => { const e = document.activeElement; if (!e || e === document.body) return null; const r = e.getBoundingClientRect(), s = getComputedStyle(e); return { name: (e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 24), ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2, seen: r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight && s.visibility === 'visible' }; }); if (!q) continue; n++; if (!q.ring || !q.seen || !q.name) bad.push(q); }
+      ok(n > 8 && !bad.length, `the focus is always visible at ${stop}`, bad);
+    }
+    await t.jump('live'); await page.waitForTimeout(400); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(2500); ok(await t.at() !== 'live', 'the left arrow goes back', await t.at());
+    await t.jump('live'); await page.waitForTimeout(400); await page.keyboard.press('PageUp'); await page.waitForTimeout(800); for (let i = 0; i < 60 && (await t.at()).includes('walking'); i++) await page.waitForTimeout(200); ok(!(await t.at()).includes('walking'), 'PageUp never strands you in a corridor', await t.at());
+    await page.evaluate(() => window.__apt.player.top()); await t.until('door'); await page.locator('#a-start').click(); const came = new Set(), end = Date.now() + 34000; while (Date.now() < end && came.size < 2) { const a = await t.at(); if (!a.includes('walking') && a !== 'door') came.add(a); await page.waitForTimeout(200); } ok(came.has('prologue') && came.size >= 2, 'the tour plays by itself, from stop to stop', [...came]); await t.close();
+  }
+  // /resume and the 404 page are written by the Worker: tests/worker-*.test.ts
+  for (const file of ['classic.html', 'game.html']) {
+    const { page, c, problems } = await open({}); page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text().slice(0, 200)); }); const r = await page.goto(site.url + file); await page.waitForTimeout(2500); const n = (await page.locator('body').innerText()).trim().length; ok(r.status() === 200 && n > 40 && !problems.length, `${file} works`, { status: r.status(), n, problems }); await c.close();
+  }
+};
+
 const ask = process.argv.slice(2), run = ask.length ? ask : Object.keys(parts);
 for (const name of run) { if (!parts[name]) { ok(false, `no part called ${name}`); continue; } console.log(`\n${name}`); try { await parts[name](); } catch (e) { ok(false, `${name} stopped`, String(e).slice(0, 300)); } }
 console.log(failed ? `\n${failed} failed` : '\nall good'); await browser.close(); site.close(); process.exit(failed ? 1 : 0);

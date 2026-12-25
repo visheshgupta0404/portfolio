@@ -21,7 +21,7 @@ export function serve() {
     if (path === '/api/auth/session') return send(200, 'application/json', '{"admin":false,"step":"password","salt":"dGVzdA"}');   // a browser that was set up before: the editor asks for the password
     if (path === '/api/visitors') return send(200, 'application/json', '{"total":0}');
     if (path === '/api/event' || path === '/api/error') { res.writeHead(204); return res.end(); }
-    if (path === '/api/github') return send(200, 'application/json', JSON.stringify({ user: 'test', repos: 1, languages: [{ name: 'Python', count: 1 }], recent: [] }));
+    if (path === '/api/github') return send(200, 'application/json', JSON.stringify({ user: 'test', repos: 1, languages: [{ name: 'Python', count: 1 }], recent: [], weeks: [1, 2, 3, 0, 4, 2, 1, 0, 3, 5, 2, 1] }));
     const file = normalize(join(root, path === '/' ? 'index.html' : path));
     if (!file.startsWith(normalize(root)) || !existsSync(file) || !statSync(file).isFile()) return send(404, 'text/plain', 'not found');
     send(200, TYPES[extname(file)] ?? 'application/octet-stream', readFileSync(file));
