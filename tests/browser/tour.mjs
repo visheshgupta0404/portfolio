@@ -12,6 +12,8 @@ const browser = await pw[engine].launch({
   ...(process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : engine === 'chromium' ? { channel: 'chrome' } : {}),
   args: engine === 'chromium' ? ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])] : [],
 });
+/** On a very busy computer: SLOW=4 waits four times as long before it calls something broken. */
+const SLOW = Number(process.env.SLOW) || 1;
 let failed = 0;
 const ok = (yes, what, more = '') => { if (!yes) failed++; console.log(`${yes ? '  ok  ' : ' FAIL '} ${what}${yes || !more ? '' : `: ${typeof more === 'string' ? more : JSON.stringify(more)}`}`); };
 
@@ -24,14 +26,14 @@ async function enter(width = 1366, height = 768, options = {}) {
   await page.goto(site.url, { waitUntil: 'commit' });
   await page.locator('#a-boot-go').waitFor({ state: 'attached' }); await page.waitForTimeout(300);   // people who ask for less movement get no film, and nothing to skip
   await page.evaluate(() => document.getElementById('a-boot-go')?.click());
-  await page.waitForFunction(() => window.__apt && !document.getElementById('a-boot'), null, { timeout: 45000 });
+  await page.waitForFunction(() => window.__apt && !document.getElementById('a-boot'), null, { timeout: 45000 * SLOW });
   const at = () => page.evaluate(() => { const A = window.__apt, x = A.player.x, p = A.rail.at(x); return p.kind === 'door' ? 'door' : `${A.acts[p.act].key}${p.kind === 'hold' ? '' : ' (walking)'}`; });
   /** Straight to a stop, once its room is ready. */
   const jump = async (key, step = 0) => {
-    await page.waitForFunction((k) => { const A = window.__apt; A.rooms.first(A.acts.find((a) => a.key === k).room); return A.rooms.ready(A.acts.find((a) => a.key === k).room); }, key, { timeout: 30000 });
+    await page.waitForFunction((k) => { const A = window.__apt; A.rooms.first(A.acts.find((a) => a.key === k).room); return A.rooms.ready(A.acts.find((a) => a.key === k).room); }, key, { timeout: 30000 * SLOW });
     await page.evaluate(([k, s]) => { const A = window.__apt, i = A.acts.findIndex((a) => a.key === k); A.player.pause(); A.player.jump(A.rail.stepX(i, s)); }, [key, step]);
   };
-  const until = async (key, ms = 6000) => { const end = Date.now() + ms; let now = await at(); while (now !== key && Date.now() < end) { await page.waitForTimeout(80); now = await at(); } return now; };
+  const until = async (key, ms = 6000) => { const end = Date.now() + ms * SLOW; let now = await at(); while (now !== key && Date.now() < end) { await page.waitForTimeout(80); now = await at(); } return now; };
   return { page, problems, at, jump, until, close: async () => { ok(!problems.length, 'no errors in the console', problems); await context.close(); } };
 }
 /** Where a thing in the room can be clicked: in the middle of all the places that hit it. */
@@ -46,7 +48,7 @@ const parts = {};
 /** He answers the door and leads the way; five rings are the owner's. */
 parts.bell = async () => {
   for (const [w, h, options] of [[1366, 768], [390, 844], [1366, 768, { reducedMotion: 'reduce' }]]) {
-    const t = await enter(w, h, options), { page } = t, how = `${w}×${h}${options ? ', calm' : ''}`, seen = [], end = Date.now() + 16000;
+    const t = await enter(w, h, options), { page } = t, how = `${w}×${h}${options ? ', calm' : ''}`, seen = [], end = Date.now() + 16000 * SLOW;
     await page.locator('#a-bell').click();
     while (Date.now() < end && await t.at() !== 'prologue') { const now = await page.evaluate(() => { const b = document.getElementById('g-bubble'); return [window.__apt.greeting.open ? 'open' : 'shut', b.classList.contains('on') ? b.textContent : ''].join(' '); }); if (seen.at(-1) !== now) seen.push(now); await page.waitForTimeout(60); }
     ok(seen.some((s) => s.startsWith('shut Coming!')) && seen.some((s) => s.startsWith('open Hey!')), `the bell: he answers, opens the door, says hello (${how})`, seen);
@@ -54,9 +56,9 @@ parts.bell = async () => {
   }
   const t = await enter(), { page } = t; const spot = await find(page, 'doorbell'); ok(!!spot, 'the bell on the wall can be clicked');
   for (let i = 0; i < 5; i++) { await page.mouse.click(...spot); await page.waitForTimeout(350); }
-  await page.locator('.ed-login').waitFor({ timeout: 6000 }); ok(/password/i.test(await page.locator('.ed-login').textContent()), 'five rings open the owner’s sign-in, and it asks for the password');
+  await page.locator('.ed-login').waitFor({ timeout: 6000 * SLOW }); ok(/password/i.test(await page.locator('.ed-login').textContent()), 'five rings open the owner’s sign-in, and it asks for the password');
   await page.waitForTimeout(4500); ok(await t.at() === 'door', 'and the tour does not start behind it', await t.at()); await page.keyboard.press('Escape');
-  for (const [how, go] of [['Ctrl+Shift+E', () => page.keyboard.press('Control+Shift+E')], ['five taps on VG', async () => { for (let i = 0; i < 5; i++) await page.locator('.brand').click(); }]]) { await go(); await page.locator('.ed-login').waitFor({ timeout: 6000 }); ok(true, `${how} opens it too`); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+  for (const [how, go] of [['Ctrl+Shift+E', () => page.keyboard.press('Control+Shift+E')], ['five taps on VG', async () => { for (let i = 0; i < 5; i++) await page.locator('.brand').click(); }]]) { await go(); await page.locator('.ed-login').waitFor({ timeout: 6000 * SLOW }); ok(true, `${how} opens it too`); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
   await t.close();
 };
 
@@ -78,7 +80,7 @@ parts.visit = async () => {
     if (w === 1366 || w === 390) {
       const cases = await page.evaluate(() => window.__apt.acts.filter((a) => a.project).map((a) => [a.key, a.title])); let good = 0;
       for (const [key, title] of cases) {
-        await t.jump(key); await page.waitForTimeout(500); await page.locator('.g-card .c-foot button', { hasText: 'Full case study' }).click(); const d = page.locator('dialog.a-case'); await d.waitFor({ timeout: 4000 });
+        await t.jump(key); await page.waitForTimeout(500); await page.locator('.g-card .c-foot button', { hasText: 'Full case study' }).click(); const d = page.locator('dialog.a-case'); await d.waitFor({ timeout: 4000 * SLOW });
         const q = await d.evaluate(async (e) => ({ title: e.querySelector('h2').textContent, parts: e.querySelectorAll('section h3').length, wide: e.scrollWidth <= e.clientWidth + 1, pics: (await Promise.all([...e.querySelectorAll('img')].map((i) => { i.loading = 'eager'; return i.decode().then(() => true, () => false); }))).every(Boolean) }));
         if (q.title === title && q.parts >= 2 && q.wide && q.pics) good++; else ok(false, `case study of ${title}`, q); await page.keyboard.press('Escape'); await d.waitFor({ state: 'detached' });
       }
@@ -97,7 +99,7 @@ parts.modes = async () => {
   await page.evaluate(([x, y]) => { for (let py = y; py > 60; py -= 4) if (window.__apt.at(x, py) !== 'desk') { window.top0 = py + 8; break; } }, spot);
   await page.mouse.click(spot[0], await page.evaluate(() => window.top0)); await page.waitForTimeout(250); ok(/Story mode.*Speedrun.*Recruiter mode.*terminal/s.test(await words(page)), 'the monitor offers three modes and the terminal', await words(page));
   await button('Speedrun').click(); await page.waitForTimeout(700); ok(await page.evaluate(() => window.__apt.player.playing), 'Speedrun plays the tour'); await page.keyboard.press('Space');
-  await t.jump('prologue'); await page.waitForTimeout(700); const code = await find(page, 'code'); ok(!!code, 'the screen with code can be clicked'); if (code) { await page.mouse.click(...code); await page.locator('dialog.term').waitFor({ timeout: 4000 }); ok(true, 'and is the terminal'); await page.keyboard.press('Escape'); }
+  await t.jump('prologue'); await page.waitForTimeout(700); const code = await find(page, 'code'); ok(!!code, 'the screen with code can be clicked'); if (code) { await page.mouse.click(...code); await page.locator('dialog.term').waitFor({ timeout: 4000 * SLOW }); ok(true, 'and is the terminal'); await page.keyboard.press('Escape'); }
   await page.waitForTimeout(200); await page.keyboard.press('t'); ok(await page.locator('dialog.term').count() === 1, 'T opens the terminal'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   const recruit = async () => { await page.locator('#a-menu').click(); await button('Recruiter mode').click(); };
   await recruit(); await page.waitForTimeout(1200); await page.mouse.wheel(0, 40); await page.waitForTimeout(200); ok(await page.evaluate(() => !window.__apt.route.on && document.querySelector('.a-route').hidden), 'scrolling ends recruiter mode');
@@ -134,11 +136,11 @@ parts.hints = async () => {
   for (const [w, h] of [[1366, 768], [390, 844]]) {
     const t = await enter(w, h), { page } = t;
     for (const stop of ['prologue', 'skills', 'project:0', 'coop', 'live', 'player2']) {
-      await t.jump(stop); await page.waitForTimeout(150); const on = await page.waitForFunction(() => window.__apt.spots.on, null, { timeout: 6000 }).then(() => true, () => false); await page.waitForTimeout(500);
+      await t.jump(stop); await page.waitForTimeout(150); const on = await page.waitForFunction(() => window.__apt.spots.on, null, { timeout: 6000 * SLOW }).then(() => true, () => false); await page.waitForTimeout(500);
       const seen = await page.evaluate(() => [...document.querySelectorAll('.a-spot:not([hidden])')].map((e) => { const s = e.querySelector('span'), r = s.getBoundingClientRect(); return { self: !s.textContent, word: getComputedStyle(s).display !== 'none', fits: r.left >= 0 && r.right <= innerWidth }; }));
       ok(on && seen.length > 0 && seen.every((s) => (s.self ? !s.word : s.word === w < 700) && (!s.word || s.fits)) && seen.some((s) => !s.self), `${stop} points out what can be clicked at ${w}×${h}`, seen);
     }
-    await page.waitForFunction(() => !window.__apt.spots.on, null, { timeout: 8000 }); await t.jump('skills'); await page.waitForTimeout(2000); ok(!await page.evaluate(() => window.__apt.spots.on), 'and not a second time'); await t.close();
+    await page.waitForFunction(() => !window.__apt.spots.on, null, { timeout: 8000 * SLOW }); await t.jump('skills'); await page.waitForTimeout(2000); ok(!await page.evaluate(() => window.__apt.spots.on), 'and not a second time'); await t.close();
   }
 };
 
@@ -152,7 +154,7 @@ parts.avatar = async () => {
   const hands = (page) => page.evaluate(() => { const A = window.__apt, out = []; A.guide.root.traverse((o) => { if (o.isBone && /^[lr]Hand$/.test(o.name)) out.push(o.getWorldPosition(new A.camera.position.constructor()).toArray()); }); return out; });
   for (const [w, h] of [[1366, 768], [390, 844]]) {
     const t = await enter(w, h), { page } = t, how = `${w}×${h}`;
-    await t.jump('coop', 1); const shown = [], end = Date.now() + 16000;
+    await t.jump('coop', 1); const shown = [], end = Date.now() + 16000 * SLOW;
     while (Date.now() < end && shown.length < 5) { const now = await aim(page); if (now && now.key.startsWith('row:')) { if (shown.at(-1)?.key !== now.key) shown.push(now); else if (now.miss < shown.at(-1).miss) shown[shown.length - 1] = now; } await page.waitForTimeout(90); }
     ok(shown.map((s) => s.key).join() === 'row:0,row:1,row:2,row:3,row:4', `he goes through the teams one by one (${how})`, shown.map((s) => s.key)); if (w > 700) ok(shown.every((s) => s.miss < 0.12), 'and his finger points at each of them', shown);
     await t.jump('prologue'); await page.waitForTimeout(6500); const said = [];
@@ -176,13 +178,13 @@ parts.voice = async () => {
     await t.jump('prologue'); await page.waitForTimeout(600); await page.locator('.g-card .c-title, .g-card h2').first().click({ force: true }).catch(() => page.mouse.click(w / 2, 90)); await page.waitForTimeout(1200);
     ok(!asked.length && await page.evaluate(() => Object.keys(window.__apt.voice.clips).length === 0), `without recordings nothing is loaded (${how})`, asked); ok(await page.evaluate(() => window.__apt.audio.on), 'the sound is on');
     await page.evaluate(() => { window.__apt.voice.clips.study = { file: 'test.wav', lines: [[0, 'The first words of a test.'], [1.5, 'And a few more, so the line is as long as a real one can get.']] }; });
-    await t.jump('skills'); await page.waitForFunction(() => window.__apt.voice.speaking, null, { timeout: 8000 }); const seen = []; let jaw = 0, free = true;
+    await t.jump('skills'); await page.waitForFunction(() => window.__apt.voice.speaking, null, { timeout: 8000 * SLOW }); const seen = []; let jaw = 0, free = true;
     while (await page.evaluate(() => window.__apt.voice.speaking)) {
       const now = await page.evaluate(() => { const e = document.querySelector('.a-cap'), r = e?.getBoundingClientRect(), c = document.getElementById('g-card').getBoundingClientRect(); let jaw = 0; window.__apt.guide.root.traverse((o) => { if (o.morphTargetDictionary?.jaw !== undefined) jaw = Math.max(jaw, o.morphTargetInfluences[o.morphTargetDictionary.jaw]); }); return { text: e && !e.hidden ? e.textContent : '', jaw, free: !r || (r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && (r.left >= c.right || r.bottom <= c.top)) }; });
       if (now.text && seen.at(-1) !== now.text) seen.push(now.text); jaw = Math.max(jaw, now.jaw); if (now.text) free &&= now.free; await page.waitForTimeout(60);
     }
     ok(seen.length === 2 && seen[0].startsWith('The first') && seen[1].startsWith('And a few'), `the captions follow the recording (${how})`, seen); ok(free, 'and stand beside the panel, inside the window'); ok(jaw > 0.2, 'his mouth moves with the sound', jaw); ok(asked.length === 1, 'the file is loaded once', asked);
-    await page.evaluate(() => { window.__apt.voice.clips.trophy = { file: 'test.wav', lines: [[0, 'Another room.']] }; }); await t.jump('coop'); await page.waitForFunction(() => window.__apt.voice.speaking, null, { timeout: 8000 }); await page.waitForTimeout(500);
+    await page.evaluate(() => { window.__apt.voice.clips.trophy = { file: 'test.wav', lines: [[0, 'Another room.']] }; }); await t.jump('coop'); await page.waitForFunction(() => window.__apt.voice.speaking, null, { timeout: 8000 * SLOW }); await page.waitForTimeout(500);
     await page.locator('#g-sound').click(); await page.waitForTimeout(200); ok(await page.evaluate(() => !window.__apt.voice.speaking && document.querySelector('.a-cap').hidden), 'the sound button silences him, and the captions go'); await t.close();
   }
 };
@@ -190,8 +192,8 @@ parts.voice = async () => {
 /** The red button beside FixOnce: a simulated outage, by mouse, by keyboard, by finger, calm, skipped and walked away from. */
 parts.outage = async () => {
   const story = (page) => page.evaluate(() => { const B = window.__apt.breaker, s = B.story; return s && { phase: s.phase, t: s.t, tried: s.tried.length, senior: s.senior }; });
-  const phase = (page, p) => page.waitForFunction((p) => window.__apt.breaker.story?.phase === p, p, { timeout: 15000, polling: 50 });
-  const light = (page) => page.waitForFunction(() => window.__apt.breaker.power === 1 && window.__apt.breaker.glow === 0, null, { timeout: 6000 }).then(() => true, () => false);
+  const phase = (page, p) => page.waitForFunction((p) => window.__apt.breaker.story?.phase === p, p, { timeout: 15000 * SLOW, polling: 50 });
+  const light = (page) => page.waitForFunction(() => window.__apt.breaker.power === 1 && window.__apt.breaker.glow === 0, null, { timeout: 6000 * SLOW }).then(() => true, () => false);
   const real = (page) => page.evaluate(() => { let n = 0; window.__apt.scene.traverse((o) => { if (o.material?.map?.image?.width === 1024 && o.material.map.image.height === 640) n++; }); return n === 0; });
   const yes = '.o-foot .primary';
   {
@@ -286,7 +288,7 @@ parts.secrets = async () => {
       if (w < 700) { await t.page.locator('#a-menu').click(); await t.page.locator('dialog[open] button', { hasText: 'Secrets' }).click(); } else await t.page.locator('#a-secrets').click();
       await t.page.locator('dialog[open] button', { hasText: 'visitor pass' }).click(); await t.page.locator('.a-pass canvas').waitFor();
       ok(await t.page.evaluate(() => { const c = document.querySelector('.a-pass canvas'), d = c.getContext('2d').getImageData(200, 250, 600, 300).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return n / (d.length / 4) > 60; }), 'the visitor pass shows the room, not a black picture');
-      const [file] = await Promise.all([t.page.waitForEvent('download', { timeout: 6000 }), t.page.locator('.a-pass button', { hasText: 'Save' }).click()]); ok(file.suggestedFilename() === 'visitor-pass.png', 'and can be saved'); await t.page.keyboard.press('Escape');
+      const [file] = await Promise.all([t.page.waitForEvent('download', { timeout: 6000 * SLOW }), t.page.locator('.a-pass button', { hasText: 'Save' }).click()]); ok(file.suggestedFilename() === 'visitor-pass.png', 'and can be saved'); await t.page.keyboard.press('Escape');
     }
     await t.close();
   }
@@ -302,7 +304,7 @@ parts.font = async () => {
 parts.dialogs = async () => {
   const t = await enter(), { page } = t, inside = () => page.evaluate(() => { const d = [...document.querySelectorAll('dialog[open]')].at(-1), e = document.activeElement; return !!d && (d.contains(e) || e === document.body); });
   const check = async (name, opener, selector) => {
-    await page.locator(selector).waitFor({ timeout: 5000 }); await page.waitForTimeout(150);
+    await page.locator(selector).waitFor({ timeout: 5000 * SLOW }); await page.waitForTimeout(150);
     ok(await page.evaluate((s) => document.querySelector(s).contains(document.activeElement), selector), `${name}: focus moves into it`);
     ok(await page.evaluate((s) => { const d = document.querySelector(s); return !!(d.getAttribute('aria-label') || document.getElementById(d.getAttribute('aria-labelledby'))?.textContent); }, selector), `${name}: it has a name`);
     let kept = true; for (const k of ['Tab', 'Shift+Tab']) for (let i = 0; i < 14; i++) { await page.keyboard.press(k); kept &&= await inside(); } ok(kept, `${name}: Tab stays inside`);
@@ -342,7 +344,7 @@ parts.taps = async () => {
     await t.page.evaluate(() => document.getElementById('a-menu').click()); await t.page.waitForTimeout(200); await measure('menu'); await t.page.keyboard.press('Escape');
     await t.page.evaluate(() => window.__apt.terminal()); await t.page.waitForTimeout(200); await measure('terminal'); await t.page.locator('#term-in').fill('game'); await t.page.keyboard.press('Enter'); await t.page.waitForTimeout(200); await measure('quiz');
     await t.page.locator('dialog.game .btn').click(); await t.page.waitForTimeout(200); await measure('quiz round'); await t.page.locator('dialog.game .deep-close').click(); if (await t.page.locator('dialog[open]').count()) await t.page.keyboard.press('Escape');
-    await t.jump('project:0'); await t.page.waitForTimeout(500); await t.page.locator('.c-break').click(); await t.page.waitForFunction(() => window.__apt.breaker.story.phase === 'approve', null, { timeout: 9000 }); await t.page.waitForTimeout(500); await measure('outage');
+    await t.jump('project:0'); await t.page.waitForTimeout(500); await t.page.locator('.c-break').click(); await t.page.waitForFunction(() => window.__apt.breaker.story.phase === 'approve', null, { timeout: 9000 * SLOW }); await t.page.waitForTimeout(500); await measure('outage');
     ok(!small.size, `everything can be hit with a finger at ${w}×${h}`, [...small]); await t.close();
   }
 };
@@ -351,10 +353,10 @@ parts.taps = async () => {
 parts.lost = async () => {
   const t = await enter(), { page } = t; await t.jump('skills', 1); await page.waitForTimeout(600);
   await page.evaluate(() => { window.before = true; window.__apt.renderer.forceContextLoss(); });
-  await page.waitForFunction(() => !window.before && window.__apt && !document.getElementById('a-boot'), null, { timeout: 45000 });
+  await page.waitForFunction(() => !window.before && window.__apt && !document.getElementById('a-boot'), null, { timeout: 45000 * SLOW });
   const now = await t.until('skills', 25000); ok(now === 'skills', 'after a lost picture you are back in the same room', now); await page.waitForTimeout(600);
   ok(await page.evaluate(() => window.__apt.rail.stepAt(window.__apt.player.x)) === 1, 'and at the same step');
-  await page.evaluate(() => window.__apt.renderer.forceContextLoss()); await page.locator('.a-fail').waitFor({ timeout: 6000 });
+  await page.evaluate(() => window.__apt.renderer.forceContextLoss()); await page.locator('.a-fail').waitFor({ timeout: 6000 * SLOW });
   ok(await page.locator('.a-fail a[href="/resume"]').isVisible(), 'the second time: a message with the way to the one-page version');
   await t.close();
 };
@@ -364,19 +366,19 @@ parts.conditions = async () => {
   const open = async (options, before) => { const c = await browser.newContext({ viewport: { width: 1366, height: 768 }, ...options }), page = await c.newPage(), problems = []; page.on('pageerror', (e) => problems.push(String(e).slice(0, 200))); if (before) await before(page, c); return { page, c, problems }; };
   {
     const { page, c, problems } = await open({}, (p) => p.addInitScript(() => { const was = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : was.call(this, k, ...a); }; if (window.OffscreenCanvas) { const w = OffscreenCanvas.prototype.getContext; OffscreenCanvas.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : w.call(this, k, ...a); }; } }));
-    await page.goto(site.url); await page.locator('.a-fail').waitFor({ timeout: 20000 }); ok(await page.locator('.a-fail a[href="/resume"]').isVisible(), 'no 3D: a message and the way to the one-page version'); ok(!problems.length, 'no 3D: no errors', problems); await c.close();
+    await page.goto(site.url); await page.locator('.a-fail').waitFor({ timeout: 20000 * SLOW }); ok(await page.locator('.a-fail a[href="/resume"]').isVisible(), 'no 3D: a message and the way to the one-page version'); ok(!problems.length, 'no 3D: no errors', problems); await c.close();
   }
   {
     const { page, c } = await open({ javaScriptEnabled: false }); await page.goto(site.url); const q = await page.locator('body').innerText(); ok(/Vishesh/.test(q) && await page.locator('a[href="/resume"]:visible, noscript a:visible').count() > 0, 'no JavaScript: his name and a way to the text version', q.slice(0, 200)); await c.close();
   }
   if (engine === 'chromium') {
     const { page, c, problems } = await open({ viewport: { width: 390, height: 844 } }, async (p, c) => { const net = await c.newCDPSession(p); await net.send('Network.enable'); await net.send('Network.emulateNetworkConditions', { offline: false, latency: 300, downloadThroughput: 90000, uploadThroughput: 40000 }); });
-    const t0 = Date.now(); await page.goto(site.url, { waitUntil: 'commit' }); await page.locator('#a-boot-go').waitFor({ state: 'visible', timeout: 15000 }); const first = Date.now() - t0; ok(first < 9000, `slow line (0.7 Mbit/s): something to see after ${(first / 1000).toFixed(1)} s`);
-    await page.evaluate(() => document.getElementById('a-boot-go')?.click()); await page.waitForFunction(() => window.__apt && !document.getElementById('a-boot'), null, { timeout: 60000 }); ok(!problems.length, `slow line: the door is there after ${((Date.now() - t0) / 1000).toFixed(0)} s, no errors`, problems); await c.close();
+    const t0 = Date.now(); await page.goto(site.url, { waitUntil: 'commit' }); await page.locator('#a-boot-go').waitFor({ state: 'visible', timeout: 15000 * SLOW }); const first = Date.now() - t0; ok(first < 9000, `slow line (0.7 Mbit/s): something to see after ${(first / 1000).toFixed(1)} s`);
+    await page.evaluate(() => document.getElementById('a-boot-go')?.click()); await page.waitForFunction(() => window.__apt && !document.getElementById('a-boot'), null, { timeout: 60000 * SLOW }); ok(!problems.length, `slow line: the door is there after ${((Date.now() - t0) / 1000).toFixed(0)} s, no errors`, problems); await c.close();
   }
   {
     const t = await enter(), { page } = t, sound = () => page.evaluate(() => ({ on: window.__apt.audio.on, says: document.getElementById('g-sound').textContent, ...window.__apt.audio.now }));
-    await page.mouse.click(700, 40); if (!(await sound()).on) await page.locator('#g-sound').click(); await t.jump('prologue'); const heard = await page.waitForFunction(() => window.__apt.audio.now.playing.includes('gaming') && window.__apt.audio.now.volume > 0.5, null, { timeout: 9000 }).then(() => true, () => false); ok(heard, 'sound on: the room has its song', await sound());
+    await page.mouse.click(700, 40); if (!(await sound()).on) await page.locator('#g-sound').click(); await t.jump('prologue'); const heard = await page.waitForFunction(() => window.__apt.audio.now.playing.includes('gaming') && window.__apt.audio.now.volume > 0.5, null, { timeout: 9000 * SLOW }).then(() => true, () => false); ok(heard, 'sound on: the room has its song', await sound());
     const hide = (v) => page.evaluate((v) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, v);
     await hide(true); await page.waitForTimeout(300); ok(!(await sound()).playing.length, 'another tab in front: silent', await sound()); await hide(false); await page.waitForTimeout(600); ok((await sound()).playing.length > 0, 'back again: it goes on', await sound());
     await page.locator('#g-sound').click(); await page.waitForTimeout(1200); const off = await sound(); ok(!off.on && !off.playing.length && /OFF/.test(off.says), 'sound off: silent', off); await t.close();
@@ -390,7 +392,7 @@ parts.conditions = async () => {
     }
     await t.jump('live'); await page.waitForTimeout(400); await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(2500); ok(await t.at() !== 'live', 'the left arrow goes back', await t.at());
     await t.jump('live'); await page.waitForTimeout(400); await page.keyboard.press('PageUp'); await page.waitForTimeout(800); for (let i = 0; i < 60 && (await t.at()).includes('walking'); i++) await page.waitForTimeout(200); ok(!(await t.at()).includes('walking'), 'PageUp never strands you in a corridor', await t.at());
-    await page.evaluate(() => window.__apt.player.top()); await t.until('door'); await page.locator('#a-start').click(); const came = new Set(), end = Date.now() + 34000; while (Date.now() < end && came.size < 2) { const a = await t.at(); if (!a.includes('walking') && a !== 'door') came.add(a); await page.waitForTimeout(200); } ok(came.has('prologue') && came.size >= 2, 'the tour plays by itself, from stop to stop', [...came]); await t.close();
+    await page.evaluate(() => window.__apt.player.top()); await t.until('door'); await page.locator('#a-start').click(); const came = new Set(), end = Date.now() + 34000 * SLOW; while (Date.now() < end && came.size < 2) { const a = await t.at(); if (!a.includes('walking') && a !== 'door') came.add(a); await page.waitForTimeout(200); } ok(came.has('prologue') && came.size >= 2, 'the tour plays by itself, from stop to stop', [...came]); await t.close();
   }
   // /resume and the 404 page are written by the Worker: tests/worker-*.test.ts
   for (const file of ['classic.html', 'game.html']) {

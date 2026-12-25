@@ -54,12 +54,13 @@ async function getJson(url: string, timeoutMs: number): Promise<Content> {
 export type ContentSource = 'live' | 'fallback';
 
 /**
- * Live content comes from the Worker's /api/content (Cloudflare D1), with a 2 s timeout.
+ * Live content comes from the Worker's /api/content (Cloudflare D1). It gets 8 s: a slow phone that is busy opening the
+ * apartment can need more than 2 s just to read the answer, and would then show old content without the resume. An error falls back at once.
  * public/content.json is the fallback, so the site still works if the API is down.
  */
 export async function loadContent(): Promise<Content & { source: ContentSource }> {
   try {
-    return { ...sanitize(await getJson('/api/content', 2000)), source: 'live' };
+    return { ...sanitize(await getJson('/api/content', 8000)), source: 'live' };
   } catch (err) {
     console.info('Using fallback content.', err instanceof Error ? err.message : err);
     return { ...sanitize(await getJson('/content.json', 8000)), source: 'fallback' };
