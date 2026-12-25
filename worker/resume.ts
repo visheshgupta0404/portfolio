@@ -4,6 +4,7 @@ import type { Content, Project } from '../src/data/types';
 import { rolesOf } from '../src/data/roles';
 import { readContent } from './content';
 import { SECURITY_HEADERS } from './http';
+import { shareTags } from './seo';
 
 /** Escapes text for HTML (body and attributes). Every database value goes through this. */
 export const esc = (s: unknown): string => String(s ?? '')
@@ -46,6 +47,7 @@ export function renderResume(c: Content, origin: string): string {
 <title>${esc(p.name)} · ${esc(p.headline)} · Essentials</title>
 <meta name="description" content="${esc(`${p.name}: ${p.headline}. ${p.openTo}`.slice(0, 160))}">
 <link rel="canonical" href="${esc(origin)}/resume">
+${shareTags(origin, { name: p.name, title: `${p.name} · ${p.headline}`, desc: p.openTo, path: '/resume' })}
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/inter-5.3.2.woff2" as="font" type="font/woff2" crossorigin>

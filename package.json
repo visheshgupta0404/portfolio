@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p worker",
     "test": "vitest run",
     "test:browser": "node tests/browser/tour.mjs",
+    "share": "node scripts/share/make.mjs",
     "db:seed-sql": "node scripts/seed-sql.mjs > scripts/seed.sql",
     "db:local": "wrangler d1 migrations apply portfolio --local && wrangler d1 execute portfolio --local --file scripts/seed.sql",
     "db:remote": "wrangler d1 migrations apply portfolio --remote && wrangler d1 execute portfolio --remote --file scripts/seed.sql",
