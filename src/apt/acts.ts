@@ -11,7 +11,8 @@ import { groupSkills, shownExperience, shownProjects, shownWork, station, techOf
 /** What one explanation step can hold, on top of the case-study blocks. */
 export type StepBlock = Block
   | { t: 'groups'; items: { name: string; tags: string[] }[] }
-  | { t: 'pairs'; items: { name: string; text: string; url?: string }[] }
+  /** `to`: the stop its name leads to (its key). */
+  | { t: 'pairs'; items: { name: string; text: string; url?: string; to?: string }[] }
   | { t: 'heat'; cal: Calendar }
   | { t: 'links'; items: { label: string; url: string; primary?: boolean; view?: string }[] };
 export interface Step { label: string; blocks: StepBlock[] }
@@ -21,6 +22,8 @@ export interface AptAct extends Act {
   room: RoomId;
   /** Speech bubble on the host's left instead of his right. */
   bubbleLeft?: boolean;
+  /** On a phone: above the picture, where it would otherwise cover the first lines of the wall. */
+  bubbleHigh?: boolean;
   /** Which room screen shows this act's screen style, if the room has one. */
   screenId?: 'gaming' | 'lab' | 'trophy';
   /** Short name for the chapter bar. */
@@ -43,7 +46,11 @@ export interface AptAct extends Act {
   glance?: [number, number];
   /** The same on upright screens, which see less to the sides. */
   glancePhone?: [number, number];
+  /** On upright screens, one step looks at another part of the room, which they would never see otherwise. */
+  turnPhone?: { step: number; look: V3 };
   steps: Step[];
+  /** What can only be seen on the wall: said in the text version of the page. */
+  spoken?: string;
   links: { label: string; url: string; primary?: boolean }[];
   /** Project and experience stops: everything, for the full case study. `index` is the wall screen (-1: the experience screen). */
   project?: { index: number; slug: string; image: string; sections: Section[]; tech: string[]; subtitle: string };
@@ -75,6 +82,9 @@ export const meeting = (c: Content) => (c.meeting ? { label: 'Book a meeting', p
 /** The sharp picture of an uploaded resume's first page, stored beside the PDF. */
 export const resumePicture = (pdf: string) => (/^\/files\/[a-z0-9._-]+\.pdf$/.test(pdf) ? `${pdf.replace(/pdf$/, 'webp')}?hd` : undefined);
 
+/** The key of the stop where a project, or the work experience, is explained. */
+export const keyOf = (c: Content, x: Project) => (x === shownExperience(c) ? 'experience' : `project:${shownProjects(c).indexOf(x)}`);
+
 /** The stop for a project's short name (-1: it is not on the tour). */
 export const projectStop = (acts: Pick<AptAct, 'project'>[], slug: string) => acts.findIndex((a) => a.project?.slug === slug);
 
@@ -91,6 +101,7 @@ export function buildAptActs(c: Content): AptAct[] {
     color: '#8b5cf6', sky: 'sunset', spot: 'desk', screen: 'menu', level: 1, achievement: 'Press Start', stop: 'About me',
     at: [-5.75, -5.25], look: 'camera', pose: 'wave', bubble: `Hey, I'm ${name}. Come on in, I'll show you around.`,
     cam: [-6.35, 1.62, -1.95], lookAt: [-6.7, 1.3, -5.6], camPhone: [-4.6, 1.62, -1.8], lookPhone: [-6.8, 1.35, -6.2], glance: [-10.5, -5.1], glancePhone: [-10.5, -3.3],
+    ...(ch('curious')?.body?.length && { turnPhone: { step: 1, look: [-5.2, 1.12, -7] as V3 } }),   // the shelf with the games
     eyebrow: c.profile.headline, title: `Hi, I'm ${c.profile.name}`, body: c.profile.tagline, links: [],
     steps: [
       { label: 'About me', blocks: [p(c.profile.tagline), p(c.profile.openTo)] },
@@ -108,14 +119,15 @@ export function buildAptActs(c: Content): AptAct[] {
   acts.push({
     key: 'skills', room: 'study', act: 'STUDY ROOM', cart: 'Tech stack', heading: 'Study room', sub: 'My tech stack', roomLine: 'My tech stack, and where I used it',
     color: '#22d3ee', sky: 'dusk', spot: 'skills', screen: 'rpg', level: 3, achievement: 'Skill Tree Unlocked', stop: 'Tech stack',
-    at: [2.4, -6.35], look: 'camera', bubbleLeft: true, pose: 'point', bubble: 'Every key here is something I build with.',
+    at: [2.4, -6.35], look: 'camera', bubbleLeft: true, pose: 'point', bubble: 'Every key is a tool I build with. Press one to see where.',
     cam: [-0.45, 1.62, -4.65], lookAt: [3.4, 1.6, -4.95], lookPhone: [3.4, 1.6, -4.72], camPhone: [-2.4, 1.62, -4.4], camTight: [-1.2, 1.62, -4.6], wide: 4.1,
     eyebrow: 'My tech stack', title: 'What I build with', body: (fun?.body ?? []).slice(0, 2).join(' '), tags: c.skills.slice(0, 10), links: [],
     steps: [
-      { label: 'Tech stack', blocks: [{ t: 'groups', items: groupSkills(c.skills) }] },
-      ...(projects.length ? [{ label: 'Where I used it', blocks: [{ t: 'pairs' as const, items: shownWork(c).map((x) => ({ name: x.title, text: techOf(x).join(', ') })) }] }] : []),
+      // The wall shows the tools once and for all; the panel says where they did real work.
+      ...(shownWork(c).length ? [{ label: 'Where I used it', blocks: [{ t: 'pairs' as const, items: shownWork(c).map((x) => ({ name: x.title, text: techOf(x).join(', '), to: keyOf(c, x) })) }] }] : [{ label: 'Tech stack', blocks: [{ t: 'groups' as const, items: groupSkills(c.skills) }] }]),
       ...(fun ? [{ label: 'How I learned', blocks: [...(fun.meta ? [p(fun.meta)] : []), ...fun.body.map(p)] }] : []),
     ],
+    spoken: `What I build with: ${groupSkills(c.skills).map((g) => `${g.name}: ${g.tags.join(', ')}`).join('. ')}.`,
   });
   const roomLine = `${work ? 'My experience, then ' : ''}${work ? count : `${count[0].toUpperCase()}${count.slice(1)}`} projects, one by one`;
   const linksOf = (x: Project) => [...(x.live ? [{ label: 'Live app', url: x.live, primary: true }] : []), ...(x.github ? [{ label: 'Code', url: x.github }] : [])];
@@ -158,7 +170,7 @@ export function buildAptActs(c: Content): AptAct[] {
   if (c.beyond?.visible !== false) acts.push({
     key: 'coop', room: 'trophy', screenId: 'trophy', act: 'LEADERSHIP ROOM', cart: 'Leadership', heading: 'Leadership room', sub: 'Leading teams', roomLine: 'Teams and events I help run',
     color: '#facc15', sky: 'midnight', spot: 'trophies', screen: 'lobby', level: 8, achievement: 'Team Player', stop: 'Leadership',
-    at: [6.08, 5.85], look: 'camera', pose: 'talk', bubble: 'Building alone is fun. Teams ship bigger things.',
+    at: [6.08, 5.85], look: 'camera', pose: 'talk', bubbleHigh: true, bubble: 'Building alone is fun. Teams ship bigger things.',
     cam: [7.25, 1.62, 3.3], lookAt: [7.1, 1.5, 6.95], camPhone: [7.1, 1.62, 2.5], lookPhone: [7.03, 1.5, 6.95], wide: 3.3,
     eyebrow: 'Leading teams', title: c.beyond.title, body: c.beyond.body, tags: rolesOf(c.beyond.items).slice(0, 5).map((x) => x.org), links: [],
     steps: [{ label: 'Why', blocks: [p(c.beyond.body)] }, ...(c.beyond.items.length ? [{ label: 'What I run', blocks: [{ t: 'pairs' as const, items: rolesOf(c.beyond.items.slice(0, 6)).map((x) => ({ name: x.role, text: [x.org, x.dates && `${x.dates}${x.past ? ' (past)' : ''}`].filter(Boolean).join(' · ') })) }] }] : [])],

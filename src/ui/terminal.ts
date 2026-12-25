@@ -6,7 +6,9 @@ import { track } from './track';
 export interface TerminalHooks { game: () => void; /** Changes the look; may answer with a line to show. */
   theme: () => string | void;
   /** Travels to a project. `false`: it has no place on this page. */
-  go: (id: string, slug: string) => boolean | void; sound?: () => void; morph: (spec: string | null) => void }
+  go: (id: string, slug: string) => boolean | void; sound?: () => void; morph: (spec: string | null) => void;
+  /** Words that are not in the help. Answers with a line to show when it knows one. */
+  whisper?: (word: string) => string | void }
 
 /** A small pretend shell for people who prefer typing. Output is plain text only. */
 export function openTerminal(c: Content, hooks: TerminalHooks) {
@@ -93,9 +95,10 @@ export function openTerminal(c: Content, hooks: TerminalHooks) {
     if (!line) return;
     history.push(line); hi = history.length;
     const [cmd, ...args] = line.split(/\s+/);
-    const name = cmd.toLowerCase();
+    const name = cmd.toLowerCase(); let heard: string | void;
     if (commands[name]) commands[name].run(args);
     else if (eggs[name]) print(eggs[name]);
+    else if ((heard = hooks.whisper?.(name))) print(heard);
     else print(`${cmd}: command not found. Type help.`);
   });
 

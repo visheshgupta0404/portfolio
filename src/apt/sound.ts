@@ -153,6 +153,8 @@ export function createTourSound() {
       const g = c.createGain(); g.gain.value = VOLUME; g.connect(c.destination); ringing = g; rings++;
       const long = chime(c, g, t); setTimeout(() => { g.disconnect(); if (ringing === g) { ringing = null; void c.suspend(); } }, long * 1000 + 300);
     },
+    /** A light switch tips over. */
+    flick() { if (!on || !ctx) return; const g = ctx.createGain(); g.gain.value = 2.2; g.connect(master); tap(0, g); tap(0.045, g); setTimeout(() => g.disconnect(), 400); },
     setTyping(v: boolean) { typing = v; },
     /** Keys for the opening film, planned ahead so a busy page can't make them stumble. Returns how to stop them. */
     type(ms: number): () => void {

@@ -43,13 +43,13 @@ export function createRooms(shell: Shell, F: Furniture, scene: Scene, camera: Pe
     const g = shell.rooms[id], first = id === 'hall', root = first ? shell.group : g;
     const all = new Set<Object3D>([
       ...shell.doors.map((d) => d.leaf), ...F.clickables.map((c) => c.obj), ...shell.ceilings,
-      ...F.trophies.map((t) => t.mesh), ...F.stack.keys.map((q) => q.mesh), ...F.carts.map((c) => c.mesh), F.chair.top, F.chair.base, ...F.fans, ...F.blobs,
+      ...F.trophies.map((t) => t.mesh), ...F.stack.keys.map((q) => q.mesh), ...F.carts.map((c) => c.mesh), F.chair.top, F.chair.base, ...F.fans, ...F.blobs, ...F.switches.map((s) => s.rocker),
     ]), mine = [...all].filter((o) => { const r = roomOf(o); return r === id || (first && !r); });   // the doors and the porch come with the hallway
     // Small things only receive shadows: that keeps drawing the shadows cheap.
     root.updateMatrixWorld(true);
     root.traverse((o) => { const m = o as Mesh; if (!m.isMesh || !m.castShadow) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); if ((m.geometry.boundingSphere?.radius ?? 0) < 0.3) m.castShadow = false; });
     // Materials that change, fade or glow when you point at them keep their own instance.
-    for (const m of [...F.stationGlow, ...F.rackLeds, ...F.frames.map((f) => f.mat), ...F.signs.map((f) => f.mat), ...F.trophies.map((t) => t.glow), ...F.own]) live.add(m);
+    for (const m of [...F.stationGlow, ...F.rackLeds, ...F.frames.map((f) => f.mat), ...F.signs.map((f) => f.mat), ...F.trophies.map((t) => t.glow), ...F.switches.map((s) => s.lamp), ...Object.values(F.door), ...F.own]) live.add(m);
     const but = (o: Object3D) => new Set([...all].filter((x) => x !== o));
     yield; mergePlain(g, all, live); yield;
     for (const o of mine) mergePlain(o, but(o), live, true);

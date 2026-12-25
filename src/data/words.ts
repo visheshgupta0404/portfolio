@@ -8,3 +8,5 @@ export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Fr
 export const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
 /** "December 25, 2026" (UTC) */
 export const longDate = (d: Date) => `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+/** The day it is where the visitor is. */
+export const today = (d = new Date()) => longDate(new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())));

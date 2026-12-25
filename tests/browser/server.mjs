@@ -18,6 +18,7 @@ export function serve() {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     const send = (code, type, body) => { res.writeHead(code, { ...headers, 'Content-Type': type }); res.end(body); };
     if (path === '/api/content') return send(200, 'application/json', content);
+    if (path === '/api/auth/session') return send(200, 'application/json', '{"admin":false,"step":"password","salt":"dGVzdA"}');   // a browser that was set up before: the editor asks for the password
     if (path === '/api/visitors') return send(200, 'application/json', '{"total":0}');
     if (path === '/api/event' || path === '/api/error') { res.writeHead(204); return res.end(); }
     if (path === '/api/github') return send(200, 'application/json', JSON.stringify({ user: 'test', repos: 1, languages: [{ name: 'Python', count: 1 }], recent: [] }));

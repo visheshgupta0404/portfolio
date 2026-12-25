@@ -22,7 +22,7 @@ async function enter(width = 1366, height = 768, options = {}) {
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text().slice(0, 200)); });
   page.on('pageerror', (e) => problems.push(String(e).slice(0, 200)));
   await page.goto(site.url, { waitUntil: 'commit' });
-  await page.locator('#a-boot-go').waitFor(); await page.waitForTimeout(300);
+  await page.locator('#a-boot-go').waitFor({ state: 'attached' }); await page.waitForTimeout(300);   // people who ask for less movement get no film, and nothing to skip
   await page.evaluate(() => document.getElementById('a-boot-go')?.click());
   await page.waitForFunction(() => window.__apt && !document.getElementById('a-boot'), null, { timeout: 45000 });
   const at = () => page.evaluate(() => { const A = window.__apt, x = A.player.x, p = A.rail.at(x); return p.kind === 'door' ? 'door' : `${A.acts[p.act].key}${p.kind === 'hold' ? '' : ' (walking)'}`; });
@@ -34,7 +34,83 @@ async function enter(width = 1366, height = 768, options = {}) {
   const until = async (key, ms = 6000) => { const end = Date.now() + ms; let now = await at(); while (now !== key && Date.now() < end) { await page.waitForTimeout(80); now = await at(); } return now; };
   return { page, problems, at, jump, until, close: async () => { ok(!problems.length, 'no errors in the console', problems); await context.close(); } };
 }
+/** Where a thing in the room can be clicked: in the middle of all the places that hit it. */
+const find = (page, key) => page.evaluate((key) => {
+  const hits = []; for (let y = 50; y < innerHeight; y += 9) for (let x = 6; x < innerWidth; x += 9) if (!document.elementFromPoint(x, y)?.closest('button,a,dialog,.g-card,.a-map') && window.__apt.at(x, y) === key) hits.push([x, y]);
+  if (!hits.length) return null; const mid = [0, 1].map((i) => hits.reduce((n, q) => n + q[i], 0) / hits.length), far = (q) => Math.hypot(q[0] - mid[0], q[1] - mid[1]);
+  return hits.sort((a, b) => far(a) - far(b))[0];
+}, key);
+const words = (page) => page.evaluate(() => [...document.querySelectorAll('dialog[open]')].at(-1)?.textContent ?? '');
 const parts = {};
+
+/** He answers the door and leads the way; five rings are the owner's. */
+parts.bell = async () => {
+  for (const [w, h, options] of [[1366, 768], [390, 844], [1366, 768, { reducedMotion: 'reduce' }]]) {
+    const t = await enter(w, h, options), { page } = t, how = `${w}×${h}${options ? ', calm' : ''}`, seen = [], end = Date.now() + 16000;
+    await page.locator('#a-bell').click();
+    while (Date.now() < end && await t.at() !== 'prologue') { const now = await page.evaluate(() => { const b = document.getElementById('g-bubble'); return [window.__apt.greeting.open ? 'open' : 'shut', b.classList.contains('on') ? b.textContent : ''].join(' '); }); if (seen.at(-1) !== now) seen.push(now); await page.waitForTimeout(60); }
+    ok(seen.some((s) => s.startsWith('shut Coming!')) && seen.some((s) => s.startsWith('open Hey!')), `the bell: he answers, opens the door, says hello (${how})`, seen);
+    ok(await t.at() === 'prologue', `the bell: and leads you to the About me room (${how})`, await t.at()); await t.close();
+  }
+  const t = await enter(), { page } = t; const spot = await find(page, 'doorbell'); ok(!!spot, 'the bell on the wall can be clicked');
+  for (let i = 0; i < 5; i++) { await page.mouse.click(...spot); await page.waitForTimeout(350); }
+  await page.locator('.ed-login').waitFor({ timeout: 6000 }); ok(/password/i.test(await page.locator('.ed-login').textContent()), 'five rings open the owner’s sign-in, and it asks for the password');
+  await page.waitForTimeout(4500); ok(await t.at() === 'door', 'and the tour does not start behind it', await t.at()); await page.keyboard.press('Escape');
+  for (const [how, go] of [['Ctrl+Shift+E', () => page.keyboard.press('Control+Shift+E')], ['five taps on VG', async () => { for (let i = 0; i < 5; i++) await page.locator('.brand').click(); }]]) { await go(); await page.locator('.ed-login').waitFor({ timeout: 6000 }); ok(true, `${how} opens it too`); await page.keyboard.press('Escape'); await page.waitForTimeout(150); }
+  await t.close();
+};
+
+/** The start screen on the monitor is real. */
+parts.modes = async () => {
+  const t = await enter(), { page } = t; await t.jump('prologue'); await page.waitForTimeout(1200);
+  const button = (text) => page.locator('dialog[open] .a-panel-list button', { hasText: text }), spot = await find(page, 'desk'); ok(!!spot, 'the monitor can be clicked');
+  await page.evaluate(([x, y]) => { for (let py = y; py > 60; py -= 4) if (window.__apt.at(x, py) !== 'desk') { window.top0 = py + 8; break; } }, spot);
+  await page.mouse.click(spot[0], await page.evaluate(() => window.top0)); await page.waitForTimeout(250); ok(/Story mode.*Speedrun.*Recruiter mode.*terminal/s.test(await words(page)), 'the monitor offers three modes and the terminal', await words(page));
+  await button('Speedrun').click(); await page.waitForTimeout(700); ok(await page.evaluate(() => window.__apt.player.playing), 'Speedrun plays the tour'); await page.keyboard.press('Space');
+  await t.jump('prologue'); await page.waitForTimeout(700); const code = await find(page, 'code'); ok(!!code, 'the screen with code can be clicked'); if (code) { await page.mouse.click(...code); await page.locator('dialog.term').waitFor({ timeout: 4000 }); ok(true, 'and is the terminal'); await page.keyboard.press('Escape'); }
+  await page.waitForTimeout(200); await page.keyboard.press('t'); ok(await page.locator('dialog.term').count() === 1, 'T opens the terminal'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  const recruit = async () => { await page.locator('#a-menu').click(); await button('Recruiter mode').click(); };
+  await recruit(); await page.waitForTimeout(1200); await page.mouse.wheel(0, 40); await page.waitForTimeout(200); ok(await page.evaluate(() => !window.__apt.route.on && document.querySelector('.a-route').hidden), 'scrolling ends recruiter mode');
+  await t.jump('prologue'); await recruit(); const from = Date.now(), seen = [];
+  while (await page.evaluate(() => window.__apt.route.on) && Date.now() - from < 65000) { const now = await page.evaluate(() => { const A = window.__apt, p = A.rail.at(A.player.x); return `${document.querySelector('.r-legs [aria-current]')?.textContent}: ${p.kind === 'hold' ? A.acts[p.act].key + (A.near.k === 1 ? ' close' : '') : ''}`; }); if (!now.endsWith(': ') && seen.at(-1) !== now) seen.push(now); await page.waitForTimeout(100); }
+  const s = (Date.now() - from) / 1000; ok(s > 40 && s < 60, 'recruiter mode takes about 45 seconds', s);
+  for (const want of ['Who I am: prologue', 'Best project: project:0', 'Proof: project:0', 'Resume: player2 close', 'Contact: player2']) ok(seen.includes(want), `recruiter mode shows "${want}"`, seen);
+  await t.close();
+};
+
+/** A tool leads to the projects that use it: from the wall and from the panel. */
+parts.tiles = async () => {
+  const t = await enter(), { page } = t; await t.jump('skills'); await page.waitForTimeout(1500);
+  const spot = await find(page, 'skill:1'); ok(!!spot, 'a tile can be clicked'); await page.mouse.click(...spot); await page.waitForTimeout(600);
+  const n = await page.locator('dialog[open] .a-panel-list button').count(); ok(n > 0 && /I used it in/.test(await words(page)), 'it lists the projects that use it', await words(page));
+  await page.locator('dialog[open] .a-panel-list button').last().click(); const there = await t.until('project:4', 12000); ok(there.startsWith('project:') || there === 'experience', 'and one of them takes you there', there);
+  await t.jump('skills'); await page.waitForTimeout(700); const names = await page.locator('.g-card .c-to').allTextContents(); ok(names.length >= 5, 'the panel names every project', names);
+  await page.locator('.g-card .c-to').first().focus(); await page.keyboard.press('Enter'); const first = await t.until('experience', 12000); ok(first === 'experience' || first.startsWith('project:'), 'by keyboard: a name in the panel leads there', first);
+  await t.close();
+};
+
+/** One switch per room, and each works. */
+parts.switches = async () => {
+  const t = await enter(), { page } = t, lit = (r) => page.evaluate((r) => window.__apt.litRooms.has(r), r);
+  for (const [stop, r] of [['prologue', 'gaming'], ['skills', 'study'], ['project:0', 'lab'], ['live', 'server'], ['coop', 'trophy'], ['player2', 'living']]) {
+    await t.jump(stop); await page.waitForTimeout(900); const spot = await find(page, `switch:${r}`); ok(!!spot, `${r}: the switch is in reach`); if (!spot) continue;
+    await page.mouse.click(...spot); await page.waitForTimeout(150); const on = await lit(r); await page.waitForTimeout(500); await page.keyboard.press('l'); await page.waitForTimeout(100); ok(on && !await lit(r), `${r}: the switch turns the lights on, the L key turns them off`, [on, await lit(r)]);
+  }
+  ok(await page.evaluate(() => window.__apt.keys.includes('switch:hall')), 'the hallway has one too'); await t.close();
+};
+
+/** What can be clicked is pointed out once per room, with words for people who use a finger. */
+parts.hints = async () => {
+  for (const [w, h] of [[1366, 768], [390, 844]]) {
+    const t = await enter(w, h), { page } = t;
+    for (const stop of ['prologue', 'skills', 'project:0', 'coop', 'live', 'player2']) {
+      await t.jump(stop); await page.waitForTimeout(150); const on = await page.waitForFunction(() => window.__apt.spots.on, null, { timeout: 6000 }).then(() => true, () => false); await page.waitForTimeout(500);
+      const seen = await page.evaluate(() => [...document.querySelectorAll('.a-spot:not([hidden])')].map((e) => { const s = e.querySelector('span'), r = s.getBoundingClientRect(); return { word: getComputedStyle(s).display !== 'none', fits: r.left >= 0 && r.right <= innerWidth }; }));
+      ok(on && seen.length > 0 && seen.every((s) => s.word === w < 700 && (!s.word || s.fits)), `${stop} points out what can be clicked at ${w}×${h}`, seen);
+    }
+    await page.waitForFunction(() => !window.__apt.spots.on, null, { timeout: 8000 }); await t.jump('skills'); await page.waitForTimeout(2000); ok(!await page.evaluate(() => window.__apt.spots.on), 'and not a second time'); await t.close();
+  }
+};
 
 parts.terminal = async () => {
   const t = await enter(), { page } = t, open = async () => { await page.evaluate(() => window.__apt.terminal()); await page.locator('#term-in').waitFor(); };
@@ -88,8 +164,16 @@ parts.secrets = async () => {
       return { n: hits.length, spot: hits[hits.length >> 1] };
     }, [key, near]);
     for (const [stop, key, name] of [['prologue', 'fridge', 'Fridge Raider'], ['skills', 'cat', 'Cat Whisperer']]) {
-      await t.jump(stop); await t.page.waitForTimeout(1100); const f = await find(key); ok(f.n >= 2, `${key} can be clicked at ${w}×${h}`, f);
+      await t.jump(stop, w < 700 && key === 'fridge' ? 1 : 0); await t.page.waitForTimeout(1100); const f = await find(key);   // on a phone the camera turns to the shelf in the second step ok(f.n >= 2, `${key} can be clicked at ${w}×${h}`, f);
       if (f.spot) { for (let i = 0, s = f.spot; i < 5; i++) { s = (await find(key, s)).spot ?? (await find(key)).spot ?? s; await t.page.mouse.click(...s); await t.page.waitForTimeout(250); }   ok(await t.page.evaluate((n) => window.__apt.secrets.has(n), name), `five clicks on the ${key}: secret found`); }
+    }
+    if (await t.page.evaluate(() => window.__apt.secrets.size) === 2) {   // the third by typing the code, then the visitor pass
+      await t.page.evaluate(() => window.__apt.terminal()); await t.page.locator('#term-in').fill('uuddlrlrba'); await t.page.keyboard.press('Enter'); await t.page.locator('#term-in').fill('uuddlrlrba'); await t.page.keyboard.press('Enter'); await t.page.keyboard.press('Escape');
+      ok(await t.page.evaluate((phone) => document.getElementById(phone ? 'a-badge' : 'a-secrets').textContent.startsWith('3/3') && getComputedStyle(document.getElementById(phone ? 'a-badge' : 'a-secrets')).display !== 'none', w < 700), `the header counts them at ${w}×${h}`);
+      if (w < 700) { await t.page.locator('#a-menu').click(); await t.page.locator('dialog[open] button', { hasText: 'Secrets' }).click(); } else await t.page.locator('#a-secrets').click();
+      await t.page.locator('dialog[open] button', { hasText: 'visitor pass' }).click(); await t.page.locator('.a-pass canvas').waitFor();
+      ok(await t.page.evaluate(() => { const c = document.querySelector('.a-pass canvas'), d = c.getContext('2d').getImageData(200, 250, 600, 300).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] + d[i + 1] + d[i + 2]; return n / (d.length / 4) > 60; }), 'the visitor pass shows the room, not a black picture');
+      const [file] = await Promise.all([t.page.waitForEvent('download', { timeout: 6000 }), t.page.locator('.a-pass button', { hasText: 'Save' }).click()]); ok(file.suggestedFilename() === 'visitor-pass.png', 'and can be saved'); await t.page.keyboard.press('Escape');
     }
     await t.close();
   }
