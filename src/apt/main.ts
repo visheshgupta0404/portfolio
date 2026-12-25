@@ -43,6 +43,7 @@ import { loadIcons } from './logos';
 import { wordCount, type Block } from '../data/casestudy';
 import type { GithubStats } from '../data/types';
 import { iconOf, iconOfUrl } from '../data/icons';
+import { thousands } from '../data/words';
 import { createMinimap } from './minimap';
 import { openPanel } from './panel';
 
@@ -337,7 +338,7 @@ async function boot() {
   // Live visitor counter (all-time unique visitors; no personal data), shown on the epilogue card.
   fetch('/api/visitors').then((r) => (r.ok ? r.json() : null)).then((v: { total?: number } | null) => {
     const end = acts[acts.length - 1];
-    if (v && typeof v.total === 'number' && v.total > 0 && end) end.tags = [...(end.tags ?? []), `You're visitor #${v.total.toLocaleString()}`];
+    if (v && typeof v.total === 'number' && v.total > 0 && end) end.tags = [...(end.tags ?? []), `You're visitor #${thousands(v.total)}`];
   }).catch(() => {});
   const resumeUrl = () => safeUrl(content.profile.resume) || '/resume';
   const openUrl = (url: string) => {

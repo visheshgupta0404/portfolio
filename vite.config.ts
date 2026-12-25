@@ -16,8 +16,23 @@ const early = (): Plugin => ({
   } },
 });
 
+/**
+ * three.js puts the text of every graphics program together from the same pieces, and searches each piece again every time.
+ * The answer is always the same, so here it is worked out once. That saves a phone about a second before the door opens.
+ */
+const quickShaders = (): Plugin => ({
+  name: 'quick-shaders', apply: 'build',
+  transform(code, id) {
+    if (!/three[\\/]build[\\/]three\.module\.js/.test(id)) return;
+    const was = /function resolveIncludes\( string \) \{\s+return string\.replace\( includePattern, includeReplacer \);\s+\}/;
+    if (!was.test(code)) throw new Error('three.js has changed: look at quickShaders in vite.config.ts');
+    return { code: code.replace(was, 'const included = new Map();\nfunction resolveIncludes( string ) {\n\tlet done = included.get( string );\n\tif ( done === undefined ) included.set( string, done = string.replace( includePattern, includeReplacer ) );\n\treturn done;\n}'), map: null };
+  },
+});
+
 export default defineConfig({
-  plugins: [early()],
+  plugins: [early(), quickShaders()],
+  worker: { plugins: () => [quickShaders()] },
   build: {
     target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 900,
     rollupOptions: { input: { main: 'index.html', classic: 'classic.html', workshop: 'workshop.html', game: 'game.html' } },

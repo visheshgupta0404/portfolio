@@ -5,6 +5,7 @@ import { iconOf, iconOfUrl } from '../data/icons';
 import { techOf } from './stack';
 import { openPicture } from './sharp';
 import { dayOf, monthLabels } from '../data/calendar';
+import { longDate } from '../data/words';
 
 type Kid = Node | string | null | false;
 export function h(tag: string, cls: string, ...kids: Kid[]): HTMLElement {
@@ -36,7 +37,7 @@ function heat(c: Calendar): HTMLElement {
   for (const m of monthLabels(c)) { const t = el('text', { x: m.week * P, y: 8 }); t.textContent = m.name; svg.append(t); }
   c.counts.forEach((n, i) => {
     const r = el('rect', { x: Math.floor(i / 7) * P, y: 12 + (i % 7) * P, width: P - 1.4, height: P - 1.4, rx: 1.2, class: `h${c.levels[i]}` }), t = el('title', {});
-    t.textContent = `${n || 'No'} contribution${n === 1 ? '' : 's'} on ${dayOf(c, i).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`;
+    t.textContent = `${n || 'No'} contribution${n === 1 ? '' : 's'} on ${longDate(dayOf(c, i))}`;
     r.append(t); svg.append(r);
   });
   const d = h('div', 'c-heat'); d.append(svg); return d;

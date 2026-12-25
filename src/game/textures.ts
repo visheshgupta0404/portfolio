@@ -1,3 +1,4 @@
+import { DAYS, MONTHS } from '../data/words';
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
 import { mulberry32 } from '../particles/shapes/core';
 import { blank, count, sketch } from './paint';
@@ -181,9 +182,9 @@ export const calendar = (d = new Date()): Texture => tex(800, 960, (g, w, h) => 
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#e0245e'; g.fillRect(0, 0, w, 236);
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  g.fillStyle = '#fff'; g.font = `800 128px ${FONT}`; g.fillText(d.toLocaleString('en', { month: 'long' }).toUpperCase(), w / 2, 164, w - 90);
+  g.fillStyle = '#fff'; g.font = `800 128px ${FONT}`; g.fillText(MONTHS[d.getMonth()].toUpperCase(), w / 2, 164, w - 90);
   g.fillStyle = '#171a22'; g.font = `800 500px ${FONT}`; g.fillText(String(d.getDate()), w / 2, 700);
-  g.fillStyle = '#4a5162'; g.font = `700 112px ${FONT}`; g.fillText(d.toLocaleString('en', { weekday: 'long' }), w / 2, 876, w - 90);
+  g.fillStyle = '#4a5162'; g.font = `700 112px ${FONT}`; g.fillText(DAYS[d.getDay()], w / 2, 876, w - 90);
 });
 
 /** The time on the wall clock, 12-hour. */
