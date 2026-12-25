@@ -1,6 +1,7 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
 import type { GithubStats } from '../data/types';
 import { calendarStats, monthLabels } from '../data/calendar';
+import { thousands } from '../data/words';
 import { CPU, paint } from '../game/paint';
 
 const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
@@ -25,8 +26,8 @@ export function createGithubBoard() {
       texture.needsUpdate = true; return;
     }
     const s = calendarStats(cal);
-    text(s.total.toLocaleString('en'), 78, 330, '800 190px', '#ffffff');
-    const w0 = g.measureText(s.total.toLocaleString('en')).width;
+    text(thousands(s.total), 78, 330, '800 190px', '#ffffff');
+    const w0 = g.measureText(thousands(s.total)).width;
     text('contributions', 110 + w0, 262, '700 58px', '#ffffff'); text('in the last year', 110 + w0, 330, '500 58px', '#a9b8ca');
     const cols = Math.ceil(cal.counts.length / 7), P = (W - 160) / cols, S = P * 0.84, X = 80, Y = 500;
     for (const m of monthLabels(cal)) text(m.name, X + m.week * P, Y - 26, '600 40px', '#a9b8ca');

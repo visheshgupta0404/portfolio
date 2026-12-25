@@ -5,6 +5,7 @@ import { parseDetails, type Block, type Section } from '../data/casestudy';
 import type { RoomId } from './layout';
 import { roomName, type V3 } from './rail';
 import { calendarStats } from '../data/calendar';
+import { thousands } from '../data/words';
 import { groupSkills, shownExperience, shownProjects, shownWork, station, techOf } from './stack';
 
 /** What one explanation step can hold, on top of the case-study blocks. */
@@ -51,7 +52,7 @@ export function githubSteps(d: GithubStats, note = ''): Step[] {
   return [
     { label: 'Contributions', blocks: [
       ...(cal && s ? [{ t: 'heat' as const, cal }, { t: 'stats' as const, items: [
-        { value: s.total.toLocaleString('en'), label: 'contributions in the last year' },
+        { value: thousands(s.total), label: 'contributions in the last year' },
         { value: String(s.active), label: `active days, longest streak ${s.longest} days` },
       ] }] : [{ t: 'p' as const, text: 'The live graph is unavailable right now. You can see it on my GitHub profile.' }]),
       ...(note ? [{ t: 'p' as const, text: note }] : []),
