@@ -25,11 +25,11 @@ export function eyeTexture(): CanvasTexture {
   g.fillStyle = round(90, 256, [0, '#efe9e2'], [0.6, '#e6dad1'], [1, '#c99f92']); g.fillRect(0, 0, n, n);
   g.lineCap = 'round';
   for (let i = 0; i < 26; i++) { const a = rnd() * Math.PI * 2; g.strokeStyle = `rgba(176,84,74,${0.05 + rnd() * 0.10})`; g.lineWidth = 0.8 + rnd(); g.beginPath(); g.moveTo(m + Math.cos(a) * 250, m + Math.sin(a) * 250); g.quadraticCurveTo(m + Math.cos(a + 0.1) * 210, m + Math.sin(a + 0.1) * 210, m + Math.cos(a + rnd() * 0.2) * (165 + rnd() * 30), m + Math.sin(a + rnd() * 0.2) * (165 + rnd() * 30)); g.stroke(); }
-  const R = 126;
+  const R = 126; g.save(); g.translate(m, m); g.scale(0.80, 0.80); g.translate(-m, -m);   // the iris
   disc(R + 7, round(R - 8, R + 7, [0, 'rgba(24,12,8,.95)'], [1, 'rgba(24,12,8,0)']));
   disc(R, round(40, R, [0, '#4d2915'], [0.45, '#3f2010'], [0.8, '#26110a'], [1, '#120805']));
   for (let i = 0; i < 260; i++) { const a = rnd() * Math.PI * 2, r0 = 50 + rnd() * 14, r1 = 82 + rnd() * 36; g.strokeStyle = rnd() > 0.45 ? `rgba(170,104,54,${0.08 + rnd() * 0.20})` : `rgba(26,12,6,${0.10 + rnd() * 0.25})`; g.lineWidth = 0.8 + rnd() * 1.7; g.beginPath(); g.moveTo(m + Math.cos(a) * r0, m + Math.sin(a) * r0); g.lineTo(m + Math.cos(a + 0.03) * r1, m + Math.sin(a + 0.03) * r1); g.stroke(); }
-  disc(56, round(46, 56, [0, '#070404'], [1, 'rgba(7,4,4,0)'])); disc(48, '#070404');
+  disc(56, round(46, 56, [0, '#070404'], [1, 'rgba(7,4,4,0)'])); disc(48, '#070404'); g.restore();
   const lid = g.createLinearGradient(0, 100, 0, 250); lid.addColorStop(0, 'rgba(30,14,10,.70)'); lid.addColorStop(1, 'rgba(30,14,10,0)'); g.fillStyle = lid; g.fillRect(0, 0, n, 250);   // the upper lid's shade
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 16; return t;
 }

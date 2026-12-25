@@ -32,7 +32,7 @@ export function buildBones(rig: RigBones) {
 type Hand = number[];
 const hand = (p: V, e: V, tw: number, fl: number, dv: number, c: [number, number, number, number, number], sp = 0.2): Hand => [...p, ...e, tw, fl, dv, ...c, sp];
 const N = 15;
-const REST = hand([0.236, 0.893, 0.040], [0.35, 0, -1], 0.05, 0.05, 0.02, [0.20, 0.24, 0.34, 0.42, 0.50], 0.1);
+const REST = hand([0.260, 0.892, 0.034], [0.38, 0, -1], -0.10, 0.05, 0.02, [0.20, 0.24, 0.34, 0.42, 0.50], 0.1);
 const OPEN = hand([0.270, 1.125, 0.290], [0.35, -0.9, -0.5], 1.10, -0.14, 0.05, [0.04, 0.14, 0.22, 0.30, 0.36], 0.6);
 const OPEN_LOW = hand([0.250, 1.060, 0.265], [0.35, -0.8, -0.6], 0.80, -0.05, 0.05, [0.10, 0.22, 0.30, 0.38, 0.44], 0.4);
 const FRAME = hand([0.165, 1.175, 0.345], [0.30, -1, -0.45], 0.22, -0.10, 0.12, [0.02, 0.14, 0.18, 0.22, 0.28], 0.5);
@@ -43,7 +43,6 @@ const KEYS = hand([0.128, 0.952, 0.372], [0.8, -0.5, -0.5], -1.30, 0.02, -0.04, 
 const ARMREST = hand([0.338, 0.812, 0.120], [0.55, 0.1, -1], -1.35, -0.12, 0, [0.22, 0.42, 0.46, 0.50, 0.54], 0.2);
 const COUNT = hand([0.215, 1.265, 0.300], [0.35, -1, -0.35], 0.30, -0.06, 0.06, [0.80, 0.02, 1.15, 1.25, 1.30], 0.1);
 const WATCH = hand([0.070, 1.235, 0.320], [1, -0.30, -0.20], -1.05, -0.12, 0.10, [0.25, 0.36, 0.44, 0.50, 0.56], 0.1);
-const HIP = hand([0.205, 0.985, 0.075], [1, 0.05, -0.55], -0.55, 0.55, 0.0, [0.30, 0.40, 0.46, 0.52, 0.58], 0.2);
 const BELLY = hand([0.165, 1.050, 0.270], [0.45, -0.6, -0.6], 0.0, 0.10, 0.0, [0.25, 0.34, 0.42, 0.48, 0.54], 0.1);
 const CLASP_UNDER = hand([0.098, 1.000, 0.200], [1, -0.2, -0.5], -0.25, 0.18, 0.0, [0.30, 0.42, 0.48, 0.54, 0.60], 0);
 const CLASP_OVER = hand([0.098, 1.022, 0.235], [1, -0.2, -0.5], -0.25, 0.22, 0.0, [0.25, 0.46, 0.52, 0.58, 0.64], 0);
@@ -73,13 +72,13 @@ const POINT: Gesture = { r: 'point', l: REST, time: 2.7, beat: 0.12 };
 const PLAYS = {
   thumbs: { r: THUMB, l: REST, time: 2.2, beat: 0.25, nod: 1, tip: 0.06 },
   heart: { r: HEART, l: REST, time: 2.4, beat: 0, bow: 0.16, nod: 0.8 },
-  peace: { r: PEACE, l: HIP, time: 2.3, beat: 0.2, tip: -0.10 },
+  peace: { r: PEACE, l: REST, time: 2.3, beat: 0.2, tip: -0.10 },
   shrug: { r: SHRUG, l: SHRUG, time: 2.1, beat: 0.15, lift: 1, tip: 0.13 },
   laugh: { r: BELLY, l: OPEN_LOW, time: 2.4, beat: 0, bow: -0.05, shake: 1 },
   cheer: { r: FIST_UP, l: FIST_UP, time: 2.4, beat: 0, lift: 0.5, shake: 0.8 },
 } satisfies Record<string, Gesture>;
 export type Play = keyof typeof PLAYS;
-const IDLE: Gesture[] = [{ r: REST, l: REST, time: 6, beat: 0 }, { r: CLASP_OVER, l: CLASP_UNDER, time: 8, beat: 0 }, { r: REST, l: HIP, time: 6, beat: 0 }, { r: WATCH, l: REST, time: 2.3, beat: 0, look: [-0.05, 0.42] }, { r: REST, l: REST, time: 5, beat: 0 }, { r: CLASP_OVER, l: CLASP_UNDER, time: 7, beat: 0 }];
+const IDLE: Gesture[] = [{ r: REST, l: REST, time: 6, beat: 0 }, { r: CLASP_OVER, l: CLASP_UNDER, time: 8, beat: 0 }, { r: REST, l: REST, time: 6, beat: 0 }, { r: WATCH, l: REST, time: 2.3, beat: 0, look: [-0.05, 0.42] }, { r: REST, l: REST, time: 5, beat: 0 }, { r: CLASP_OVER, l: CLASP_UNDER, time: 7, beat: 0 }];
 
 /** Follows a target like a real limb: quick to start, soft to settle, a hint of follow-through. */
 class Spring {
@@ -229,7 +228,7 @@ export class Motion {
     const mixHand = (k: 1 | -1): number[] => {
       const o = new Array<number>(N).fill(0), add = (h: Hand, w: number) => { if (w > 0) for (let i = 0; i < N; i++) o[i] += h[i] * w; };
       const way = k === 1 ? this.wayL : this.wayR, lag = k === 1 ? 0.07 : 0, to = (k === 1 ? gl : gr).slice();
-      if (g.beat && !still) { to[0] = 0.183 + (to[0] - 0.183) * much; to[2] *= 0.94 + 0.06 * much; }
+      if (g.beat && !still) { to[0] = 0.200 + (to[0] - 0.200) * much; to[2] *= 0.94 + 0.06 * much; }
       way.to(to, `${this.mode}${this.n}|${showSide}|${typeof g.r === 'string' ? this.aimN : 0}`, t - lag, still);
       const G = way.x.slice();
       if (!still) {   // small strokes that fall with the words, wrist after hand; and held still, a hand is never frozen
@@ -246,7 +245,7 @@ export class Motion {
       }
       if (walk > 0) {   // the elbow bends as the arm comes forward and opens again as it falls back
         const q = p.phase * STRIDE, a = 0.06 + Math.sin(q) * k * 0.40 * big, len = 0.508 - 0.034 * big * (0.5 + 0.5 * Math.sin(q - 0.55) * k);
-        add(hand([0.228 - 0.022 * big * Math.max(0, Math.sin(q) * k), 1.415 - Math.cos(a) * len, 0.008 + Math.sin(a) * len], [0.3, 0, -1], 0.10, 0.05 + a * 0.15, 0, [0.22, 0.34, 0.42, 0.50, 0.56], 0), walk);
+        add(hand([0.258 - 0.022 * big * Math.max(0, Math.sin(q) * k), 1.418 - Math.cos(a) * len, 0.008 + Math.sin(a) * len], [0.3, 0, -1], 0.10, 0.05 + a * 0.15, 0, [0.22, 0.34, 0.42, 0.50, 0.56], 0), walk);
       }
       if (wk > 0) {
         if (k === this.hand) { const w = still ? 0 : t * 9.2; add(hand([0.375 + Math.sin(w) * 0.044, 1.545 - Math.sin(w) ** 2 * 0.008, 0.190], [0.75, -1, -0.05], 0.05, -0.08, still ? 0 : Math.sin(w - 0.7) * 0.20, [0.02, 0.05, 0.07, 0.10, 0.15], 0.8), wk); }
@@ -281,15 +280,15 @@ export class Motion {
     const hy = ((seeY * (1 - glance) + lookY * glance) * (1 - away) + (g.look?.[0] ?? 0) * away) * aware * (1 - walk * 0.4), hx = ((seeX * (1 - glance) + lookX * glance) * (1 - away) + (g.look?.[1] ?? 0) * away) * aware;
     const bank = gait && !still ? clamp(gait.bank * 0.035, -0.07, 0.07) : 0, lead = gait && !still ? clamp(gait.turn * 0.10, -0.24, 0.24) : 0;
     this.body.to([
-      pull * 0.052 + 0.02 * stand + 0.07 * walk + 0.12 * sit * (seat?.keys ?? 0) + lean, turn + lead, -sway * 1.6 - bank, sway,
+      pull * 0.052 + 0.02 * stand + 0.07 * walk + 0.12 * sit * (seat?.keys ?? 0) + lean, turn + lead, -sway * 0.8 - bank, sway,
       hx + nod + 0.13 * (seat?.keys ?? 0), hy, (still ? 0 : Math.sin(t * 0.7) * 0.018) - hy * 0.10 + talk * Math.sin(t * 1.3) * 0.025 + (g.tip ?? 0) * env, turn,
     ], dt, still);
     const [bx0, by, bz, sx, headX, headY, headZ] = this.body.x, bx = bx0 + (seat?.lean ?? 0), b = this.b, breathe = still ? 0 : Math.sin(t * 1.6);
     // Lowest when both feet are down, highest when he passes over one of them: one smooth wave, never a drop on the heel.
     const front = (0.30 - BACK - 0.026) * big, least = 0.110 + 0.012 * big + Math.sqrt(((this.T + this.S) * 0.994) ** 2 - front * front), most = Math.min(0.938, least + 0.036 * big), hips = least + (most - least) * (0.5 + 0.5 * Math.cos(p.phase * STRIDE * 2));
-    b.pelvis.position.set(sx + s * -0.012 * walk, 0.941 * stand + hips * walk + 0.72 * sit, -Math.abs(sx) * 0.2 - 0.02 * sit);
-    b.pelvis.rotation.set(0.02 * walk + clamp(bx - 0.05, -0.12, 0.12) * 0.3 * (1 - sit), s * 0.13 * walk * big, sx * 1.9);
-    b.chest.rotation.set(bx + breathe * 0.007 + this.beat + shake * 0.016, by - s * 0.20 * walk * big, bz - sx * 0.6);
+    b.pelvis.position.set(sx + s * -0.012 * walk, 0.948 * stand + hips * walk + 0.72 * sit, -Math.abs(sx) * 0.2 - 0.02 * sit);
+    b.pelvis.rotation.set(0.02 * walk + clamp(bx - 0.05, -0.12, 0.12) * 0.3 * (1 - sit), s * 0.08 * walk * big, sx * 0.9);
+    b.chest.rotation.set(bx + breathe * 0.007 + this.beat + shake * 0.016, by - s * 0.20 * walk * big, bz - sx * 0.3);
     b.head.rotation.set(headX - bx * 0.8 - (g.shake ?? 0) * env * 0.10 + shake * 0.010, clamp(headY - by * 0.9, -1.05, 1.05) + s * 0.08 * walk * big, headZ - bz * 0.5);
     this.gaze.x = clamp((hy - headY) * 0.9, -0.3, 0.3); this.gaze.y = clamp((headX - nod - hx) * 0.5, -0.15, 0.15);
 
@@ -299,8 +298,8 @@ export class Motion {
     // Bending happens in the hips first, then in the back.
     if (seat) { b.pelvis.rotation.x += seat.lean * 0.45; b.chest.rotation.x -= seat.lean * 0.25; }
     // The hips sink just enough for both feet to reach the floor, which gives the walk its natural rise and fall.
-    const reach = (this.T + this.S) * 0.994, P = b.pelvis.position, up = 0.05; let low = P.y;
-    if (sit < 0.6) this.ankles.forEach((q, i) => { const hx = b.lHip.position.x * (i ? -1 : 1), lim = q.y + up + Math.sqrt(Math.max(0.05, reach * reach - (q.x - hx - P.x) ** 2 - (q.z - P.z) ** 2)), soft = 0.012, h2 = clamp(0.5 + (0.5 * (low - lim)) / soft, 0, 1); low = low + (lim - low) * h2 - soft * h2 * (1 - h2); });
+    const reach = (this.T + this.S) * (0.994 + 0.004 * stand), P = b.pelvis.position, up = 0.05; let low = P.y;
+    if (sit < 0.6) this.ankles.forEach((q, i) => { const hx = b.lHip.position.x * (i ? -1 : 1), lim = q.y + up + Math.sqrt(Math.max(0.05, reach * reach - (q.x - hx - P.x) ** 2 - (q.z - P.z) ** 2)), soft = 0.012 - 0.008 * stand, h2 = clamp(0.5 + (0.5 * (low - lim)) / soft, 0, 1); low = low + (lim - low) * h2 - soft * h2 * (1 - h2); });
     P.y += (low - P.y) * (1 - ss(sit, 0.2, 0.6));
     this.leg('l', 1, this.ankles[0]); this.leg('r', -1, this.ankles[1]);
   }
@@ -308,7 +307,7 @@ export class Motion {
   /** Where each foot has to be: planted on the floor while he stands (with a small step when he has turned away from it), or striding. */
   private steps(walk: number, sit: number, phase: number, dt: number, still: boolean, g: Gait | null) {
     const c = g ? Math.cos(g.yaw) : 1, s = g ? Math.sin(g.yaw) : 0, S = g ? g.scale : 1, big = g ? g.stride : 1, drift = g ? g.drift : 0;
-    const spot = (i: number) => { const k = i ? -1 : 1; return { x: (0.112 + 0.026 * sit) * k, z: -0.012 + k * 0.018 * (1 + sit) + 0.355 * sit, yaw: k * 0.16 }; };
+    const spot = (i: number) => { const k = i ? -1 : 1; return { x: (0.128 + 0.010 * sit) * k, z: -0.012 + k * 0.018 * (1 + sit) + 0.355 * sit, yaw: k * 0.16 }; };
     // Turning and arriving are done in small steps that follow the body; the long even stride is for really going somewhere.
     const speed = g ? Math.hypot(g.vx, g.vz) : 1, spin = g ? Math.abs(g.turn) : 0;
     if (!g) this.striding = true; else if (g.snap || still || walk < 0.12) this.striding = false;
