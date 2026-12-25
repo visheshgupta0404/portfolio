@@ -115,10 +115,10 @@ export function createPlayer(rail: Rail, way: Way, hooks: PlayerHooks) {
       }
       x = Math.min(rail.units, Math.max(0, x));
     }
-    // You scrolled faster than anyone walks: start with the first thing to read in this room, not somewhere in the middle.
+    // You scrolled faster than anyone walks: start with the first thing to read in this room, not somewhere in the middle, and not on the way out of it.
     if (byHand && !gliding && before.kind === 'walk') {
       const p = cur(), q = rail.at(target);
-      if (p.kind === 'hold' && q.kind === 'hold' && q.act === p.act) {
+      if (p.kind === 'hold' && ((q.kind === 'hold' && q.act === p.act) || (q.kind === 'walk' && q.act === p.act + (dir > 0 ? 1 : 0)))) {
         const first = rail.stepX(p.act, dir > 0 ? 0 : 99);
         if ((target - first) * dir > 0.3) { slip += way.to(target) - way.to(first); target = first; }
       }
@@ -143,6 +143,8 @@ export function createPlayer(rail: Rail, way: Way, hooks: PlayerHooks) {
     tick, go, next, prev, play, pause, jump,
     toggle: () => (playing ? pause() : play(rate)),
     top: () => hooks.cut(() => jump(0)),
+    /** Straight to a stop, also from the front door: no walk. */
+    cutTo: (i: number, s = 0) => { gliding = false; wait = 99; hooks.cut(() => jump(rail.stepX(i, s)), i); },
     get playing() { return playing; }, get x() { return x; }, get rate() { return rate; }, get moving() { return Math.abs(v) > 0.02; }, get held() { return held; },
     /** Speed control for "fast tour". */
     fast: () => play(2),

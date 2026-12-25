@@ -53,12 +53,20 @@ describe('scrolling through the tour by hand', () => {
     }
   });
   it('goes back the same way', () => {
-    const p = make(); p.jump(rail.stepX(1, 0)); let n = 0; while (!spot(p).startsWith('prologue') || rail.at(p.x).kind !== 'hold') { scroll(p, -600, 1 / 60); if (++n > 900) break; }
-    wait(p, 3); expect(spot(p)).toBe('prologue 2');
+    for (const speed of [350, 600, 900]) {
+      const p = make(); p.jump(rail.stepX(1, 0)); let n = 0; while (!spot(p).startsWith('prologue') || rail.at(p.x).kind !== 'hold') { scroll(p, -speed, 1 / 60); if (++n > 900) break; }
+      wait(p, 3); expect(spot(p), `${speed} px/s`).toBe('prologue 2');
+    }
+  });
+  it('stops in every room on the way, at any of these speeds', () => {
+    for (let i = 1; i < acts.length - 1; i++) for (const speed of [400, 700]) {
+      const p = make(); p.jump(rail.stepX(i, 99)); let n = 0; while (rail.at(p.x).kind !== 'hold' || (rail.at(p.x) as { act: number }).act === i) { scroll(p, speed, 1 / 60); if (++n > 1500) break; }
+      wait(p, 3); expect(spot(p), `${speed} px/s from ${acts[i].key}`).toBe(`${acts[i + 1].key} 0`);
+    }
   });
   it('goes where you drop the scroll bar, also at both ends', () => {
     const p = make(); fire('pointerdown', { clientX: 1530 }); page.scrollY = max; fire('scroll'); wait(p, 2); expect(spot(p)).toBe('player2 0');
-    fire('pointerdown', { clientX: 1530 }); page.scrollY = (way.to(rail.stepX(1, 2)) / way.length) * max; fire('scroll'); wait(p, 2); expect(spot(p)).toBe('skills 2');
+    fire('pointerdown', { clientX: 1530 }); page.scrollY = (way.to(rail.stepX(1, 1)) / way.length) * max; fire('scroll'); wait(p, 2); expect(spot(p)).toBe('skills 1');
     fire('pointerdown', { clientX: 1530 }); page.scrollY = 0; fire('scroll'); wait(p, 30); expect(p.x).toBeCloseTo(0, 1);
   });
 });
