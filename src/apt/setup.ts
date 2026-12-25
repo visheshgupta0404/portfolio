@@ -127,7 +127,7 @@ const ROWS: [string, number][][] = [
   [['Ctrl', 1.25], ['Win', 1.25], ['Alt', 1.25], ['', 6.25], ['Fn', 1], ['Ctrl', 1], ['←', 1], ['↓', 1], ['→', 1]],
 ];
 export interface DeskArt { main: Material; code: Material; status: Material }
-export interface Desk { main: Group; can: Object3D; pc: Group; fans: Object3D[]; blobs: Object3D[] }
+export interface Desk { main: Group; code: Group; can: Object3D; pc: Group; fans: Object3D[]; blobs: Object3D[] }
 
 export function* buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): Generator<void, Desk> {
   const { put, led, black, walnut, glass } = k, TOP = 0.79, plastic = std('#17181d', 0.55, 0.1), rubber = std('#0d0e11', 0.95), alu = std('#a4a9b4', 0.32, 0.8), Z0 = -6.725;
@@ -201,8 +201,9 @@ export function* buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): 
   // a light bar on top of it, and the pool of light it makes
   put(placed(new CylinderGeometry(0.0115, 0.0115, 0.46, 18), 0, 0, 0, 0, 0, Math.PI / 2), black, 0, 0.331, 0.022, main); put(boxShape(0.42, 0.003, 0.006), new MeshBasicMaterial({ color: new Color('#fff0d8').multiplyScalar(1.5) }), 0, 0.3205, 0.026, main, false); put(rounded(0.05, 0.034, 0.036, 0.006), black, 0, 0.322, -0.004, main);
   // the side ones on jointed arms clamped to the desk
+  let code = main;
   for (const [s, m] of [[-1, art.code], [1, art.status]] as const) {
-    const x = DX + s * 1.075, ry = -s * 0.42, z = -6.86; screen(0.89, 0.50, m, x, 1.30, z, ry);
+    const x = DX + s * 1.075, ry = -s * 0.42, z = -6.86, side = screen(0.89, 0.50, m, x, 1.30, z, ry); if (s < 0) code = side;
     const px = DX + s * 0.92, pz = -7.09, bx = x + Math.sin(ry) * -0.05, bz = z - Math.cos(ry) * 0.05;
     put(new CylinderGeometry(0.0165, 0.0165, 0.42, 18), alu, px, TOP + 0.21, pz, parent); put(rounded(0.09, 0.05, 0.08, 0.008), black, px, TOP + 0.012, pz + 0.01, parent); put(new CylinderGeometry(0.026, 0.026, 0.05, 18), black, px, TOP + 0.36, pz, parent);
     put(cable([[px, TOP + 0.36, pz], [(px + bx) / 2 - s * 0.03, TOP + 0.44, pz + 0.015], [bx, 1.30, bz]], 0.0165, 12), alu, 0, 0, 0, parent); put(rounded(0.11, 0.11, 0.014, 0.006), black, bx, 1.30, bz + 0.012, parent).rotation.y = ry;
@@ -293,7 +294,7 @@ export function* buildDesk(k: Kit, parent: Object3D, DX: number, art: DeskArt): 
   put(planeShape(CD - 0.02, CH - 0.02), glass, CW / 2 - 0.004, CH / 2, 0, box, false).rotation.y = Math.PI / 2; put(planeShape(CW - 0.02, CH - 0.02), glass, 0, CH / 2, CD / 2 - 0.004, box, false);
   put(new CylinderGeometry(0.008, 0.008, 0.004, 16), led, 0.07, CH + 0.010, 0.17, box, false);
   put(cable([[DX - 1.75, 0.60, -7.0], [DX - 1.45, 0.42, -7.08], [DX - 1.15, 0.52, -7.08], [DX - 0.9, 0.66, -7.05]], 0.006, 24), rubber, 0, 0, 0, parent, false); put(cable([[DX - 1.75, 0.56, -7.02], [DX - 1.40, 0.34, -7.09], [DX - 1.05, 0.48, -7.09], [DX - 0.8, 0.66, -7.05]], 0.0045, 24), rubber, 0, 0, 0, parent, false);
-  return { main, can, pc, fans, blobs };
+  return { main, code, can, pc, fans, blobs };
 }
 const whiteCable = std('#e8e6f2', 0.8), pinkCable = std('#8b5cf6', 0.8);
 

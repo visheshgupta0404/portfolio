@@ -23,10 +23,10 @@ export function fitDistance(w: number, h: number, winW: number, winH: number, ke
 
 const PUSH_IN = 0.05;
 /** Where the camera stands at every stop, for this window. Wall pictures: straight in front, as close as the window allows. */
-export function frameStops(acts: Pick<AptAct, 'cam' | 'lookAt' | 'camPhone' | 'camTight' | 'wide' | 'lookPhone' | 'at' | 'steps' | 'frame' | 'glance' | 'glancePhone'>[], winW: number, winH: number): Stop[] {
+export function frameStops(acts: Pick<AptAct, 'cam' | 'lookAt' | 'camPhone' | 'camTight' | 'wide' | 'lookPhone' | 'at' | 'steps' | 'frame' | 'glance' | 'glancePhone' | 'turnPhone'>[], winW: number, winH: number): Stop[] {
   const top = stacked(winW, winH), free = winW - panelRight(winW) - 32, tight = !top && free < 450;
   return acts.map((a) => {
-    const glance = (winW < winH && a.glancePhone) || a.glance, base = { at: a.at, steps: a.steps.length, ...(glance && { glance }) };
+    const glance = (winW < winH && a.glancePhone) || a.glance, base = { at: a.at, steps: a.steps.length, ...(glance && { glance }), ...(winW < winH && a.turnPhone && { turn: a.turnPhone }) };
     if (!a.frame) {
       const tall = winW < winH, look = (tall && a.lookPhone) || a.lookAt, cam = (tall && a.camPhone) || (tight && a.camTight) || a.cam;
       const back = top || !a.wide ? 1 : Math.min(1.5, (a.wide * winH) / (free * 2 * Math.tan(MathUtils.degToRad(fovOf(winW, winH) / 2)) * Math.hypot(cam[0] - look[0], cam[2] - look[2])));

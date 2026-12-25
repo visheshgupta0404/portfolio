@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
+  AdditiveBlending, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
   RepeatWrapping, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3, type BufferGeometry, type Material, type Texture, type Vector4,
 } from 'three';
 import { boxShape, planeShape, roundedShape, type Piece } from './solids';
@@ -49,7 +49,7 @@ export interface Furniture {
   own: Material[];
   slot: Vector3;
   /** The tech-stack keyboard: one key per skill (and which projects use it), plus the title strip above it. */
-  stack: { keys: { mat: MeshBasicMaterial; mesh: Object3D; z: number; used: number[] }[]; head(text: string, color: string): void };
+  stack: { keys: { name: string; mat: MeshBasicMaterial; mesh: Object3D; z: number; used: number[] }[]; head(text: string, color: string): void };
   trophies: { mesh: Object3D; glow: Mat; home: Vector3 }[];
   frames: { mat: Mat; x: number }[];
   signs: { mat: MeshBasicMaterial; room: RoomId }[];
@@ -62,6 +62,10 @@ export interface Furniture {
   /** Pictures with small text, by stop: laid over the wall in full sharpness while the camera rests there. */
   sharp: Record<string, WallPicture>;
   doorbell: Object3D;
+  /** What shines at the front door: the bell's button and the ring of light around it; the light under the door, on the frame's foot and on the floor. */
+  door: Record<'button' | 'ring' | 'gap' | 'floor', MeshBasicMaterial>;
+  /** The light switches, one per room: the part that tips, and the small lamp that shows where it is. */
+  switches: { room: RoomId; rocker: Object3D; lamp: MeshBasicMaterial }[];
   /** Fetches the picture of the resume: the largest picture and the last one you get to, so it lets everything else go first. */
   loadResume: () => void;
   linkWall: LinkWall | null;
@@ -179,9 +183,19 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     q.fillStyle = '#fff'; q.font = '800 66px Inter, "Segoe UI", sans-serif'; q.textAlign = 'left'; q.fillText(text, 6, 84, tw - 12);
   }) }), x, y, z, f, parent);
 
+  /** A light switch on the wall, beside what you look at in that room: a plate, a rocker, a small lamp. */
+  const plate = std({ color: '#a8a49c', rough: 0.6 });
+  const lightSwitch = (id: RoomId, x: number, y: number, z: number, face: 'n' | 's' | 'e' | 'w') => {
+    const g = at(R[id], x, z, face), rocker = new Group(), lamp = new MeshBasicMaterial({ color: new Color('#ffb347') }); g.position.y = y; g.add(rocker); rocker.position.z = 0.012;
+    rbox(0.096, 0.096, 0.012, plate, 0, 0, 0.006, g, 0.012); rbox(0.052, 0.066, 0.010, plate, 0, 0, 0, rocker, 0.006); box(0.016, 0.005, 0.002, lamp, 0, -0.020, 0.0055, rocker, false);
+    const touch = new Mesh(planeShape(0.26, 0.3), new MeshBasicMaterial()); touch.position.z = 0.03; touch.visible = false; touch.userData.hit = true; g.add(touch);   // easy to hit, also with a finger
+    F.switches.push({ room: id, rocker, lamp }); click(`switch:${id}`, g, 'Light switch');
+  };
+  const shine = () => new MeshBasicMaterial({ color: new Color(0, 0, 0), transparent: true, depthWrite: false, blending: AdditiveBlending });
+
   const F: Furniture = {
     anchors, clickables, led, rugGlow, neon, screens, shown: c.gameOver?.body ? ['gaming', 'lab'] : ['gaming'], codeTex, carts: [], own: [], slot: new Vector3(), stack: { keys: [], head: () => {} }, trophies: [], frames: [], signs: [], rackLeds: [], stationGlow: [],
-    wallScreens: [], workScreen: null, sharp: {}, doorbell: shell.porch, loadResume: () => {}, linkWall: null, chair: { top: new Group(), base: new Group() }, fans: [], blobs: [], clock: { tex: clockTex, draw: drawClock }, rooms: { hall, gaming, study, lab, trophy, server, living },
+    wallScreens: [], workScreen: null, sharp: {}, doorbell: shell.porch, door: { button: new MeshBasicMaterial(), ring: pool('#ffd9a0', 0), gap: shine(), floor: pool('#ffc98a', 0) }, switches: [], loadResume: () => {}, linkWall: null, chair: { top: new Group(), base: new Group() }, fans: [], blobs: [], clock: { tex: clockTex, draw: drawClock }, rooms: { hall, gaming, study, lab, trophy, server, living },
   };
 
   function* gaming(): Build {
@@ -208,7 +222,8 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
       (c.profile.openTo || c.profile.headline).split('·').slice(0, 3).reduce((y, part) => y + T.wrap(q, part.trim(), 36, y, w - 72, 50, 3) * 50 + 16, 166);
     });
     yield; const desk = yield* buildDesk(kit, G, DX, { main: screens.gaming, code: new MeshBasicMaterial({ map: codeTex }), status: new MeshBasicMaterial({ map: status }) });
-    click('desk', desk.main, 'Battle station: open my terminal');
+    click('desk', desk.main, 'Choose a mode'); click('code', desk.code, 'My terminal');
+    lightSwitch('gaming', -9.33, 1.27, -7.168, 's');
     click('can', desk.can, '3 AM fuel');
     click('pc', desk.pc, 'PC build: my stack');
     F.fans.push(...desk.fans); F.blobs.push(...desk.blobs); yield;
@@ -308,10 +323,11 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
         const map = A.keycap(letters, name, col, iconOf(name)), km = new MeshBasicMaterial({ map, color: new Color(0.6, 0.6, 0.6) });   // unlit, so the logos stay true to colour under the spotlight
         plane(size * 0.86, size * 0.86, km, 0, 0, 0.0465, 0, kg);
         const used = allWork.map((x, j) => (uses(x, name) ? j : -1)).filter((j) => j >= 0);
-        F.stack.keys.push({ mat: km, mesh: kg, z: 0.05, used });
+        F.stack.keys.push({ name, mat: km, mesh: kg, z: 0.05, used });
         click(`skill:${kn++}`, kg, used.length ? `${name}: used in ${used.map((j) => allWork[j].title).join(', ')}` : name);
       });
     }
+    lightSwitch('study', 3.415, 1.25, -3.03, 'w');
     yield;
     // certificates, once there are some
     if (c.certificates?.length) {
@@ -362,6 +378,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
       click(`project:${i}`, screen, `${p.title}: open the full case study`);
       add(new CylinderGeometry(0.03, 0.03, 0.1, 12), std({ color: '#f5f5f5', rough: 0.4 }), x + 0.45 * k, 0.84, -6.65, L);
     }
+    { const { x, k } = station(0, projects.length || 1); lightSwitch('lab', x + 0.75 * k + 0.1, 1.66, -7.165, 's'); }
     yield;
     // straight ahead as you walk in: work experience
     if (work) {
@@ -412,7 +429,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
       F.trophies.push({ mesh: tr, glow: tg, home: tr.position.clone() });
       click(`trophy:${i}`, tr, `${it.role} · ${it.org}${it.past ? ' (past)' : ''}`);
     });
-    click('coop', tc, 'Teams I help run');
+    click('coop', tc, 'Teams I help run'); lightSwitch('trophy', 8.84, 1.25, 7.165, 'n');
     yield;
     // testimonial letters on the wall shared with the GitHub room (shown once real quotes are added)
     const quotes = c.testimonials ?? [];
@@ -437,7 +454,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     const mw = at(V, 0, 7.03, 'n'); mw.position.y = 1.68;
     rbox(3.1, 1.785, 0.06, black, 0, 0, 0, mw, 0.02);
     const mwScreen = plane(3.0, 1.6875, screens.server, 0, 0, 0.032, 0, mw);
-    click('live', mwScreen, 'My GitHub contribution graph');
+    click('live', mwScreen, 'Open my GitHub'); lightSwitch('server', 2.1, 1.12, 7.165, 'n');
     for (const s of [-1, 1]) { const side = at(V, s * 2.3, 6.95, 'n'); side.position.y = 1.75; side.rotation.y += s * 0.35; rbox(1.0, 0.6, 0.04, black, 0, 0, 0, side, 0.01); plane(0.94, 0.54, new MeshBasicMaterial({ map: codeTex, color: new Color(0.9, 1.3, 0.9) }), 0, 0, 0.022, 0, side); }
     yield; F.rackLeds.push(...[0, 1, 2].map(() => new MeshBasicMaterial({ color: new Color('#22c55e').multiplyScalar(2) })));
     const stack = ['Python', 'TypeScript', 'Cloudflare', 'Databases', 'AI / ML', 'Linux'].map((s, i) => c.skills[i] ?? s);
@@ -479,6 +496,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     const sheet = plane(RW, RH, cvM, 0, 0, 0.012, 0, cv);
     if (pic) F.sharp.player2 = { mesh: sheet, w: RW, h: RH, src: pic };
     click('resume', sheet, pdf ? 'Read my resume' : 'Open my one-page resume');
+    lightSwitch('living', -3.585, 1.88, RZ - RW / 2 - 0.13, 'w');
     const tag = (text: string, z: number, w: number) => plane(w, w / 8, new MeshBasicMaterial({ map: A.wallTitle(text), transparent: true, color: new Color(0.82, 0.82, 0.82) }), -3.61, 2.43, z, -Math.PI / 2, Lv);
     const headResume = tag('My resume', RZ, RW), headLinks = tag('Find me here', TZ, 1.06);
     const handle = (u: string) => u.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -520,7 +538,10 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     const outside = shell.porch;
     const bell = F.doorbell = new Group(); bell.position.set(0.75, 1.3, 0.09); outside.add(bell);
     rbox(0.08, 0.13, 0.025, white, 0, 0, 0, bell, 0.01);
-    add(new CylinderGeometry(0.018, 0.018, 0.02, 16), new MeshBasicMaterial({ color: new Color('#ffd9a0').multiplyScalar(1.6) }), 0, 0.02, 0.015, bell, false).rotation.x = Math.PI / 2;
+    add(new CylinderGeometry(0.018, 0.018, 0.02, 16), F.door.button, 0, 0.02, 0.015, bell, false).rotation.x = Math.PI / 2;
+    plane(0.62, 0.62, F.door.ring, 0.75, 1.32, 0.088, 0, outside).receiveShadow = false;
+    // light from inside, once he has switched it on: through the gap below the door, and over the floor in front of it
+    box(1.02, 0.014, 0.01, F.door.gap, 0, 0.008, 0.05, outside, false); const over = plane(1.7, 1.1, F.door.floor, 0, 0.012, 0.42, 0, outside); over.rotation.x = -Math.PI / 2; over.receiveShadow = false;
     const touch = new Mesh(planeShape(0.34, 0.4), new MeshBasicMaterial()); touch.position.z = 0.03; touch.visible = false; touch.userData.hit = true; bell.add(touch);   // easy to hit, also with a finger
     click('doorbell', bell, 'Ring the doorbell');
     const mat = plane(1.0, 0.62, std({ map: A.doormat(), rough: 1 }), 0, 0.008, 0.6, 0, outside); mat.rotation.x = -Math.PI / 2;
@@ -558,6 +579,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
       plane(0.9, 0.225, sm, d.c, 2.55, north ? -1.16 : 1.16, north ? 0 : Math.PI, H);
       F.signs.push({ mat: sm, room: r.id });
     }
+    lightSwitch('hall', -6.27, 1.2, -1.166, 's');
     for (let x = -9; x <= 9; x += 3) add(new CylinderGeometry(0.08, 0.1, 0.06, 16), new MeshBasicMaterial({ color: new Color('#fff1d6').multiplyScalar(1.5) }), x, 3.16, 0, H, false);
     rug(H, 0, 0, 18, 1.2, std({ map: hallRunner(), rough: 1 }));
     // panelled lower walls, wall lamps with their light on the wall, and two plants

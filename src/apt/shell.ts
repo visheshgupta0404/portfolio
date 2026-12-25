@@ -14,6 +14,8 @@ export interface Shell {
   group: Group;
   /** Everything in front of the front door. Local space: the door at the origin, +z towards the visitor. */
   porch: Group;
+  /** The lamp over the front door. */
+  lamp: MeshBasicMaterial;
   rooms: Record<RoomId, Group>;
   doors: { def: DoorDef; leaf: Object3D; open: number; want: number; /** +1 or -1: every door opens away from you, into the room you are walking into. */ swing: number }[];
   sky: { top: Color; bottom: Color; sun: Sprite; moon: Sprite; windows: MeshBasicMaterial; skyline: MeshBasicMaterial; dome: ShaderMaterial };
@@ -180,7 +182,7 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
   for (const s of [-1, 1]) {
     const side = new Mesh(planeShape(LD, WALL_H), sideM); side.position.set(s * LW / 2, WALL_H / 2, LD / 2); side.rotation.y = -s * Math.PI / 2; porch.add(side);
   }
-  const lamp = new Mesh(boxShape(0.25, 0.12, 0.08), new MeshBasicMaterial({ color: new Color('#ffd9a0').multiplyScalar(2) }));
+  const lampM = new MeshBasicMaterial({ color: new Color('#ffd9a0').multiplyScalar(2) }), lamp = new Mesh(boxShape(0.25, 0.12, 0.08), lampM);
   lamp.position.set(0, 2.55, 0.11); porch.add(lamp);
 
   // ---------- sky dome + city ring (seen through every window) ----------
@@ -217,5 +219,5 @@ export function buildShell(scene: Object3D, who: { name: string; line: string })
   // each side glows with the light of the room behind it
   Arch.glassWall(rooms.gaming, -3.5, -5.05, -3.05, -1, '#ffb765'); Arch.glassWall(rooms.study, -3.5, -5.05, -3.05, 1, '#8b5cf6');
 
-  return { group, porch, rooms, doors, solids, sky: { top, bottom, sun, moon, windows, skyline, dome }, ceilings, city, view };
+  return { group, porch, lamp: lampM, rooms, doors, solids, sky: { top, bottom, sun, moon, windows, skyline, dome }, ceilings, city, view };
 }
