@@ -255,6 +255,7 @@ dialog.a-panel[open]::backdrop { animation: a-fade .3s ease-out; }
 .c-next.home::after { content: none; } .c-next.home::before { content: '\2302' / ''; margin-right: 8px; color: var(--act); font-size: 17px; line-height: 0; }
 .c-next.home:hover { background: rgba(255,255,255,.1); }
 .c-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.c-note { margin: 0; font-size: 13px; color: #a6afc0; }
 .c-foot { margin-top: 14px; }
 .c-chip:not(:has(.c-logo)) { padding-left: 9px; }
 .c-btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 13px; border-radius: 9px; border: 1px solid rgba(255,255,255,.22); background: none; color: #f0f3f9; font: 600 13.5px/1.2 Inter, "Segoe UI", sans-serif; text-decoration: none; cursor: pointer; transition: background-color .2s, border-color .2s; }
@@ -302,6 +303,17 @@ dialog.a-case[open] { animation: a-pop .35s var(--ease-out); }
 .o-foot { margin-top: 12px; } .o-foot .c-btn { min-height: 40px; } .o-out { margin-left: auto; } .o-foot [aria-disabled="true"] { opacity: .45; cursor: default; } .o-foot .primary.ask { background: #5ee0a0; border-color: #5ee0a0; }
 
 /* Only said when it takes a moment: most rooms are ready long before you get there. */
+/* a short phone, or one whose browser shows its bars: everything around the text gives way, never the text itself */
+@media (max-aspect-ratio: 6/5) and (max-height: 760px) {
+  .g-card { padding: 11px 14px; } .g-card:not(.a-out) .c-eyebrow { display: none; } .g-card .c-title { margin: 0; font-size: 20px; } .g-card .c-sub { margin-top: 1px; font-size: 13.5px; }
+  .g-card .c-tabs { margin-top: 8px; } .g-card .c-tab { padding: 5px 0 3px; } .g-card .c-panes { margin-top: 7px; } .g-card .c-p, .g-card .c-ul { font-size: 14px; line-height: 1.42; } .g-card .c-pane > * + * { margin-top: 8px; }
+  .g-card .c-foot { flex-wrap: nowrap; gap: 7px; margin-top: 9px; } .g-card .c-foot .c-btn { padding-inline: 11px; white-space: nowrap; } .g-card .c-foot + .c-bar, .g-card .c-panes + .c-bar { margin-top: 9px; }
+}
+@media (max-aspect-ratio: 6/5) and (max-height: 760px) and (max-width: 374px) {
+  .g-card .c-foot { gap: 5px; } .g-card .c-foot .c-btn { padding-inline: 9px; font-size: 12.5px; } .g-card .c-foot .c-logo { display: none; } .g-card .c-tab { font-size: 11px; }
+}
+@media (max-aspect-ratio: 6/5) and (max-width: 340px) { .g-card { padding-inline: 11px; } .g-card .c-foot { gap: 4px; } .g-card .c-foot .c-btn { padding-inline: 6px; font-size: 11.5px; } .g-card .c-switch { gap: 3px; } .g-card .c-switch button { min-width: 34px; font-size: 12px; } }
+@media (max-aspect-ratio: 6/5) and (max-height: 620px) { .g-card:not(.a-out) { max-height: 56vh; max-height: 56svh; } }
 .a-dip::after { content: "Switching on the lights: " attr(data-room); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 90vw; text-align: center; color: #ffd34d; font: 600 15px/1.4 ui-monospace, Consolas, monospace; opacity: 0; }
 .a-dip.on::after { opacity: 1; transition: opacity .3s ease .5s; }
 .a-dip.lost { z-index: 45; } .a-dip.lost::after { content: "The picture was lost. Switching the lights back on…"; transition-delay: 0s; }
@@ -360,7 +372,7 @@ dialog.a-pic.page { width: min(1000px, 100% - 16px); }
 @media (max-height: 480px) and (min-aspect-ratio: 6/5) {
   .g-card { bottom: 8px; max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px); padding: 11px 16px; } .g-card .c-eyebrow { display: none; }
   .g-card .c-title { margin: 0; font-size: 20px; } .g-card .c-sub { margin-top: 1px; font-size: 13.5px; } .g-card .c-tabs { margin-top: 8px; } .g-card .c-tab { padding: 5px 0 4px; }
-  .g-bubble { max-width: none; padding: 7px 12px; border-radius: 10px; font-size: 12.5px; white-space: nowrap; }
+  .g-bubble { padding: 5px 11px; border-radius: 10px; font-size: 12px; line-height: 1.25; }
   .g-card .c-panes, .g-card .c-foot, .g-card .c-bar { margin-top: 8px; } .g-card .c-p, .g-card .c-ul { font-size: 14px; line-height: 1.42; }
   .a-out .o-steps { margin-top: 7px; } .a-out .o-steps i { margin-bottom: 4px; } .a-out .c-title { margin-top: 2px; } .a-out .o-say { margin-top: 7px; min-height: 0; font-size: 13.5px; } .o-fix { padding: 6px 11px; } .o-foot { margin-top: 7px; }
 }

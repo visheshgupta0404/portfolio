@@ -41,6 +41,10 @@ describe('scrolling through the tour by hand', () => {
   });
   const spot = (p: ReturnType<typeof make>) => { const q = rail.at(p.x); return `${acts[(q as { act?: number }).act ?? 0].key} ${q.kind === 'hold' ? rail.stepAt(p.x) : q.kind}`; };
 
+  it('goes on at normal speed after a stopped speedrun', () => {
+    const p = make(); p.jump(rail.stepX(2, 0)); p.fast(); expect(p.rate).toBe(2); p.pause(); p.toggle(); expect(p.playing).toBe(true); expect(p.rate).toBe(1);
+  });
+
   it('walks on to the next stop when you stop half way', () => {
     const p = make(); p.jump(rail.stepX(0, 2)); scroll(p, 500, 1.4); expect(rail.at(p.x).kind).toBe('walk'); wait(p, 8); expect(spot(p)).toBe('skills 0');
     expect(page.scrollY / max).toBeCloseTo(way.to(p.x) / way.length, 3);

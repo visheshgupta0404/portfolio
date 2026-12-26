@@ -1,8 +1,12 @@
+let send = (_message: string, _source: string, _stack: string) => {};
+/** For an error that was caught, but still means that something is broken. */
+export const report = (e: unknown) => send(e instanceof Error ? e.message : String(e).slice(0, 300), location.pathname, e instanceof Error ? e.stack ?? '' : '');
+
 /** Sends real JavaScript errors to this site's own Worker (no third party), at most 5 per page view. */
 export function setupErrorReporting() {
   let sent = 0;
   const seen = new Set<string>();
-  const send = (message: string, source: string, stack: string) => {
+  send = (message, source, stack) => {
     const k = `${message}|${source}`;
     if (sent >= 5 || seen.has(k) || /ResizeObserver loop|Script error\.?$/.test(message)) return;
     seen.add(k); sent++;
@@ -13,8 +17,5 @@ export function setupErrorReporting() {
     }).catch(() => {});
   };
   addEventListener('error', (e) => { if (e.message) send(e.message, e.filename || location.pathname, e.error?.stack ?? `${e.lineno}:${e.colno}`); });
-  addEventListener('unhandledrejection', (e) => {
-    const r = e.reason;
-    send(r instanceof Error ? r.message : String(r).slice(0, 300), location.pathname, r instanceof Error ? r.stack ?? '' : '');
-  });
+  addEventListener('unhandledrejection', (e) => report(e.reason));
 }

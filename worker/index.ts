@@ -79,13 +79,13 @@ export default {
     if (path === '/api/contact') return req.method === 'POST' ? contact(req, env, ctx) : error(405, 'method not allowed', { Allow: 'POST' });
     if (path === '/api/visitors') {
       if (!read) return error(405, 'method not allowed', { Allow: 'GET, HEAD' });
-      if (!(await allow(env, `vis:${await clientKey(req)}`, 30, 60))) return error(429, 'slow down', { 'Retry-After': '60' });
+      if (!(await allow(env, `vis:${await clientKey(req, env)}`, 30, 60))) return error(429, 'slow down', { 'Retry-After': '60' });
       return json({ total: await visitorTotal(env) }, 200, { 'Cache-Control': 'public, max-age=300' });
     }
     if (path === '/api/event') {
       if (req.method !== 'POST') return error(405, 'method not allowed', { Allow: 'POST' });
       // Fire-and-forget counter: always 204, capped per visitor so it cannot be used to flood the database.
-      const who = await clientKey(req);
+      const who = await clientKey(req, env);
       if (await allow(env, `event:${who}`, 120, 3600)) await record(req, env, await readJson(req, 512)).catch((e) => console.warn('event', e));
       return new Response(null, { status: 204 });
     }

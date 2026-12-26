@@ -14,6 +14,8 @@ export type StepBlock = Block
   /** `to`: the stop its name leads to (its key). */
   | { t: 'pairs'; items: { name: string; text: string; url?: string; to?: string }[] }
   | { t: 'heat'; cal: Calendar }
+  /** One quiet line under everything else. */
+  | { t: 'note'; text: string }
   | { t: 'links'; items: { label: string; url: string; primary?: boolean; view?: string }[] };
 export interface Step { label: string; blocks: StepBlock[] }
 
@@ -22,6 +24,8 @@ export interface AptAct extends Act {
   room: RoomId;
   /** Speech bubble on the host's left instead of his right. */
   bubbleLeft?: boolean;
+  /** Little room beside what he shows: he keeps his arm this short (m), so his hand covers nothing. */
+  reach?: number;
   /** On a phone: above the picture, where it would otherwise cover the first lines of the wall. */
   bubbleHigh?: boolean;
   /** Which room screen shows this act's screen style, if the room has one. */
@@ -121,7 +125,7 @@ export function buildAptActs(c: Content): AptAct[] {
   acts.push({
     key: 'skills', room: 'study', act: 'STUDY ROOM', cart: 'Tech stack', heading: 'Study room', sub: 'My tech stack', roomLine: 'My tech stack, and where I used it',
     color: '#22d3ee', sky: 'dusk', spot: 'skills', screen: 'rpg', level: 3, achievement: 'Skill Tree Unlocked', stop: 'Tech stack',
-    at: [2.4, -6.35], look: 'camera', bubbleLeft: true, pose: 'point', bubble: 'Every key is a tool I build with. Press one to see where.',
+    at: [2.8, -6.58], reach: 0.33, look: 'camera', bubbleLeft: true, pose: 'point', bubble: 'Every key is a tool I build with. Press one to see where.',
     cam: [-0.45, 1.62, -4.65], lookAt: [3.4, 1.6, -4.95], lookPhone: [3.4, 1.6, -4.72], camPhone: [-2.4, 1.62, -4.4], camTight: [-1.2, 1.62, -4.6], wide: 4.1,
     eyebrow: 'My tech stack', title: 'What I build with', body: (fun?.body ?? []).slice(0, 2).join(' '), tags: c.skills.slice(0, 10), links: [],
     steps: [

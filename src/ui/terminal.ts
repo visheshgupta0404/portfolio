@@ -97,8 +97,8 @@ export function openTerminal(c: Content, hooks: TerminalHooks) {
     history.push(line); hi = history.length;
     const [cmd, ...args] = line.split(/\s+/);
     const name = cmd.toLowerCase(); let heard: string | void;
-    if (commands[name]) commands[name].run(args);
-    else if (eggs[name]) print(eggs[name]);
+    if (Object.hasOwn(commands, name)) commands[name].run(args);
+    else if (Object.hasOwn(eggs, name)) print(eggs[name]);
     else if ((heard = hooks.whisper?.(name))) print(heard);
     else print(`${cmd}: command not found. Type help.`);
   });

@@ -1,6 +1,7 @@
 import type { Rail } from './rail';
 import type { Way } from './scroll';
 import { UNIT_S } from './rail';
+import { typing } from '../ui/focus';
 
 /**
  * Moves the tour position. Three ways, one motion model (a spring with a walking-speed limit), so
@@ -35,7 +36,7 @@ export function createPlayer(rail: Rail, way: Way, hooks: PlayerHooks) {
   const toScroll = () => { slip = 0; scrollTo({ top: (way.to(x) / way.length) * max(), behavior: 'instant' }); };
   const cur = () => rail.at(x);
 
-  const pause = () => { if (playing) { playing = false; hooks.onPlay(false); } };
+  const pause = () => { if (playing) { playing = false; rate = 1; hooks.onPlay(false); } };   // a stopped speedrun goes on at normal speed
   /** The visitor scrolled: hand over at once, from exactly where the picture is. */
   const manual = () => { pause(); if (gliding) { gliding = false; target = x; } idle = 0; resting = false; bar = false; };
   addEventListener('wheel', manual, { passive: true });
@@ -43,7 +44,7 @@ export function createPlayer(rail: Rail, way: Way, hooks: PlayerHooks) {
   addEventListener('touchmove', manual, { passive: true });
   addEventListener('touchend', () => { touching = false; idle = 0; }, { passive: true });
   addEventListener('pointerdown', (e) => { if (e.clientX >= document.documentElement.clientWidth) { manual(); bar = true; } });
-  addEventListener('keydown', (e) => { if (['PageDown', 'PageUp', 'ArrowUp', 'ArrowDown'].includes(e.key) && !(e.target instanceof HTMLInputElement)) manual(); });
+  addEventListener('keydown', (e) => { if (['PageDown', 'PageUp', 'ArrowUp', 'ArrowDown'].includes(e.key) && !typing(e)) manual(); });
   addEventListener('scroll', () => { idle = 0; }, { passive: true });
 
   const read = () => { const p = cur(); return p.kind === 'hold' ? hooks.dwell(p.act, rail.stepAt(x)) / rate : 0.1; };
@@ -144,7 +145,7 @@ export function createPlayer(rail: Rail, way: Way, hooks: PlayerHooks) {
   };
   return {
     tick, go, next, prev, play, pause, jump,
-    toggle: () => (playing ? pause() : play(rate)),
+    toggle: () => (playing ? pause() : play()),
     top: () => hooks.cut(() => jump(0)),
     /** Straight to a stop, also from the front door: no walk. */
     cutTo: (i: number, s = 0) => { gliding = false; wait = 99; hooks.cut(() => jump(rail.stepX(i, s)), i); },

@@ -9,6 +9,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { loadContent } from '../data/source';
+import { ourKey } from '../ui/focus';
 import { Guide, STAND, mixPose, pointPose, sitPose, talkPose, walkPose, wavePose, type Pose } from '../workshop/guide';
 import { createAudio } from '../workshop/audio';
 import { buildActs, type Act, type Sky } from './acts';
@@ -156,7 +157,7 @@ async function boot() {
     if (i >= 0) jumpTo(i);
   });
   addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement) return;
+    if (!ourKey(e)) return;
     const cur = Math.max(-1, curAct);
     if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'd') { e.preventDefault(); jumpTo(Math.min(acts.length - 1, cur + 1)); }
     if (e.key === 'ArrowLeft' || e.key === 'a') { e.preventDefault(); jumpTo(cur - 1); }

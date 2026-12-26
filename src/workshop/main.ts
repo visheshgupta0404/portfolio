@@ -6,7 +6,6 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { HalfFloatType, PMREMGenerator, WebGLRenderTarget } from 'three';
 import { loadContent } from '../data/source';
@@ -80,14 +79,6 @@ async function boot() {
   const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });   // MSAA keeps edges smooth with post effects
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
-  const desktop = innerWidth >= 800 && !reduced && new URLSearchParams(location.search).has('ao');
-  let ao: GTAOPass | null = null;
-  if (desktop) {                                          // ambient occlusion: soft contact shadows where things meet
-    ao = new GTAOPass(scene, camera, 1, 1);
-    ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.2, thickness: 1, scale: 1.1 });
-    ao.blendIntensity = 0.85;
-    composer.addPass(ao);
-  }
   const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.45, 0.55, 0.85);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
@@ -163,7 +154,6 @@ async function boot() {
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
     composer.setSize(innerWidth, innerHeight);
-    ao?.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   };

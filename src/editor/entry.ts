@@ -7,14 +7,21 @@
  *  - a one-time link (/#editor=…) from `npm run editor` or the phone QR code
  * Hiding is only a convenience layer: every editor API call needs a session that passed both locks: a known browser, link or fingerprint, and then the password.
  */
-export function setupEditorEntry() {
-  let opening = false;
+/** `tell`: how this page says something to its visitor. */
+export function setupEditorEntry(tell: (words: string) => void = (words) => alert(words)) {
+  let opening = false, broken = false;
   const open = async (link?: string) => {
     if (opening) return;
     opening = true;
     try {
+      // A browser does not fetch a file again that failed once: only a fresh page gets the whole sign-in box.
+      if (broken && navigator.onLine && !link) { location.hash = 'editor'; location.reload(); return; }
       const login = await import('./login');
       await (link ? login.openLink(link) : login.openLogin());
+    } catch (e) {
+      const answer = e instanceof Error && 'status' in e ? e.message : '';   // the server did answer
+      broken ||= !answer;
+      tell(answer || (navigator.onLine ? 'The door is stuck. Try again in a moment.' : 'No internet. Connect first, then try again.'));
     } finally {
       opening = false;
     }

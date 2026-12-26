@@ -44,7 +44,7 @@ const clearChallenge = setCookie(CHALLENGE_COOKIE, '', 0);
 
 /** Public auth routes: /api/auth/* (POSTs are already CSRF-checked by the router). */
 export async function authRoute(req: Request, env: Env, path: string): Promise<Response> {
-  const ip = await clientKey(req);
+  const ip = await clientKey(req, env);
 
   if (path === '/api/auth/session' && req.method === 'GET') {
     const s = await sessionState(req, env);

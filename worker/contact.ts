@@ -33,14 +33,12 @@ async function notify(env: Env, to: string, m: { name: string; email: string; me
 
 /** POST /api/contact (CSRF-checked by the router). */
 export async function contact(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const ip = await clientKey(req);
-  if (!(await allow(env, `contact:${ip}`, 3, 3600)) || !(await allow(env, 'contact:all', 40, 86400))) {
-    return error(429, 'Too many messages. Please email me directly instead.');
-  }
+  const ip = await clientKey(req, env), tooMany = () => error(429, 'Too many messages. Please email me directly instead.');
+  if (!(await allow(env, `contact-try:${ip}`, 20, 3600))) return tooMany();   // mistakes are fine, a flood is not
   const b = await readJson<Body>(req, 8192);
   if (!b) return error(400, 'invalid request');
   // Bots fill hidden fields and submit instantly. Pretend success so they learn nothing.
-  if ((typeof b.website === 'string' && b.website !== '') || Number(b.elapsed) < 3000) return json({ ok: true });
+  if ((typeof b.website === 'string' && b.website !== '') || !(Number(b.elapsed) >= 3000)) return json({ ok: true });
 
   const name = oneLine(String(b.name ?? '')).slice(0, 80);
   const email = oneLine(String(b.email ?? '')).slice(0, 200);
@@ -52,7 +50,9 @@ export async function contact(req: Request, env: Env, ctx: ExecutionContext): Pr
     const token = typeof b.turnstile === 'string' ? b.turnstile.slice(0, 2048) : '';
     if (!token || !(await turnstileOk(env, token, req.headers.get('CF-Connecting-IP')))) return error(400, 'Verification failed. Please try again.');
   }
-  await env.DB.prepare('INSERT INTO messages (name, email, body, ip_hash) VALUES (?, ?, ?, ?)').bind(name, email, message, ip).run();
+  // Only messages that are really sent count here, so a typing mistake never uses one up.
+  if (!(await allow(env, `contact:${ip}`, 3, 3600)) || !(await allow(env, 'contact:all', 40, 86400))) return tooMany();
+  await env.DB.prepare('INSERT INTO messages (name, email, body) VALUES (?, ?, ?)').bind(name, email, message).run();
   const to = env.CONTACT_TO ?? (await env.DB.prepare('SELECT email FROM profile WHERE id = 1').first<{ email: string }>())?.email;
   if (to) ctx.waitUntil(notify(env, to, { name, email, message }));
   return json({ ok: true }, 201);

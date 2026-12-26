@@ -1,5 +1,6 @@
 import type { Env } from './env';
-import { randomToken, sha256 } from './crypto';
+import { sha256 } from './crypto';
+import { daySalt } from './salt';
 
 const EVENTS = new Set(['view', 'project', 'resume', 'contact', 'egg', 'sound', 'theme', 'palette', 'link', 'game', 'apt-click', 'apt-secret']);
 const day = () => new Date().toISOString().slice(0, 10);
@@ -23,16 +24,7 @@ export async function record(req: Request, env: Env, body: { name?: unknown; lab
   const d = day();
   if (name === 'view') {
     await bump(env, 'view', label || '/');
-    let salt = (await env.DB.prepare('SELECT salt FROM salts WHERE day = ?').bind(d).first<{ salt: string }>())?.salt;
-    if (!salt) {
-      await env.DB.batch([
-        env.DB.prepare('INSERT OR IGNORE INTO salts (day, salt) VALUES (?, ?)').bind(d, randomToken(24)),
-        env.DB.prepare('DELETE FROM salts WHERE day < ?').bind(d),
-        env.DB.prepare('DELETE FROM visitors WHERE day < ?').bind(d),
-      ]);
-      salt = (await env.DB.prepare('SELECT salt FROM salts WHERE day = ?').bind(d).first<{ salt: string }>())!.salt;
-    }
-    const who = await sha256(`${salt}|${req.headers.get('CF-Connecting-IP') ?? ''}|${req.headers.get('User-Agent') ?? ''}`);
+    const who = await sha256(`${await daySalt(env)}|${req.headers.get('CF-Connecting-IP') ?? ''}|${req.headers.get('User-Agent') ?? ''}`);
     const r = await env.DB.prepare('INSERT OR IGNORE INTO visitors (day, hash) VALUES (?, ?)').bind(d, who.slice(0, 32)).run();
     if (r.meta.changes) await bump(env, 'visitor', 'unique');
     return;

@@ -33,6 +33,6 @@ export function lightFrom(file: ArrayBuffer, renderer: WebGLRenderer): CubeTextu
   t.mipmaps = steps.slice(1).map((image) => ({ image })) as unknown as typeof t.mipmaps; t.generateMipmaps = false; t.isPMREMTexture = true; t.needsUpdate = true;
   renderer.initTexture(t);
   // From here on it is treated like one of three.js' own lights: those count their steps with the first one included, and are not mirrored.
-  (t.mipmaps as unknown[]).push(null); t.isRenderTargetTexture = true;
+  (t.mipmaps as unknown[]).push(null); Object.assign(t, { isRenderTargetTexture: true });   // (its type calls this read-only from three.js 0.188 on)
   return t;
 }

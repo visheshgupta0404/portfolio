@@ -149,6 +149,8 @@ export interface MoveInput {
   t: number; dt: number; talk: number;
   /** No movement wanted (reduced motion): hold one calm pose. */
   still?: boolean;
+  /** How far he stretches his arm at what he shows (m); without it, as far as looks natural. */
+  reach?: number;
   /** Just clicked: wave now. */
   hello?: boolean;
   /** Where the visitor's eyes are and what he is showing, both seen from him (standing at 0, facing +Z). */
@@ -213,7 +215,7 @@ export class Motion {
     if (aim) { if (aim.distanceTo(this.aimWas) > 0.35) this.aimN++; this.aimWas.copy(aim); if (Math.abs(aim.x) > 0.25 || into < dt * 1.5 || still) this.showWas = aim.x > 0 ? 1 : -1; }
     const showSide = aim ? this.showWas : -1;   // 1: his left arm
     const shown = (point: boolean): Hand => {
-      const at = this.along(aim ?? this.v4.set(0.9 * showSide, 1.3, 0.7), showSide === 1 ? 1 : -1, point ? 0.522 : 0.420, point ? 0 : 0.12);
+      const at = this.along(aim ?? this.v4.set(0.9 * showSide, 1.3, 0.7), showSide === 1 ? 1 : -1, Math.min(m.reach ?? 1, point && !still ? 0.522 : 0.420), point ? 0 : 0.12);
       return hand([at.x, at.y, at.z], [0.35, -1, -0.35], point ? 0.10 : 0.95, point ? 0 : -0.20, 0, point ? [0.75, 0.0, 1.15, 1.25, 1.30] : [0.02, 0.08, 0.14, 0.20, 0.26], point ? 0 : 0.5);
     };
     const pick = (h: Gesture['r'] | null): Hand => (h === null ? REST : h === 'show' ? shown(false) : h === 'point' ? shown(true) : h);

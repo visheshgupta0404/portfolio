@@ -1,6 +1,7 @@
 import { iconOf } from '../src/data/icons';
 import type { Env } from './env';
 import type { Content, Project } from '../src/data/types';
+import { uses } from '../src/data/tools';
 import { rolesOf } from '../src/data/roles';
 import { readContent } from './content';
 import { SECURITY_HEADERS } from './http';
@@ -27,7 +28,7 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 export function renderResume(c: Content, origin: string): string {
   const p = c.profile;
   const shown = c.projects.filter((x) => x.visible !== false), projects = shown.filter((x) => !x.experience), work = shown.filter((x) => x.experience);
-  const card = (x: Project, first: string, second: string) => `<article class="project" data-tech="${esc(x.tech.map((t) => t.toLowerCase()).join('|'))}">
+  const card = (x: Project, first: string, second: string) => `<article class="project" data-skills="${esc(c.skills.filter((s) => uses(x, s)).map((s) => s.toLowerCase()).join('|'))}">
   ${shot(x)}<h3>${esc(x.title)} <span class="sub">${esc(x.subtitle)}</span></h3>
   ${x.hook ? `<p><strong>${first}</strong> ${esc(x.hook)}</p>` : ''}
   ${x.body ? `<p><strong>${second}</strong> ${esc(x.body)}</p>` : ''}
@@ -67,7 +68,7 @@ ${shareTags(origin, { name: p.name, title: `${p.name} · ${p.headline}`, desc: p
 </header>
 <main>
 ${section('summary', 'Summary', summary)}
-${section('skills', 'Skills', `<div class="chips" id="skill-filter">${c.skills.map((s) => `<button type="button" class="chip" data-skill="${esc(s.toLowerCase())}" aria-pressed="false">${iconOf(s) ? `<img src="${iconOf(s)}" alt="" width="18" height="18">` : ''}${esc(s)}</button>`).join('')}</div>${tech.length ? `<p class="muted small">Click a skill to filter projects.</p>` : ''}`)}
+${section('skills', 'Skills', `<div class="chips" id="skill-filter">${c.skills.map((s) => `<button type="button" class="chip" data-skill="${esc(s.toLowerCase())}" aria-pressed="false">${iconOf(s) ? `<img src="${iconOf(s)}" alt="" width="18" height="18">` : ''}${esc(s)}</button>`).join('')}</div>${tech.length ? `<p class="muted small" id="skill-note" role="status">Click a skill to filter projects.</p>` : ''}`)}
 ${section('experience', 'Experience', work.map((x) => card(x, 'Problem.', 'What I did.')).join(''))}
 ${section('projects', 'Projects', projects.map((x) => card(x, 'Problem.', 'What I built.')).join(''))}
 ${section('leadership', work.length ? 'Leadership' : 'Leadership and experience', c.beyond.items.length ? `<ul>${rolesOf(c.beyond.items).map((i) => `<li><strong>${esc(i.role)}</strong>, ${esc(i.org)}${i.dates ? ` <span class="muted">${esc(i.dates)}${i.past ? ' (past)' : ''}</span>` : ''}</li>`).join('')}</ul>` : '')}

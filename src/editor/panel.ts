@@ -5,6 +5,7 @@ import { api, ApiError } from './api';
 import { ownerField, passwordField } from './password';
 import { newSalt, stretch, weakness } from './stretch';
 import { bridge } from './bridge';
+import { slugOf } from './slug';
 import { iconOf } from '../data/icons';
 
 /* ---------- field descriptors (the Worker re-validates everything) ---------- */
@@ -382,14 +383,14 @@ function listTab(kind: ListKind, title: string, label = LABEL[kind], replace = t
     const name = prompt(kind === 'activities' ? 'Role (e.g. Operations Lead)' : kind === 'skills' ? 'Skill name' : kind === 'timeline' ? 'Year or label (e.g. 2024)'
       : kind === 'testimonials' ? 'Quote (only with their permission)' : kind === 'certificates' ? 'Certificate name' : 'Title');
     if (!name) return;
-    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || `item-${Date.now()}`;
+    const slug = slugOf(name, `item-${Date.now()}`);
     const init: Record<string, unknown> =
       kind === 'skills' ? { name } :
       kind === 'activities' ? { role: name, org: prompt('Organisation') || 'Organisation' } :
       kind === 'timeline' ? { year: name.slice(0, 12), title: prompt('What happened?') || 'Milestone' } :
       kind === 'testimonials' ? { quote: name.slice(0, 400), who: prompt('Who said it? (name · role)') || 'Someone', visible: false } :
       kind === 'certificates' ? { title: name.slice(0, 120) } :
-      { title: name, slug, visible: false, ...(kind === 'projects' ? { details: CASE } : {}) };
+      { title: name.slice(0, kind === 'projects' ? 60 : 120), slug, visible: false, ...(kind === 'projects' ? { details: CASE } : {}) };
     try { rows.push(await api<Row>(`/api/admin/${kind}`, { method: 'POST', body: init })); draw(); say(['skills', 'activities', 'timeline', 'certificates'].includes(kind) ? 'Added.' : 'Added as hidden. Fill it in, then tick it to show.'); }
     catch (e) { say(errText(e), true); }
   });
@@ -410,7 +411,7 @@ async function filesTab() {
       copy.addEventListener('click', () => navigator.clipboard?.writeText(f.url).then(() => say(`Copied ${f.url}`)));
       del.addEventListener('click', async () => {
         if (!confirm(`Delete ${f.key}? Pages using it will show nothing.`)) return;
-        await api(`/api/admin/files/${f.key}`, { method: 'DELETE' }); draw();
+        try { await api(`/api/admin/files/${f.key}`, { method: 'DELETE' }); await draw(); say('Deleted.'); } catch (e) { say(errText(e), true); }
       });
       const actions: HTMLElement[] = [copy];
       const use = (field: 'photo' | 'resume', text: string) => {
@@ -520,7 +521,7 @@ async function securityTab() {
       const del = h('button', { type: 'button', class: 'btn small danger' }, 'Remove');
       del.addEventListener('click', async () => {
         if (!confirm(`Remove passkey “${k.label}”? That device can no longer sign in.`)) return;
-        await api(`/api/admin/passkeys/${encodeURIComponent(k.id)}`, { method: 'DELETE' }); draw();
+        try { await api(`/api/admin/passkeys/${encodeURIComponent(k.id)}`, { method: 'DELETE' }); await draw(); say('Removed.'); } catch (e) { say(errText(e), true); }
       });
       return h('li', {}, h('span', {}, `${k.label} · added ${k.created_at.slice(0, 10)}${k.last_used_at ? ` · last used ${k.last_used_at.slice(0, 10)}` : ''}`), del);
     }));
@@ -622,7 +623,6 @@ async function healthTab() {
 async function importTab() {
   body.replaceChildren(h('section', {}, h('h3', {}, 'Import from GitHub'), h('p', { class: 'ed-hint' }, 'Loading your repositories…')));
   const repos = await api<{ name: string; description: string; language: string; topics: string[]; homepage: string; url: string; stars: number; added: boolean }[]>('/api/admin/github/repos');
-  const slugify = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'project';
   const list = h('ul', { class: 'ed-files' }, repos.map((r) => {
     const add = h('button', { type: 'button', class: 'btn small' }, r.added ? 'On the site' : 'Add as draft') as HTMLButtonElement;
     add.disabled = r.added;
@@ -630,7 +630,7 @@ async function importTab() {
       const tech = [r.language, ...r.topics].filter(Boolean).slice(0, 10);
       try {
         await api('/api/admin/projects', { method: 'POST', body: {
-          title: r.name.slice(0, 60), slug: slugify(r.name), subtitle: (r.description || r.name).slice(0, 120), hook: '', body: r.description.slice(0, 2000),
+          title: r.name.slice(0, 60), slug: slugOf(r.name, 'project'), subtitle: (r.description || r.name).slice(0, 120), hook: '', body: r.description.slice(0, 2000),
           tech, github: r.url, live: /^https:\/\//.test(r.homepage) ? r.homepage : '', shape: 'network', visible: false,
         } });
         add.textContent = 'Added (hidden)'; add.disabled = true;

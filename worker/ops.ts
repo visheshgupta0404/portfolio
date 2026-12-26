@@ -26,7 +26,7 @@ const text = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/[\u0
 
 /** POST /api/error: browser errors, deduplicated, rate-limited, no IP or URL query stored. */
 export async function clientError(req: Request, env: Env): Promise<Response> {
-  const who = await clientKey(req);
+  const who = await clientKey(req, env);
   if (!(await allow(env, `err:${who}`, 20, 3600)) || !(await allow(env, 'err:all', 500, 86400))) return new Response(null, { status: 204 });
   const b = await readJson<{ message?: unknown; source?: unknown; stack?: unknown }>(req, 4096);
   const message = text(b?.message, 300);

@@ -1,3 +1,4 @@
+import { daySalt } from './salt';
 import type { Env } from './env';
 import { randomToken, sha256 } from './crypto';
 import { error } from './http';
@@ -58,8 +59,9 @@ export function sameOrigin(req: Request): Response | null {
   return null;
 }
 
-export async function clientKey(req: Request): Promise<string> {
-  return (await sha256(`ip:${req.headers.get('CF-Connecting-IP') ?? 'local'}`)).slice(0, 32);
+/** Tells visitors apart for the limits below, today only: never the address itself, and nothing that can be turned back into it later. */
+export async function clientKey(req: Request, env: Env): Promise<string> {
+  return (await sha256(`${await daySalt(env)}|ip:${req.headers.get('CF-Connecting-IP') ?? 'local'}`)).slice(0, 32);
 }
 
 /** Fixed-window rate limit stored in D1. Returns true if the request is allowed. */

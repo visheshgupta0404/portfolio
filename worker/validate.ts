@@ -60,7 +60,7 @@ function check(f: Field, v: unknown): { ok: true; v: unknown } | { ok: false } {
   switch (f.k) {
     case 'text':
       if (v === null && f.nullable) return { ok: true, v: null };
-      return typeof v === 'string' && v.length >= (f.min ?? 0) && v.length <= f.max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v) ? { ok: true, v: v.trim() } : { ok: false };
+      return typeof v === 'string' && v.trim().length >= (f.min ?? 0) && v.length <= f.max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v) ? { ok: true, v: v.trim() } : { ok: false };
     case 'path': return typeof v === 'string' && (v === '' || (v.startsWith('/') && safeLink(v, true))) ? { ok: true, v } : { ok: false };
     case 'url': return typeof v === 'string' && safeLink(v.trim(), f.path) ? { ok: true, v: v.trim() } : { ok: false };
     case 'email': return typeof v === 'string' && v.length <= 200 && /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(v) ? { ok: true, v } : { ok: false };
@@ -72,7 +72,7 @@ function check(f: Field, v: unknown): { ok: true; v: unknown } | { ok: false } {
     case 'int': return Number.isInteger(v) && (v as number) >= f.min && (v as number) <= f.max ? { ok: true, v } : { ok: false };
     case 'num': return typeof v === 'number' && Number.isFinite(v) && v >= f.min && v <= f.max ? { ok: true, v } : { ok: false };
     case 'list':
-      return Array.isArray(v) && v.length <= f.items && v.every((x) => typeof x === 'string' && x.length >= 1 && x.length <= f.len)
+      return Array.isArray(v) && v.length <= f.items && v.every((x) => typeof x === 'string' && x.trim().length >= 1 && x.length <= f.len)
         ? { ok: true, v: JSON.stringify(v.map((x: string) => x.trim())) } : { ok: false };
   }
 }

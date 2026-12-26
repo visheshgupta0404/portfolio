@@ -49,6 +49,7 @@ export function renderBlocks(blocks: StepBlock[], go?: (key: string) => void): H
   return blocks.flatMap((b): HTMLElement[] => {
     switch (b.t) {
       case 'p': return [h('p', 'c-p', b.text)];
+      case 'note': return [h('p', 'c-note', b.text)];
       case 'ul': return [h('ul', 'c-ul', ...b.items.map((x) => h('li', '', x)))];
       case 'flow': return [h('ol', 'c-flow', ...b.items.map((x) => h('li', '', h('strong', '', x.name), h('span', '', x.text))))];
       case 'stats': return [h('dl', 'c-stats', ...b.items.map((x) => h('div', '', h('dt', '', x.value), h('dd', '', x.label))))];

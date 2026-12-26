@@ -4,6 +4,7 @@
  *   npm run test:browser -- keys project-buttons      only these parts
  * Uses the installed Chrome. Another browser: set BROWSER_PATH to its program file, or BROWSER=firefox / webkit.
  */
+import { readFileSync } from 'node:fs';
 import * as pw from 'playwright-core';
 import { serve } from './server.mjs';
 
@@ -34,7 +35,7 @@ async function enter(width = 1366, height = 768, options = {}) {
     await page.evaluate(([k, s]) => { const A = window.__apt, i = A.acts.findIndex((a) => a.key === k); A.player.pause(); A.player.jump(A.rail.stepX(i, s)); }, [key, step]);
   };
   const until = async (key, ms = 6000) => { const end = Date.now() + ms * SLOW; let now = await at(); while (now !== key && Date.now() < end) { await page.waitForTimeout(80); now = await at(); } return now; };
-  return { page, problems, at, jump, until, close: async () => { ok(!problems.length, 'no errors in the console', problems); await context.close(); } };
+  return { page, context, problems, at, jump, until, close: async () => { ok(!problems.length, 'no errors in the console', problems); await context.close(); } };
 }
 /** Where a thing in the room can be clicked: in the middle of all the places that hit it. */
 const find = (page, key) => page.evaluate((key) => {
@@ -397,6 +398,82 @@ parts.conditions = async () => {
   // /resume and the 404 page are written by the Worker: tests/worker-*.test.ts
   for (const file of ['classic.html', 'game.html']) {
     const { page, c, problems } = await open({}); page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text().slice(0, 200)); }); const r = await page.goto(site.url + file); await page.waitForTimeout(2500); const n = (await page.locator('body').innerText()).trim().length; ok(r.status() === 200 && n > 40 && !problems.length, `${file} works`, { status: r.status(), n, problems }); await c.close();
+  }
+};
+
+/** The owner writes in the editor over the 3D room: the room must not listen. And the browser keeps its own shortcuts. */
+parts.typing = async () => {
+  const c = JSON.parse(readFileSync(new URL('../../public/content.json', import.meta.url), 'utf8')), rows = (a) => a.map((x, i) => ({ id: i + 1, ...x, visible: 1 }));
+  const t = await enter(), { page } = t; await t.jump('project:0'); await page.waitForTimeout(400);
+  const now = () => page.evaluate(() => ({ x: +window.__apt.player.x.toFixed(2), open: document.querySelector('dialog[open]')?.className ?? null, playing: window.__apt.player.playing }));
+  await page.evaluate(() => { window.pressed = []; addEventListener('keydown', (e) => setTimeout(() => window.pressed.push(e.defaultPrevented)), true); });
+  // (not Alt+arrows: the test browser would really leave the page; they take the same way through the code)
+  for (const k of ['Control+p', 'Control+a', 'Control+d', 'Control+q']) {
+    const was = await now(); await page.keyboard.press(k); await page.waitForTimeout(250); const is = await now(), held = await page.evaluate(() => window.pressed.at(-1));
+    ok(JSON.stringify(was) === JSON.stringify(is) && !held, `${k} is left to the browser`, { was, is, held });
+  }
+  await page.evaluate(() => getSelection()?.removeAllRanges());
+  await page.keyboard.press('Shift+P'); await page.waitForTimeout(250); ok((await now()).open === 'a-panel', 'P opens the menu, with Caps Lock too', await now()); await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+  // the sign-in box: a click in it stays in it
+  await page.keyboard.press('Control+Shift+E'); await page.locator('.ed-login').waitFor(); await page.waitForTimeout(300); const was = await now(), box = await page.locator('.ed-login').boundingBox();
+  for (const [x, y] of [[0.5, 0.06], [0.1, 0.5], [0.5, 0.3], [0.9, 0.9]]) { await page.mouse.click(box.x + box.width * x, box.y + box.height * y); await page.waitForTimeout(250); }
+  ok(JSON.stringify(await now()) === JSON.stringify(was) && await page.locator('.ed-login').count() === 1, 'clicks in the sign-in box do nothing in the room', { was, is: await now() }); await page.locator('.ed-x').click();
+  // signed in (the answers are made up here)
+  await page.route('**/api/auth/session', (r) => r.fulfill({ json: { admin: true } }));
+  await page.route('**/api/admin/data', (r) => r.fulfill({ json: { profile: { ...c.profile, open_to: c.profile.openTo }, settings: c.settings, chapters: rows(c.chapters), projects: rows(c.projects), skills: [], activities: [], blocks: [], timeline: [], testimonials: [], certificates: [], story: {} } }));
+  await page.keyboard.press('Control+Shift+E'); await page.locator('#ed-tab-profile').click(); const field = page.locator('.ed-panel textarea').first(); await field.fill(''); await field.click(); await page.waitForTimeout(300); const before = await now();
+  const words = 'I quit play, a tall desk: pad quota'; await page.keyboard.type(words, { delay: 15 }); for (const k of ['Home', 'ArrowRight', 'ArrowLeft', 'End']) await page.keyboard.press(k); await page.waitForTimeout(250);
+  ok(await field.inputValue() === words, 'every letter and space arrives', await field.inputValue()); ok(JSON.stringify(await now()) === JSON.stringify(before), 'the tour stays where it is', { before, is: await now() });
+  const own = await page.locator('.ed-panel').boundingBox(); for (const y of [0.3, 0.6, 0.9]) { await page.mouse.click(own.x + 6, own.y + own.height * y); await page.waitForTimeout(200); }
+  ok(JSON.stringify(await now()) === JSON.stringify(before), 'clicks in the editor do nothing in the room', { before, is: await now() }); await t.close();
+};
+
+/** What a visitor or the owner is told, and what the site tells the owner. */
+parts.words = async () => {
+  {
+    const t = await enter(), { page } = t, sent = []; page.on('request', (r) => { if (r.url().endsWith('/api/error')) sent.push(JSON.parse(r.postData()).message); });
+    await page.evaluate(() => { setTimeout(() => { throw new Error('a test error'); }); }); await page.waitForTimeout(500); ok(sent.some((m) => m.includes('a test error')), 'an error on the main page is reported', sent); t.problems.length = 0;
+    await page.evaluate(() => window.__apt.terminal()); await page.locator('#term-in').waitFor(); for (const w of ['constructor', '__proto__', 'toString']) { await page.locator('#term-in').fill(w); await page.keyboard.press('Enter'); }
+    const out = await page.locator('.term-out').innerText(); ok(['constructor', '__proto__', 'toString'].every((w) => out.includes(`${w}: command not found`)), 'the terminal knows what it does not know', out); await page.keyboard.press('Escape');
+    await t.context.setOffline(true); await page.keyboard.press('Control+Shift+E'); const said = await page.locator('#g-bubble.on').filter({ hasText: 'No internet' }).waitFor({ timeout: 4000 }).then(() => true, () => false); ok(said, 'no internet: the hidden door says so');
+    await t.context.setOffline(false); await page.keyboard.press('Control+Shift+E'); await page.locator('.ed-login').waitFor({ timeout: 45000 * SLOW }); ok(await page.locator('.ed-login').evaluate((e) => getComputedStyle(e).borderRadius !== '0px'), 'back online: it opens, with its looks'); t.problems.length = 0; await t.close();
+  }
+  {
+    const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' }), page = await context.newPage(); await page.route('**/api/visitors', (r) => r.fulfill({ json: { total: 4321 } }));
+    await page.goto(site.url); await page.waitForFunction(() => window.__apt && !document.getElementById('a-boot'), null, { timeout: 45000 * SLOW }); await page.evaluate(() => { const A = window.__apt; A.player.jump(A.rail.stepX(A.acts.length - 1, 0)); });
+    ok(await page.locator('.c-note', { hasText: '4,321' }).waitFor({ timeout: 8000 * SLOW }).then(() => true, () => false), 'the last card says which visitor you are'); await context.close();
+  }
+  {
+    // the script of the one-page summary (the Worker writes the page itself: tests/worker-limits.test.ts)
+    const context = await browser.newContext(), page = await context.newPage();
+    await page.setContent('<div id="skill-filter"><button class="chip" data-skill="java" aria-pressed="false">Java</button><button class="chip" data-skill="git" aria-pressed="false">Git</button><button class="chip" data-skill="flask" aria-pressed="false">Flask</button></div><p id="skill-note">Click a skill.</p><section id="experience"><article class="project" data-skills="git|flask">A</article></section><section id="projects"><article class="project" data-skills="git">B</article><article class="project" data-skills="git">C</article></section>');
+    await page.evaluate(readFileSync(new URL('../../public/resume.js', import.meta.url), 'utf8'));
+    const see = async (skill) => { await page.locator(`[data-skill=${skill}]`).click(); return page.evaluate(() => [...document.querySelectorAll('.project')].filter((p) => p.getClientRects().length).map((p) => p.textContent).join('') + ' ' + document.querySelectorAll('section:not([hidden])').length + ' ' + document.getElementById('skill-note').textContent); };
+    ok(/^ABC 2 None .*Java/.test(await see('java')), 'a skill without a project hides nothing, and says so'); ok(/^ABC 2 .*Git \(3 of 3\)/.test(await see('git')), 'Git shows them all'); ok(/^A 1 .*Flask \(1 of 3\)/.test(await see('flask')), 'one match: the empty section goes too'); ok(await see('flask') === 'ABC 2 Click a skill.', 'a second click shows everything again'); await context.close();
+  }
+};
+
+/** The text of a card must be readable on every phone, also with the browser's own bars on the screen. */
+parts.phones = async () => {
+  const t = await enter(390, 844, { reducedMotion: 'reduce' }), { page } = t;
+  for (const [width, height, least] of [[320, 568, 60], [360, 560, 60], [360, 640, 74], [375, 553, 60], [375, 667, 84], [390, 664, 100], [412, 732, 98]]) {
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(500); const bad = [];
+    for (const key of ['prologue', 'skills', 'experience', 'project:0', 'project:1', 'project:3', 'coop', 'player2']) {
+      await t.jump(key); await page.waitForTimeout(350);
+      const r = await page.evaluate(() => { const c = document.querySelector('#g-card.on'), p = c.querySelector('.c-pane.on'), b = c.getBoundingClientRect(); return { text: p.clientHeight, all: p.scrollHeight, out: [...c.querySelectorAll('.c-btn,.c-switch button,.c-next,.c-tab')].filter((e) => !e.closest('.c-pane') && e.getClientRects().length).filter((e) => { const q = e.getBoundingClientRect(); return q.right > b.right + 1 || q.bottom > b.bottom + 1; }).map((e) => e.textContent) }; });
+      if (r.text < Math.min(least, r.all) || r.out.length) bad.push({ key, ...r });
+    }
+    ok(!bad.length, `every card can be read at ${width}×${height}`, bad);
+  }
+  await t.close();
+  for (const [width, height] of [[844, 390], [667, 375]]) {
+    const s = await enter(width, height, { reducedMotion: 'reduce', isMobile: true, hasTouch: true }); const bad = [];
+    for (const key of ['prologue', 'skills', 'coop', 'player2']) {
+      await s.jump('live'); await s.page.waitForTimeout(150); await s.jump(key); await s.page.locator('#g-bubble.on').waitFor({ timeout: 4000 * SLOW }); await s.page.waitForTimeout(500);
+      const hit = await s.page.evaluate(() => { const a = document.getElementById('g-bubble').getBoundingClientRect(), over = (b) => b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; return a.top < 0 ? 'above the screen' : [...document.querySelectorAll('.g-hud .g-btn')].filter((e) => over(e.getBoundingClientRect())).map((e) => e.textContent).join() || (over(document.querySelector('#g-card .c-title').getBoundingClientRect()) ? 'title' : ''); });
+      if (hit) bad.push({ key, hit });
+    }
+    ok(!bad.length, `held sideways (${width}×${height}): what he says covers no button and no title`, bad); await s.close();
   }
 };
 
