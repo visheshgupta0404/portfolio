@@ -1,2 +1,9 @@
-/* Inter, variable weight, Latin letters. Open Font Licence: public/fonts/OFL.txt */
+/* Inter, Archivo (wide) and JetBrains Mono, Latin letters. Open Font Licence: public/fonts/OFL.txt. The same list is in src/data/font.ts. */
 @font-face { font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap; src: url(/fonts/inter-5.3.2.woff2) format('woff2'); }
+@font-face { font-family: 'Archivo Wide'; font-style: normal; font-weight: 100 900; font-display: swap; src: url(/fonts/archivo-wide-800.woff2) format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 100 900; font-display: swap; src: url(/fonts/jetbrains-mono-700.woff2) format('woff2'); }
+/* three colours for text: what matters, what goes with it, small notes */
+:root {
+  --sign: 'Archivo Wide', Inter, 'Segoe UI', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --t1: #f6f0e7; --t2: #cbc2b5; --t3: #b0a698;
+}

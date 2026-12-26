@@ -1,5 +1,5 @@
 import { Scene } from 'three';
-import { workerFont } from '../data/font';
+import { MONO, SIGN, TEXT, workerFont } from '../data/font';
 import { counted, CPU, helpOut, made, paintLater, paintNow, setDetail } from '../game/paint';
 import { buildAptActs } from './acts';
 import { furnish } from './furnish';
@@ -30,7 +30,7 @@ function flip(d: Uint8ClampedArray, w: number, h: number) {
 // The first letter in one of the computer's own fonts can take half a second: write it now, while there is nothing to paint yet.
 void font.then(() => {
   const g = new OffscreenCanvas(64, 32).getContext('2d', CPU) as unknown as CanvasRenderingContext2D;
-  for (const f of ['800 20px Inter', '800 20px Georgia, serif', 'italic 20px Georgia, serif', '800 20px ui-monospace, Consolas, monospace', '700 20px "Segoe Print", "Comic Sans MS", cursive']) { g.font = f; g.fillText('Vishesh · “1” — →', 0, 20); }
+  for (const f of [`800 20px ${TEXT}`, `800 20px ${SIGN}`, `italic 800 20px ${SIGN}`, '800 20px Georgia, serif', 'italic 20px Georgia, serif', `800 20px ${MONO}`, '700 20px "Segoe Print", "Comic Sans MS", cursive']) { g.font = f; g.fillText('Vishesh · “1” — →', 0, 20); }
   g.getImageData(0, 0, 1, 1);
 });
 

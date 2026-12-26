@@ -1,3 +1,4 @@
+import { MONO, signFont } from '../data/font';
 import {
   AdditiveBlending, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
   RepeatWrapping, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3, type BufferGeometry, type Material, type Texture, type Vector4,
@@ -189,7 +190,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   };
   const titlePlate = (text: string, col: string, w: number, x: number, y: number, z: number, f: number, parent: Object3D) => plane(w, w / 6, new MeshBasicMaterial({ transparent: true, color: new Color(0.74, 0.74, 0.74), map: T.tex(768, 128, (q, tw, h) => {
     q.clearRect(0, 0, tw, h); q.fillStyle = col; q.fillRect(0, h - 10, tw, 6);
-    q.fillStyle = '#fff'; q.font = '800 66px Inter, "Segoe UI", sans-serif'; q.textAlign = 'left'; q.fillText(text, 6, 84, tw - 12);
+    q.fillStyle = '#fff'; signFont(q, text, 64, tw - 12); q.textAlign = 'left'; q.fillText(text, 6, 84, tw - 12);
   }) }), x, y, z, f, parent);
 
   /** A light switch on the wall, beside what you look at in that room: a plate, a rocker, a small lamp. */
@@ -240,7 +241,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     slatWall(kit, G, DX - 1.72, DX + 1.70, 0.02, 2.26, -7.168);
     const status = T.tex(768, 432, (q, w, h) => {
       q.fillStyle = '#0b1020'; q.fillRect(0, 0, w, h);
-      q.fillStyle = '#7cc4ff'; q.font = '800 50px ui-monospace, Consolas, monospace'; q.fillText('> CURRENTLY', 36, 82);
+      q.fillStyle = '#7cc4ff'; q.font = `800 48px ${MONO}`; q.fillText('> CURRENTLY', 36, 82);
       q.fillStyle = '#f2f5fb'; q.font = '700 42px Inter, "Segoe UI", sans-serif';
       (c.profile.openTo || c.profile.headline).split('·').slice(0, 3).reduce((y, part) => y + T.wrap(q, part.trim(), 36, y, w - 72, 50, 3) * 50 + 16, 166);
     });
@@ -332,7 +333,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
       if (headKey === text + color) return; headKey = text + color;
       const q = hc2.getContext('2d')!; q.fillStyle = '#12151d'; q.fillRect(0, 0, 1280, 150);
       q.fillStyle = color; q.fillRect(20, 134, 1240, 8);
-      q.fillStyle = '#fff'; q.font = '800 78px Inter, "Segoe UI", sans-serif'; q.fillText(text, 24, 98, 1230);
+      q.fillStyle = '#fff'; signFont(q, text, 74, 1230); q.fillText(text, 24, 98, 1230);
       headTex.needsUpdate = true;
     };
     drawHead('My tech stack', '#22d3ee'); F.stack.head = drawHead;

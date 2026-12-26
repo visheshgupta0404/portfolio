@@ -1,3 +1,4 @@
+import { MONO } from '../data/font';
 import {
   BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, Object3D, PlaneGeometry, PointLight, RectAreaLight, ShaderMaterial, SphereGeometry, SpotLight, Sprite, SpriteMaterial,
@@ -107,7 +108,7 @@ export function buildGameRoom(scene: Scene, c: Content, acts: Act[]): GameRoom {
   codeTex.wrapT = RepeatWrapping; codeTex.repeat.set(1, 0.92);
   const status = T.tex(768, 432, (q, w, h) => {
     q.fillStyle = '#0b1020'; q.fillRect(0, 0, w, h);
-    q.fillStyle = '#7cc4ff'; q.font = '800 34px ui-monospace, Consolas, monospace'; q.fillText('> CURRENTLY', 32, 64);
+    q.fillStyle = '#7cc4ff'; q.font = `800 32px ${MONO}`; q.fillText('> CURRENTLY', 32, 64);
     q.fillStyle = '#e8ecf4'; q.font = '500 28px Inter, "Segoe UI", sans-serif';
     T.wrap(q, c.profile.openTo || c.profile.headline, 32, 130, w - 64, 38, 6);
   });

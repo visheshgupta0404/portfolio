@@ -1,11 +1,11 @@
 import type { Camera, Object3D } from 'three';
+import { SIGN, TEXT as FONT } from '../data/font';
 import { onWall, type Edges } from './sharp';
 
 /** The contact wall's texts in wall units (1000 per metre): `mesh` is an invisible w × h plane they are laid on. */
 export interface LinkWall { mesh: Object3D; w: number; h: number; heads: { text: string; x: number; y: number; size: number }[]; tiles: { x: number; y: number; w: number; label: string; detail: string; icon: string }[]; detailSize: number; hide: Object3D[] }
 /** A plaque is painted 768 × 184. */
 export const TILE = { w: 768, h: 184, text: 210, room: 534, label: 60, detail: 36 };
-const FONT = 'Inter, "Segoe UI", sans-serif';
 
 /** One text size at which every address fits its plaque without being squeezed. */
 export function fitDetail(details: string[], width: (text: string, size: number) => number): number {
@@ -35,7 +35,7 @@ export function createLinkWall(after: HTMLElement, wall: LinkWall) {
   const NS = 'http://www.w3.org/2000/svg', W = wall.w * 1000, H = wall.h * 1000;
   const el = (tag: string, a: Record<string, string | number>, text = '') => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, String(a[k])); if (text) e.textContent = text; return e; };
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'a-links', 'aria-hidden': 'true' }) as SVGSVGElement;
-  for (const q of wall.heads) svg.append(el('text', { x: q.x, y: q.y, 'font-size': q.size, 'font-weight': 800, 'font-family': FONT, fill: '#fff' }, q.text));
+  for (const q of wall.heads) svg.append(el('text', { x: q.x, y: q.y, 'font-size': q.size, 'font-weight': 800, 'font-family': SIGN, fill: '#fff' }, q.text));
   for (const t of wall.tiles) {
     const g = el('g', { transform: `translate(${t.x} ${t.y}) scale(${t.w / TILE.w})` });
     g.append(el('rect', { width: TILE.w, height: TILE.h, fill: '#030409' }), el('rect', { x: 14, y: 14, width: TILE.h - 28, height: TILE.h - 28, rx: 26, fill: '#fff' }), el('image', { href: t.icon, x: 38, y: 38, width: 108, height: 108 }),

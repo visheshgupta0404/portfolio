@@ -1,3 +1,4 @@
+import { MONO, signFont } from '../data/font';
 import type { Texture } from 'three';
 import { tex, wrap } from '../game/textures';
 import { drawLogo } from './logos';
@@ -37,7 +38,7 @@ export const floorTex = (kind: 'dark' | 'oak' | 'tile' | 'carpet' | 'steel'): Te
 export const roomSign = (name: string, sub: string): Texture => tex(512, 128, (g, w, h) => {
   g.fillStyle = '#0b0c10'; g.fillRect(0, 0, w, h);
   g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 3; g.strokeRect(4, 4, w - 8, h - 8);
-  g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.font = '800 50px Inter, "Segoe UI", sans-serif'; g.fillText(name, w / 2, 64, w - 30);
+  g.textAlign = 'center'; g.fillStyle = '#ffffff'; signFont(g, name, 48, w - 40); g.fillText(name, w / 2, 64, w - 30);
   g.fillStyle = '#c9d2e2'; g.font = '600 25px Inter, "Segoe UI", sans-serif'; g.fillText(sub, w / 2, 102, w - 30);
 });
 
@@ -48,7 +49,7 @@ export const doorPlate = (name: string, sees: string, color: string): Texture =>
   g.fillStyle = color; g.fillRect(0, h - 12, w, 12);
   g.fillStyle = 'rgba(255,255,255,.35)'; for (const x of [22, w - 22]) for (const y of [22, h - 34]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
   g.textAlign = 'center'; g.fillStyle = '#ffffff';
-  let size = 96; do { g.font = `800 ${size}px Inter, "Segoe UI", sans-serif`; size -= 4; } while (g.measureText(name).width > w - 90);
+  signFont(g, name, 92, w - 90);
   g.fillText(name, w / 2, 138);
   g.fillStyle = '#c9d2e2'; g.font = '600 38px Inter, "Segoe UI", sans-serif'; g.fillText(sees, w / 2, 204, w - 80);
 });
@@ -67,7 +68,7 @@ export const doormat = (): Texture => tex(512, 320, (g, w, h, r) => {
   g.fillStyle = '#6b4a2b'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${r() > 0.5 ? 40 : 140},${r() > 0.5 ? 26 : 100},10,0.35)`; g.fillRect(r() * w, r() * h, 2, 3); }
   g.strokeStyle = '#2b1a0c'; g.lineWidth = 10; g.strokeRect(18, 18, w - 36, h - 36);
-  g.fillStyle = '#21140a'; g.textAlign = 'center'; g.font = '800 44px ui-monospace, Consolas, monospace';
+  g.fillStyle = '#21140a'; g.textAlign = 'center'; g.font = `800 42px ${MONO}`;
   g.fillText('WELCOME,', w / 2, 140); g.fillText('PLAYER 2', w / 2, 200);
 });
 
@@ -120,7 +121,7 @@ export const rackFace = (label: string): Texture => tex(256, 640, (g, w, h, r) =
     g.fillStyle = '#0a0c0f'; for (let x = 20; x < w - 70; x += 8) g.fillRect(x, y + 6, 4, 16);
     g.fillStyle = r() > 0.5 ? '#22c55e' : '#16a34a'; g.fillRect(w - 50, y + 10, 8, 8);
   }
-  g.fillStyle = '#e5e7eb'; g.font = '800 26px ui-monospace, Consolas, monospace'; g.textAlign = 'center'; g.fillText(label.toUpperCase().slice(0, 14), w / 2, 34);
+  g.fillStyle = '#e5e7eb'; g.font = `800 24px ${MONO}`; g.textAlign = 'center'; g.fillText(label.toUpperCase().slice(0, 14), w / 2, 34);
 });
 
 export const certificate = (title: string): Texture => tex(512, 360, (g, w, h) => {
@@ -170,7 +171,7 @@ export function linkTile(label: string, detail: string, icon: string, size = 36)
 /** The Leadership room's board: a heading and one row per role. The left column stays free for the trophies. */
 export const rosterBoard = (heading: string, rows: { role: string; org: string; dates: string; past: boolean }[]): Texture => tex(1280, 832, (g, w, h) => {
   g.fillStyle = '#14100a'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#fff'; g.font = '800 66px Inter, "Segoe UI", sans-serif'; g.fillText(heading, 44, 94, w - 88);
+  g.fillStyle = '#fff'; signFont(g, heading, 66, w - 88); g.fillText(heading, 44, 94, w - 88);
   g.fillStyle = '#facc15'; g.fillRect(44, 122, w - 88, 7);
   const rh = (h - 150) / Math.max(rows.length, 4);
   rows.forEach((r, i) => {
@@ -196,4 +197,4 @@ export const resumeSheet = (r: { name: string; line: string; parts: { title: str
   }
 });
 
-export const wallTitle = (text: string): Texture => tex(1024, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '800 72px Inter, "Segoe UI", sans-serif'; g.fillText(text, 4, 90, w - 8); });
+export const wallTitle = (text: string): Texture => tex(1024, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#fff'; signFont(g, text, 70, w - 8); g.fillText(text, 4, 90, w - 8); });

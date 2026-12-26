@@ -1,3 +1,4 @@
+import { MONO, signFont, TEXT as FONT } from '../data/font';
 import { DAYS, MONTHS } from '../data/words';
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
 import { mulberry32 } from '../particles/shapes/core';
@@ -15,8 +16,6 @@ export function tex(w: number, h: number, draw: Draw, seed = 1, repeat?: [number
   return count(t);
 }
 
-const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
-const MONO = 'ui-monospace, "Cascadia Code", Consolas, monospace';
 
 export function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lh: number, maxLines = 6) {
   const words = text.split(/\s+/);
@@ -70,8 +69,7 @@ export const rugBase = (): Texture => tex(512, 350, (g, w, h, r) => {
 /** Neon sign text (white on transparent; tinted + bloomed in 3D). */
 export const neon = (text: string): Texture => tex(1024, 256, (g, w, h) => {
   g.clearRect(0, 0, w, h);
-  g.font = `italic 800 150px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const wide = g.measureText(text).width; if (wide > w - 70) g.font = `italic 800 ${Math.floor((150 * (w - 70)) / wide)}px ${FONT}`;
+  signFont(g, text, 150, w - 60, 'italic ', 0.4); g.textAlign = 'center'; g.textBaseline = 'middle';
   g.shadowColor = '#fff'; g.shadowBlur = 24; g.fillStyle = '#fff';
   g.fillText(text, w / 2, h / 2 + 6);
 });
@@ -191,10 +189,10 @@ export const calendar = (d = new Date()): Texture => tex(800, 960, (g, w, h) => 
 export function clockFace(g: CanvasRenderingContext2D, d: Date) {
   const hour = d.getHours(), time = `${hour % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`, half = hour < 12 ? 'AM' : 'PM';
   g.fillStyle = '#ff4fd8'; g.textBaseline = 'middle'; g.textAlign = 'left';
-  g.font = '700 50px ui-monospace, Consolas, monospace'; const hw = g.measureText(half).width;
-  g.font = '700 120px ui-monospace, Consolas, monospace'; const tw = g.measureText(time).width, x = (512 - tw - 18 - hw) / 2;
+  g.font = `700 46px ${MONO}`; const hw = g.measureText(half).width;
+  g.font = `700 110px ${MONO}`; const tw = g.measureText(time).width, x = (512 - tw - 18 - hw) / 2;
   g.fillText(time, x, 100);
-  g.font = '700 50px ui-monospace, Consolas, monospace'; g.fillText(half, x + tw + 18, 122);
+  g.font = `700 46px ${MONO}`; g.fillText(half, x + tw + 18, 122);
 }
 
 export const fridgeLogo = (): Texture => tex(256, 128, (g, w, h) => {

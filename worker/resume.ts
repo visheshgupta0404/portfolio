@@ -52,6 +52,7 @@ ${shareTags(origin, { name: p.name, title: `${p.name} · ${p.headline}`, desc: p
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/inter-5.3.2.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/archivo-wide-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/resume.css">
 <script src="/resume.js" defer></script>
 </head>

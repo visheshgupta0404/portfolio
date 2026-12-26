@@ -1,3 +1,4 @@
+import { MONO, signFont, TEXT as FONT } from '../data/font';
 import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
 import { CPU, paint, paintNow } from './paint';
 import { wrap } from './textures';
@@ -10,8 +11,6 @@ import type { Act } from './acts';
 export type ScreenStyle = 'menu' | 'pixel' | 'rpg' | 'boss' | 'glitch' | 'lobby' | 'dashboard' | 'player2';
 
 const W = 1024, H = 576;
-const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
-const MONO = 'ui-monospace, "Cascadia Code", Consolas, monospace';
 /** The choices on the start screen, and where they stand on it. */
 const MENU = ['STORY MODE', 'SPEEDRUN', 'RECRUITER MODE'], MENU_Y = 395, MENU_STEP = 58;
 /** The choice at this place of the picture (0 to 1 from the left and from the bottom); -1: none. */
@@ -49,7 +48,7 @@ export function createScreen(steady = false) {
       case 'menu': {
         const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#1b0f3a'); grd.addColorStop(1, '#05030c');
         g.fillStyle = grd; g.fillRect(0, 0, W, H);
-        g.fillStyle = '#fff'; g.font = `italic 900 112px ${FONT}`; g.textAlign = 'center'; g.fillText('VISHESH GUPTA', W / 2, 190, W - 80);
+        g.fillStyle = '#fff'; signFont(g, 'VISHESH GUPTA', 112, W - 80, 'italic ', 0.4); g.textAlign = 'center'; g.fillText('VISHESH GUPTA', W / 2, 190, W - 80);
         g.font = `800 56px ${MONO}`; g.fillStyle = blink ? '#ffd34d' : 'rgba(255,211,77,.25)'; g.fillText('PRESS START', W / 2, 305);
         g.font = `700 44px ${MONO}`; g.fillStyle = '#c9bbff';
         MENU.forEach((t, i) => { g.fillStyle = i === row ? '#ffffff' : '#c9bbff'; g.fillText(i === Math.max(0, row) ? `▶ ${t}` : t, W / 2, MENU_Y + i * MENU_STEP); });

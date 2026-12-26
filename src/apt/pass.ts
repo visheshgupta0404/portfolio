@@ -1,9 +1,10 @@
+import { signFont, TEXT as FONT } from '../data/font';
 import { h } from './card';
 import { SECRETS } from './secrets';
 
 /** What is written on a pass. Nothing about the visitor. */
 export interface PassText { home: string; site: string; day: string }
-const W = 1080, H = 1350, FONT = 'Inter, "Segoe UI", sans-serif';
+const W = 1080, H = 1350;
 
 /** The visitor pass as a picture: the room you are standing in, the three secrets, the day. Drawn in the browser and sent nowhere. */
 export function drawPass(photo: CanvasImageSource & { width: number; height: number }, text: PassText): HTMLCanvasElement {
@@ -19,7 +20,7 @@ export function drawPass(photo: CanvasImageSource & { width: number; height: num
   const shade = g.createLinearGradient(0, py + ph - 190, 0, py + ph); shade.addColorStop(0, 'rgba(10,7,12,0)'); shade.addColorStop(1, 'rgba(10,7,12,.82)'); g.fillStyle = shade; g.fillRect(px, py + ph - 190, pw, 190); g.restore();
   g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = `700 34px ${FONT}`; g.fillText(text.home, px + 30, py + ph - 32, pw - 60);
   // the title, in the page's own colours
-  g.font = `italic 900 104px ${FONT}`; g.fillStyle = '#ff4fd8'; g.shadowColor = '#ff4fd8'; g.shadowBlur = 34; g.fillText('VISITOR PASS', px - 4, 868, pw); g.shadowBlur = 0;
+  signFont(g, 'VISITOR PASS', 104, pw, 'italic '); g.fillStyle = '#ff4fd8'; g.shadowColor = '#ff4fd8'; g.shadowBlur = 34; g.fillText('VISITOR PASS', px - 4, 868, pw); g.shadowBlur = 0;
   g.font = `600 32px ${FONT}`; g.fillStyle = '#cfc6d8'; g.fillText('Found every secret in the apartment', px, 922, pw);
   SECRETS.forEach((s, i) => {
     const w = (pw - 40) / 3, x = px + i * (w + 20), y = 960; box(x, y, w, 158, 22); g.fillStyle = 'rgba(255,255,255,.06)'; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(212,165,49,.55)'; g.stroke();

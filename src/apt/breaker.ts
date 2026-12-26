@@ -1,3 +1,4 @@
+import { MONO, TEXT as FONT } from '../data/font';
 import { CanvasTexture, LinearFilter, SRGBColorSpace, type Texture } from 'three';
 import { h } from './card';
 import type { Furniture } from './furnish';
@@ -5,7 +6,7 @@ import { CURE, lessonBook, Outage, STEPS, stepNow, told, words } from './outage'
 
 /** What the room plays while it lasts (sound.ts). */
 export interface OutageSound { outage(kind: 'down' | 'warn' | 'up'): void }
-const W = 1024, H = 640, FONT = 'Inter, "Segoe UI", sans-serif', MONO = '"Cascadia Code", Consolas, monospace';
+const W = 1024, H = 640;
 /** Lines as they stand in FixOnce's own logs of this outage. */
 const LOGS = ['POST /api/checkout 503  upstream db timeout', 'QueuePool limit reached, connection timed out', 'FATAL: sorry, too many clients already'];
 const button = (cls: string, text: string, run: () => void) => { const b = h('button', cls, text) as HTMLButtonElement; b.type = 'button'; b.addEventListener('click', run); return b; };

@@ -1,3 +1,4 @@
+import { TEXT as FONT } from '../data/font';
 import { AdditiveBlending, BoxGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry, type Material, type Object3D, type Texture } from 'three';
 import { boxShape, planeShape, roundedShape } from './solids';
 import * as T from '../game/textures';
@@ -7,7 +8,6 @@ import { cable, cushion, joined, keycaps, leaves, loft, outline, placed, turned,
 export type Put = (geo: BufferGeometry, m: Material, x: number, y: number, z: number, parent: Object3D, shadow?: boolean) => Mesh;
 export interface Kit { led: MeshStandardMaterial; black: Material; metal: Material; walnut: MeshStandardMaterial; glass: Material; put: Put }
 
-const FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
 const std = (color: string, rough = 0.6, metal = 0, map: Texture | null = null) => new MeshStandardMaterial({ color, roughness: rough, metalness: metal, map });
 const freshRounded = (w: number, h: number, d: number, r = 0.006, seg = 2) => roundedShape(w, h, d, seg, Math.min(r, w / 2.05, h / 2.05, d / 2.05));
 /** The same box is only worked out once. */
