@@ -137,6 +137,7 @@ parts.hints = async () => {
   for (const [w, h] of [[1366, 768], [390, 844]]) {
     const t = await enter(w, h), { page } = t;
     for (const stop of ['prologue', 'skills', 'project:0', 'coop', 'live', 'player2']) {
+      await page.evaluate(() => window.__apt.spots.hide());   // the last room's may still be up
       await t.jump(stop); await page.waitForTimeout(150); const on = await page.waitForFunction(() => window.__apt.spots.on, null, { timeout: 6000 * SLOW }).then(() => true, () => false); await page.waitForTimeout(500);
       const seen = await page.evaluate(() => [...document.querySelectorAll('.a-spot:not([hidden])')].map((e) => { const s = e.querySelector('span'), r = s.getBoundingClientRect(); return { self: !s.textContent, word: getComputedStyle(s).display !== 'none', fits: r.left >= 0 && r.right <= innerWidth }; }));
       ok(on && seen.length > 0 && seen.every((s) => (s.self ? !s.word : s.word === w < 700) && (!s.word || s.fits)) && seen.some((s) => !s.self), `${stop} points out what can be clicked at ${w}×${h}`, seen);
@@ -166,6 +167,26 @@ parts.avatar = async () => {
     ok(new Set(said).size === said.length, 'and something else each time', said);
     if (w > 700) { await t.jump('project:0'); await page.waitForTimeout(2500); ok((await hands(page)).every((p) => p[1] < 1.3), 'outside the picture he keeps his arms down', await hands(page)); }
     await t.close();
+  }
+};
+
+/** He shows the links without covering them: no finger, hand or forearm over a name or an address. */
+parts.links = async () => {
+  for (const [w, h] of [[1366, 768], [1920, 1000], [1024, 768], [390, 844]]) {
+    const t = await enter(w, h), { page } = t, how = `${w}×${h}`; await t.jump('player2'); await page.waitForTimeout(900);
+    const { over, seen, texts, head } = await page.evaluate(async (ms) => {
+      const A = window.__apt, V = A.camera.position.constructor, over = new Set(), seen = new Set(), bones = []; let texts = 0, head = null;
+      A.guide.root.traverse((o) => { if (o.isBone && /^[lr](El|Hand|Idx|Mid|Rng|Pky|Thumb)/.test(o.name)) bones.push(o); });
+      const spot = (o) => { const v = o.getWorldPosition(new V()).project(A.camera); return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight]; };
+      for (const end = performance.now() + ms; performance.now() < end; await new Promise((r) => setTimeout(r, 60))) {
+        if (A.pointsAt) seen.add(A.pointsAt.key); const rects = [...document.querySelectorAll('.a-links text')].map((e) => ({ is: e.textContent, r: e.getBoundingClientRect() })).filter((q) => q.r.width > 0); texts = Math.max(texts, rects.length);
+        for (const o of bones) { const [x, y] = spot(o); for (const { is, r } of rects) if (x > r.left && x < r.right && y > r.top && y < r.bottom) over.add(`${o.name} over ${is}`); }
+        A.guide.root.traverse((o) => { if (o.isBone && /head/i.test(o.name) && !head) head = o; });
+      }
+      return { over: [...over], seen: [...seen], texts, head: head && spot(head)[0] / innerWidth };
+    }, 17500);
+    ok(texts >= 7 && seen.filter((k) => k.startsWith('link:')).length >= 3, `he goes through the links (${how})`, { seen, texts }); ok(over.length === 0, `his hand never covers a link (${how})`, over.slice(0, 6));
+    if (w > 1000) ok(head > 0 && head < 0.985, `and he is in the picture (${how})`, head); await t.close();
   }
 };
 

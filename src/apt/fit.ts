@@ -32,7 +32,7 @@ export function frameStops(acts: Pick<AptAct, 'cam' | 'lookAt' | 'camPhone' | 'c
       const back = top || !a.wide ? 1 : Math.min(1.5, (a.wide * winH) / (free * 2 * Math.tan(MathUtils.degToRad(fovOf(winW, winH) / 2)) * Math.hypot(cam[0] - look[0], cam[2] - look[2])));
       return { ...base, cam: back > 1 ? [look[0] + (cam[0] - look[0]) * back, cam[1], look[2] + (cam[2] - look[2]) * back] : cam, look };
     }
-    const { w, h, at, faces } = a.frame, keep = winW < 1000 ? 0 : a.frame.keep ?? 0;
+    const { w, h, at, faces, grows } = a.frame, keep = winW < 1000 ? 0 : (a.frame.keep ?? 0) * (grows ? Math.max(1, winH / 768) : 1);
     const d = Math.min(faces === 's' ? 5.2 : 6.2, fitDistance(w, h, winW, winH, keep) + PUSH_IN);   // never through the wall behind
     // the picture moves a little left, to leave the host his place
     const side = top ? 0 : (keep / 2) * ((2 * d * Math.tan(MathUtils.degToRad(fovOf(winW, winH) / 2))) / winH);

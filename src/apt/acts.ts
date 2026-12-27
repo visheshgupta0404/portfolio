@@ -45,7 +45,7 @@ export interface AptAct extends Act {
   /** Metres across that have to fit beside the panel: in a narrow window the camera steps back until they do. */
   wide?: number;
   /** A wall picture to show as large as the window allows: its size and centre, and which way it faces. Overrides cam and lookAt. */
-  frame?: { w: number; h: number; at: V3; faces: 's' | 'w'; keep?: number };
+  frame?: { w: number; h: number; at: V3; faces: 's' | 'w'; keep?: number; /** `keep` is for a window 768 high and grows with it, because he does too. */ grows?: boolean };
   /** Something to look at on the way in (x, z): the big window. */
   glance?: [number, number];
   /** The same on upright screens, which see less to the sides. */
@@ -193,9 +193,9 @@ export function buildAptActs(c: Content): AptAct[] {
   acts.push({
     key: 'player2', room: 'living', act: 'CONTACT ROOM', cart: 'Contact me', heading: 'Contact room', sub: 'Resume and links', roomLine: 'My resume, and every way to reach me',
     color: '#ffd28a', sky: 'sunrise', spot: 'contact', screen: 'player2', level: 9, achievement: 'Tour Complete 100%', stop: 'Resume and contact',
-    at: [-3.98, 5.85], look: 'camera', pose: 'talk', bubble: 'Take my resume, or click any plaque to reach me.',
+    at: [-3.98, 6.1], reach: 0.25, look: 'camera', pose: 'talk', bubble: 'Take my resume, or click any plaque to reach me.',
     cam: [-7.05, 1.62, 4.35], lookAt: [-3.6, 1.55, 4.8], lookPhone: [-3.6, 1.55, 4.6], camPhone: [-7.95, 1.62, 4.5],
-    frame: { w: 2.34, h: 1.8, at: [-3.61, 1.64, 4.58], faces: 'w', keep: 172 },
+    frame: { w: 2.34, h: 1.8, at: [-3.61, 1.64, 4.58], faces: 'w', keep: 218, grows: true },
     eyebrow: 'How to reach me', title: end?.title ?? "Let's build something.", body: c.profile.openTo, links: [],
     steps: [{ label: 'Contact', blocks: [...(end?.body ?? []).slice(0, 1).map(p), p(c.profile.openTo), { t: 'links', items: [
       c.profile.resume ? { label: 'Read my resume', url: c.profile.resume, primary: true, view: resumePicture(c.profile.resume) } : { label: 'One-page resume', url: '/resume', primary: true },
