@@ -6,4 +6,5 @@
 :root {
   --sign: 'Archivo Wide', Inter, 'Segoe UI', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
   --t1: #f6f0e7; --t2: #cbc2b5; --t3: #b0a698;
+  --gold: #ffc061;   /* the lamp and the name plate; the same as in src/data/gold.ts */
 }

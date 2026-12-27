@@ -1,3 +1,4 @@
+import { NEON, NEON_POWER } from '../data/gold';
 import {
   ACESFilmicToneMapping, CatmullRomCurve3, Color, Fog, HalfFloatType, MathUtils, Mesh, MeshBasicMaterial, PCFSoftShadowMap, PerspectiveCamera,
   PMREMGenerator, Raycaster, Scene, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
@@ -279,7 +280,7 @@ async function boot() {
     });
     // neon sign flickers on at the start, then hums
     const neonOn = x < 0.35 ? (Math.sin(t * 40) > 0.2 || x > 0.2 ? 1 : 0.15) : 1;
-    room.neon.color.set('#ff4fd8').multiplyScalar(2.2 * neonOn * (0.96 + Math.sin(t * 3) * 0.04));
+    room.neon.color.set(NEON).multiplyScalar(NEON_POWER * neonOn * (0.96 + Math.sin(t * 3) * 0.04));
     room.codeTex.offset.y = reduced ? 0 : (t * 0.035) % 1;
     if (now - lastClock > 10000) { lastClock = now; room.clock.draw(); }
 

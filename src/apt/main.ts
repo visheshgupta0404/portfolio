@@ -1,3 +1,4 @@
+import { NEON, NEON_POWER } from '../data/gold';
 import {
   ACESFilmicToneMapping, CatmullRomCurve3, Color, DirectionalLight, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
   PCFShadowMap, PerspectiveCamera, PointLight, Raycaster, Scene, SpotLight, SRGBColorSpace, TubeGeometry, Vector2, Vector3,
@@ -815,7 +816,7 @@ async function boot() {
       for (const f of F.fans) f.rotation.z = (f.rotation.z - dt * 7.5) % (Math.PI * 2);
       for (const b of F.blobs) { const { y, r, i } = b.userData as { y: number; r: number; i: number }, w = Math.sin(t * (0.16 + i * 0.045) + i * 1.9); b.position.set(Math.sin(t * 0.21 + i * 2) * 0.008, y + w * 0.045 * (i % 2 ? 1 : 0.5), Math.cos(t * 0.18 + i) * 0.006); b.scale.set(1 - w * 0.10, 1 + Math.abs(w) * 0.25, 1 - w * 0.10); void r; }
     }
-    F.neon.color.set('#ff4fd8').multiplyScalar(2.2 * (0.96 + Math.sin(t * 3) * 0.04));
+    F.neon.color.set(NEON).multiplyScalar(NEON_POWER * (0.96 + Math.sin(t * 3) * 0.04));
     F.codeTex.offset.y = reduced ? 0 : (t * 0.035) % 1;
     if (now - lastClock > 10000) { lastClock = now; F.clock.draw(); if (!shell.rooms.gaming.visible) sky = skyAt(hourOf(new Date())); }
 

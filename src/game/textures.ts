@@ -1,3 +1,4 @@
+import { NEON } from '../data/gold';
 import { MONO, signFont, TEXT as FONT } from '../data/font';
 import { DAYS, MONTHS } from '../data/words';
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
@@ -188,7 +189,7 @@ export const calendar = (d = new Date()): Texture => tex(800, 960, (g, w, h) => 
 /** The time on the wall clock, 12-hour. */
 export function clockFace(g: CanvasRenderingContext2D, d: Date) {
   const hour = d.getHours(), time = `${hour % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`, half = hour < 12 ? 'AM' : 'PM';
-  g.fillStyle = '#ff4fd8'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillStyle = NEON; g.textBaseline = 'middle'; g.textAlign = 'left';
   g.font = `700 46px ${MONO}`; const hw = g.measureText(half).width;
   g.font = `700 110px ${MONO}`; const tw = g.measureText(time).width, x = (512 - tw - 18 - hw) / 2;
   g.fillText(time, x, 100);

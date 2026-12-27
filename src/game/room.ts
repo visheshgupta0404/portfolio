@@ -1,3 +1,4 @@
+import { NEON, NEON_POWER } from '../data/gold';
 import { MONO } from '../data/font';
 import {
   BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial,
@@ -159,7 +160,7 @@ export function buildGameRoom(scene: Scene, c: Content, acts: Act[]): GameRoom {
   for (const s of [-1, 1]) rbox(0.06, 0.04, 0.3, black, s * 0.32, 0.72, 0.02, 0.02, chair);
   click('chair', chair, 'Back to the start');
   // neon sign
-  const neon = new MeshBasicMaterial({ map: T.neon('VISHESH GUPTA'), color: new Color('#ff4fd8').multiplyScalar(2.2), transparent: true, depthWrite: false });
+  const neon = new MeshBasicMaterial({ map: T.neon('VISHESH GUPTA'), color: new Color(NEON).multiplyScalar(NEON_POWER), transparent: true, depthWrite: false });
   plane(2.6, 0.65, neon, -3.8, 3.35, -4.97);
   // clock, calendar, fridge
   const ck = document.createElement('canvas'); ck.width = 512; ck.height = 192;

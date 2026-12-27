@@ -1,3 +1,4 @@
+import { GOLD } from '../data/gold';
 import {
   AdditiveBlending, ACESFilmicToneMapping, CanvasTexture, Color, CylinderGeometry, DirectionalLight, Fog, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, RepeatWrapping, Scene, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace,
@@ -82,7 +83,7 @@ export class Film {
       q.restore();
     }
     const b = this.o.bar;
-    if (b) { const u = this.unit, z = q.createLinearGradient(b.x / u, 0, (b.x + b.w) / u, 0); z.addColorStop(0, '#8b5cf6'); z.addColorStop(1, '#ff4fd8'); q.fillStyle = z; q.beginPath(); q.roundRect(b.x / u, b.y / u, b.w / u, b.h / u, b.h / u / 2); q.fill(); }
+    if (b) { const u = this.unit, z = q.createLinearGradient(b.x / u, 0, (b.x + b.w) / u, 0); z.addColorStop(0, '#8b5cf6'); z.addColorStop(1, GOLD); q.fillStyle = z; q.beginPath(); q.roundRect(b.x / u, b.y / u, b.w / u, b.h / u, b.h / u / 2); q.fill(); }
   }
   private wall(q: G) {
     const { vw, vh } = this, z = q.createLinearGradient(0, 0, vw, 0); ['#181010', '#1a110d', '#1f130d', '#1b110c'].forEach((c, i) => z.addColorStop(i / 3, c)); q.fillStyle = z; q.fillRect(0, 0, vw, vh);

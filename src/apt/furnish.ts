@@ -1,3 +1,4 @@
+import { NEON, NEON_LIGHT, NEON_POWER, NEON_SPILL } from '../data/gold';
 import { MONO, signFont } from '../data/font';
 import {
   AdditiveBlending, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
@@ -150,7 +151,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
   for (const r of ROOMS) if (r.id !== 'hall') anchor(`room:${r.id}`, (r.x0 + r.x1) / 2, 1.4, Math.sign(r.z0 + r.z1) * 4.25);
   const codeTex = codeScreen(); codeTex.wrapT = RepeatWrapping; codeTex.repeat.set(1, 0.92);   // code scrolling by: on a side monitor, the study's laptop and in the GitHub room
   const rugGlow = new MeshStandardMaterial({ map: T.rugBase(), roughness: 1, emissive: new Color('#8b5cf6'), emissiveMap: T.rugMask(), emissiveIntensity: 1.4 });
-  const neon = new MeshBasicMaterial({ map: T.neon(c.profile.name.toUpperCase()), color: new Color('#ff4fd8').multiplyScalar(2.2), transparent: true, depthWrite: false });
+  const neon = new MeshBasicMaterial({ map: T.neon(c.profile.name.toUpperCase()), color: new Color(NEON).multiplyScalar(NEON_POWER), transparent: true, depthWrite: false });
   const ck = blank(); ck.width = 512; ck.height = 192;
   const clockTex = new CanvasTexture(ck); clockTex.colorSpace = SRGBColorSpace;
   const drawClock = () => {
@@ -232,7 +233,7 @@ export function furnish(shell: Shell, c: Content, acts: AptAct[]): Furniture {
     // what those strips do to the walls, the floor and the slats
     const V0 = '#8b5cf6';
     wash(G, V0, 0.42, -7, -7.142, 6.9, 0); wash(G, V0, 0.36, -3.59, -4.25, 5.9, -Math.PI / 2);
-    wash(G, V0, 0.55, -7.41, -7.118, 3.3, 0, 0.86, -0.75); plane(4.6, 1.9, pool('#ff4fd8', 0.34), -7.4, 2.60, -7.139, 0, G);
+    wash(G, V0, 0.55, -7.41, -7.118, 3.3, 0, 0.86, -0.75); plane(4.6, 1.9, pool(NEON_LIGHT, NEON_SPILL), -7.4, 2.60, -7.139, 0, G);
     const spill = plane(5.6, 4.2, pool(V0, 0.20), -7, 0.011, -4.1, 0, G); spill.rotation.x = -Math.PI / 2; spill.receiveShadow = false;
     curtain(kit, G, -7.02, -6.60, -10.30, 0.03, 2.98, '#4a3f63'); curtain(kit, G, -2.84, -2.52, -10.30, 0.03, 2.98, '#4a3f63');
     add(new CylinderGeometry(0.014, 0.014, 4.7, 12), black, -10.30, 3.0, -4.75, G).rotation.x = Math.PI / 2;
