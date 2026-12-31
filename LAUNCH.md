@@ -1,6 +1,8 @@
 # Launch checklist
 
-Live site: https://portfolio.visheshg990.workers.dev
+Live site: https://visheshgupta.pages.dev (short address) and https://portfolio.visheshg990.workers.dev (the first one, still works)
+
+One site, two addresses: the short one is a small Cloudflare Pages project (`front/`) that passes every request to the Worker, so `npm run deploy` updates both. `npm run deploy:address` is only needed when `front/` changes. The private editor opens at the first address only.
 
 Run every command from the `portfolio` folder.
 
@@ -38,9 +40,9 @@ Editor → **Projects** → Edit → **Full story page**. Use `## Heading` lines
 | What | How |
 |---|---|
 | Exact GitHub commit graph | Create a GitHub fine-grained token with **no permissions** (public data only), then `npx wrangler secret put GITHUB_TOKEN` |
-| Bot check on contact form | Cloudflare dashboard → Turnstile → add widget for `portfolio.visheshg990.workers.dev`, then `npx wrangler secret put TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` |
+| Bot check on contact form | Cloudflare dashboard → Turnstile → add widget for `visheshgupta.pages.dev` and `portfolio.visheshg990.workers.dev`, then `npx wrangler secret put TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` |
 | Email when someone writes | Free Resend account → API key → `npx wrangler secret put RESEND_API_KEY` |
-| Uptime alerts | Free UptimeRobot (or similar) monitor on `https://portfolio.visheshg990.workers.dev/api/health` |
+| Uptime alerts | Free UptimeRobot (or similar) monitor on `https://visheshgupta.pages.dev/api/health` |
 | Nicer address | Cloudflare dashboard → Workers → your subdomain (`visheshg990`) can be renamed, or add a custom domain later |
 
 ## Updating the site later

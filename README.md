@@ -1,6 +1,6 @@
 # Vishesh Gupta · Particle Story Portfolio
 
-**Live:** https://portfolio.visheshg990.workers.dev · Launch steps: [LAUNCH.md](LAUNCH.md)
+**Live:** https://visheshgupta.pages.dev · Launch steps: [LAUNCH.md](LAUNCH.md)
 
 A scroll-driven story portfolio where one field of ~30,000 tiny particles illustrates every chapter:
 my portrait, an exploded "how does it work" view, a skills network, and one shape per project

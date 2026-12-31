@@ -1,6 +1,7 @@
 import { githubUser, listRepos } from './github';
 import { summary } from './stats';
 import { backup, health, listBackups } from './ops';
+import { shown } from '../src/data/home';
 import type { Env } from './env';
 import { readContent } from './content';
 import { error, json } from './http';
@@ -27,7 +28,7 @@ export function sniff(b: Uint8Array): { type: string; ext: string } | null {
 
 async function purgeContentCache(req: Request) {
   const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
-  await cache?.delete(new Request(new URL('/api/content', req.url).toString()));
+  await cache?.delete(new Request(new URL('/api/content', shown(new URL(req.url).origin)).toString()));
 }
 
 async function row(env: Env, table: string, id: string | number) {

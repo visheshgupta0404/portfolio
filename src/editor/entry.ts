@@ -1,3 +1,5 @@
+import { FIRST, HOME } from '../data/home';
+
 /**
  * Hidden ways to open the editor's sign-in box (no visible link, no /admin):
  *  - the secret ring: press the front doorbell 5 times (calls the function this returns)
@@ -12,6 +14,7 @@ export function setupEditorEntry(tell: (words: string) => void = (words) => aler
   let opening = false, broken = false;
   const open = async (link?: string) => {
     if (opening) return;
+    if (location.origin === HOME) { location.assign(`${FIRST}/#editor${link ? `=${link}` : ''}`); return; }   // the editor opens at the first address only
     opening = true;
     try {
       // A browser does not fetch a file again that failed once: only a fresh page gets the whole sign-in box.

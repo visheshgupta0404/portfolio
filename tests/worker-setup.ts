@@ -22,8 +22,8 @@ export async function startWorker() {
   for (const f of ['migrations/0001_schema.sql', 'migrations/0002_auth.sql', 'migrations/0003_extras.sql', 'migrations/0004_ops.sql', 'migrations/0005_story.sql', 'scripts/seed.sql', 'migrations/0006_case_studies.sql', 'migrations/0007_resume_file.sql', 'migrations/0008_resume_update.sql', 'migrations/0009_questos_retralytix.sql', 'migrations/0010_login_links.sql', 'migrations/0011_editor_password.sql', 'migrations/0012_trusted_browsers.sql', 'migrations/0013_content_dec.sql', 'migrations/0014_meeting_and_note.sql']) {
     await env.DB.batch(statements(f).map((s) => env.DB.prepare(s)));
   }
-  const call = (path: string, init: RequestInit = {}) =>
-    worker.fetch(new Request(`${ORIGIN}${path}`, init) as never, env, proxy.ctx as never);
+  const call = (path: string, init: RequestInit = {}, origin = ORIGIN) =>
+    worker.fetch(new Request(`${origin}${path}`, init) as never, env, proxy.ctx as never);
   const stop = async () => { await proxy.dispose(); rmSync(dir, { recursive: true, force: true }); };
   return { env, call, stop };
 }

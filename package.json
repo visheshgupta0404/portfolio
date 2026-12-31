@@ -15,6 +15,7 @@
     "db:local": "wrangler d1 migrations apply portfolio --local && wrangler d1 execute portfolio --local --file scripts/seed.sql",
     "db:remote": "wrangler d1 migrations apply portfolio --remote && wrangler d1 execute portfolio --remote --file scripts/seed.sql",
     "deploy": "npm run build && wrangler deploy",
+    "deploy:address": "wrangler pages deploy --cwd front --branch main",
     "editor": "node scripts/editor.mjs",
     "editor:chrome": "node scripts/editor.mjs --chrome",
     "new-password": "node scripts/editor.mjs --new-password"

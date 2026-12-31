@@ -1,3 +1,4 @@
+import { HOME, shown } from '../src/data/home';
 import type { Env } from './env';
 import { readContent } from './content';
 import { error, json, SECURITY_HEADERS } from './http';
@@ -19,7 +20,7 @@ const FILE_TYPES = new Set(['image/webp', 'image/png', 'image/jpeg', 'image/avif
 
 async function content(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;   // edge cache (absent in tests)
-  const key = new Request(new URL('/api/content', req.url).toString());
+  const key = new Request(new URL('/api/content', shown(new URL(req.url).origin)).toString());   // one copy for both addresses
   const hit = await cache?.match(key);
   if (hit) return hit;
   try {
@@ -60,6 +61,8 @@ export default {
       const blocked = sameOrigin(req);
       if (blocked) return blocked;
     }
+    // The private editor lives at the first address only: the short one has no sign-in at all.
+    if (url.origin === HOME && (path.startsWith('/api/auth/') || path.startsWith('/api/admin/'))) return error(404, 'not found');
     if (path.startsWith('/api/auth/')) return authRoute(req, env, path);
     if (path.startsWith('/api/admin/')) {
       if (!(await hasSession(req, env))) return error(401, 'unauthorized');

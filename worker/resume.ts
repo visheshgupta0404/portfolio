@@ -3,6 +3,7 @@ import type { Env } from './env';
 import type { Content, Project } from '../src/data/types';
 import { uses } from '../src/data/tools';
 import { rolesOf } from '../src/data/roles';
+import { shown } from '../src/data/home';
 import { readContent } from './content';
 import { SECURITY_HEADERS } from './http';
 import { shareTags } from './seo';
@@ -85,7 +86,7 @@ ${section('contact', 'Contact', `<p>${links}</p>`)}
 
 export async function resumePage(req: Request, env: Env): Promise<Response> {
   const c = await readContent(env.DB);
-  return new Response(renderResume(c, new URL(req.url).origin), {
+  return new Response(renderResume(c, shown(new URL(req.url).origin)), {
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP, 'Cache-Control': 'public, max-age=60, s-maxage=300', ...SECURITY_HEADERS },
   });
 }

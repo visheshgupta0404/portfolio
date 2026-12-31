@@ -25,6 +25,7 @@ import { createVoice } from './voice';
 import { VOICE } from '../data/voice';
 import { fetchModel } from './model';
 import { setupEditorEntry } from '../editor/entry';
+import { shown as shared } from '../data/home';
 import { OVER_ROOM, ourKey, typing } from '../ui/focus';
 import { buildAptActs, githubSteps, keyOf, projectStop, resumePicture, type AptAct } from './acts';
 import { createGithubBoard } from './board';
@@ -384,7 +385,7 @@ async function boot() {
   const countSecrets = () => { const n = `${secrets.size}/${SECRETS.length}`; secretBtn.replaceChildren(n, el('span', 'a-sec-t', ' secrets')); secretBtn.setAttribute('aria-label', `Secrets: ${secrets.size} of ${SECRETS.length} found`); secretBtn.classList.toggle('all', hidden.all); $('a-badge').textContent = n; };
   countSecrets();
   /** The room you are in, as a visitor pass. Read off the 3D picture right after drawing it: later the browser has thrown it away. */
-  const makePass = () => { picture.render(); openPass(drawPass(renderer.domElement, { home: `${content.profile.name}'s 3D apartment`, site: location.host, day: today() }), location.origin); track('apt-secret', 'pass', true); };
+  const makePass = () => { picture.render(); openPass(drawPass(renderer.domElement, { home: `${content.profile.name}'s 3D apartment`, site: new URL(shared(location.origin)).host, day: today() }), shared(location.origin)); track('apt-secret', 'pass', true); };
   const openSecrets = () => { player.pause(); openPanel(`Secrets: ${secrets.size} of ${SECRETS.length}`, hidden.all ? 'You found them all.' : 'Three things are hidden in this home. Find them all and you get a visitor pass.', hidden.all ? [{ label: '🎟️  Show my visitor pass', run: makePass }] : [],
     make('ul', 'a-riddles', ...SECRETS.map((s) => make('li', secrets.has(s.name) ? 'done' : '', make('strong', '', secrets.has(s.name) ? `✓ ${s.name}` : 'Not found yet'), make('span', '', s.riddle))))); };
   secretBtn.addEventListener('click', openSecrets);

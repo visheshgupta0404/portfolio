@@ -1,3 +1,4 @@
+import { shown } from '../src/data/home';
 import type { Env } from './env';
 
 interface P { name: string; headline: string; tagline: string; location: string; photo: string; github: string; linkedin: string; email: string }
@@ -27,7 +28,7 @@ export async function seoPage(req: Request, env: Env, page: Response): Promise<R
   let p: P | null = null;
   try { p = await profile(env); } catch { return page; }
   if (!p) return page;
-  const origin = new URL(req.url).origin;
+  const origin = shown(new URL(req.url).origin);
   const title = clip(`${p.name} · ${p.headline}`, 70);
   const desc = clip(p.tagline.replace(/\s+/g, ' '), 160);
   const image = abs(origin, p.photo);
@@ -57,13 +58,13 @@ export function escapeAttr(s: string): string {
 }
 
 export function robots(req: Request): Response {
-  const origin = new URL(req.url).origin;
+  const origin = shown(new URL(req.url).origin);
   const body = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /files/\n\nSitemap: ${origin}/sitemap.xml\n`;
   return new Response(body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 }
 
 export async function sitemap(req: Request, env: Env): Promise<Response> {
-  const origin = new URL(req.url).origin;
+  const origin = shown(new URL(req.url).origin);
   const row = await env.DB.prepare("SELECT MAX(updated_at) AS t FROM (SELECT updated_at FROM projects WHERE visible = 1 UNION ALL SELECT updated_at FROM profile UNION ALL SELECT updated_at FROM chapters WHERE visible = 1)").first<{ t: string | null }>().catch(() => null);
   const last = (row?.t ?? new Date().toISOString()).slice(0, 10);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${escapeAttr(origin)}/</loc><lastmod>${last}</lastmod><changefreq>weekly</changefreq></url>\n  <url><loc>${escapeAttr(origin)}/resume</loc><lastmod>${last}</lastmod><changefreq>weekly</changefreq></url>\n</urlset>\n`;
